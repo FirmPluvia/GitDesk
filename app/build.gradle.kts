@@ -7,6 +7,10 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+base {
+    archivesName.set("GitDrop-v1.0.0")
+}
+
 android {
     namespace = "com.gitdrop.app"
     compileSdk = 35
@@ -22,10 +26,6 @@ android {
 
         val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID") ?: ""
         buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
-    }
-
-    base {
-        archivesName.set("GitDrop-v${defaultConfig.versionName}")
     }
 
     signingConfigs {
