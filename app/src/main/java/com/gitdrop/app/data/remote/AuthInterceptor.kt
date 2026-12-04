@@ -1,0 +1,57 @@
+package com.gitdrop.app.data.remote
+
+import com.gitdrop.app.data.local.TokenStorage
+import com.gitdrop.app.domain.model.GitHubAccount
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
+import okhttp3.Response
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class AuthInterceptor @Inject constructor(
+    private val tokenStorage: TokenStorage
+) : Interceptor {
+
+    @Volatile
+    var transientToken: String? = null
+
+    @Volatile
+    var transientBaseUrl: String? = null
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val original = chain.request()
+        val activeAccount = tokenStorage.getActiveAccountSync()
+        val token = transientToken ?: activeAccount?.token
+        val baseUrlStr = (transientBaseUrl ?: activeAccount?.apiBaseUrl ?: GitHubAccount.DEFAULT_API_BASE_URL)
+            .let { if (it.endsWith("/")) it else "$it/" }
+
+        val targetBaseUrl = baseUrlStr.toHttpUrlOrNull()
+        val newUrl = if (targetBaseUrl != null && original.url.host == "api.github.com") {
+            val baseSegments = targetBaseUrl.pathSegments.filter { it.isNotEmpty() }
+            val originalSegments = original.url.pathSegments.filter { it.isNotEmpty() }
+            val builder = original.url.newBuilder()
+                .scheme(targetBaseUrl.scheme)
+                .host(targetBaseUrl.host)
+                .port(targetBaseUrl.port)
+            if (baseSegments.isNotEmpty()) {
+                val combined = (baseSegments + originalSegments).joinToString("/")
+                builder.encodedPath("/$combined")
+            }
+            builder.build()
+        } else {
+            original.url
+        }
+
+        val requestBuilder = original.newBuilder()
+            .url(newUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("X-GitHub-Api-Version", "2022-11-28")
+
+        if (!token.isNullOrBlank()) {
+            requestBuilder.header("Authorization", "Bearer $token")
+        }
+
+        return chain.proceed(requestBuilder.build())
+    }
+}
