@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,8 +65,10 @@ fun SettingsScreen(
     val rootEnabled by viewModel.rootEnabled.collectAsStateWithLifecycle()
     val rootStatusMessage by viewModel.rootStatusMessage.collectAsStateWithLifecycle()
     val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
+    val secretTemplates by viewModel.secretTemplates.collectAsStateWithLifecycle()
 
     var showCustomizationSheet by remember { mutableStateOf(false) }
+    var showSecretTemplatesSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCacheSize()
@@ -154,6 +157,31 @@ fun SettingsScreen(
                         Text("界面与布局自定义", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = "顶栏/底栏/概览顺序、显隐开关、主题与代码字号 (${uiConfig.themeMode.label})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Text("签名与密钥管理", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showSecretTemplatesSheet = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("签名密钥模板 (Actions Secrets)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "已保存 ${secretTemplates.size} 套 .jks/.keystore 签名模板，可在仓库一键加密写入",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -279,6 +307,15 @@ fun SettingsScreen(
             onUpdateConfig = viewModel::updateUiConfig,
             onReset = viewModel::resetUiConfig,
             onDismiss = { showCustomizationSheet = false }
+        )
+    }
+
+    if (showSecretTemplatesSheet) {
+        SecretTemplatesSheet(
+            templates = secretTemplates,
+            onSaveTemplate = viewModel::saveSecretTemplate,
+            onDeleteTemplate = viewModel::deleteSecretTemplate,
+            onDismiss = { showSecretTemplatesSheet = false }
         )
     }
 }

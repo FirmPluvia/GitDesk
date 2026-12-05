@@ -1,7 +1,9 @@
 package com.gitdrop.app.data.repository
 
 import android.util.Base64
+import com.gitdrop.app.data.local.SecretEncryptionHelper
 import com.gitdrop.app.data.remote.GitHubApiService
+import com.gitdrop.app.data.remote.dto.PutRepoSecretRequestDto
 import com.gitdrop.app.data.remote.dto.CreateCommentRequestDto
 import com.gitdrop.app.data.remote.dto.CreateIssueRequestDto
 import com.gitdrop.app.data.remote.dto.CreateRepoRequestDto
@@ -30,6 +32,7 @@ import com.gitdrop.app.domain.model.RepoFileContent
 import com.gitdrop.app.domain.model.RepoIssue
 import com.gitdrop.app.domain.model.RepoPullRequest
 import com.gitdrop.app.domain.model.RepoRelease
+import com.gitdrop.app.domain.model.RepoSecret
 import com.gitdrop.app.domain.model.RepoReleaseAsset
 import com.gitdrop.app.domain.model.RepoTreeItem
 import com.gitdrop.app.domain.model.RepoWorkflow
@@ -51,7 +54,8 @@ import javax.inject.Singleton
 @Singleton
 class GitHubRepositoryImpl @Inject constructor(
     private val apiService: GitHubApiService,
-    private val json: Json
+    private val json: Json,
+    private val secretEncryptionHelper: SecretEncryptionHelper
 ) : GitHubRepository {
 
     override suspend fun listRepositories(page: Int, perPage: Int): Result<List<GitHubRepo>> {
@@ -653,6 +657,55 @@ class GitHubRepositoryImpl @Inject constructor(
             )
             if (!resp.isSuccessful) {
                 throw IllegalStateException(parseError(resp, "删除文件失败"))
+            }
+        }
+    }
+
+    override suspend fun listRepoSecrets(owner: String, repo: String): Result<List<RepoSecret>> {
+        return runCatching {
+            val resp = apiService.listRepoSecrets(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取 Secrets 列表失败"))
+            }
+            resp.body()?.secrets.orEmpty().map { dto ->
+                RepoSecret(name = dto.name, updatedAt = dto.updatedAt)
+            }
+        }
+    }
+
+    override suspend fun upsertRepoSecret(
+        owner: String,
+        repo: String,
+        secretName: String,
+        plainValue: String
+    ): Result<Unit> {
+        return runCatching {
+            val keyResp = apiService.getRepoPublicKey(owner, repo)
+            if (!keyResp.isSuccessful) {
+                throw IllegalStateException(parseError(keyResp, "获取仓库公钥失败"))
+            }
+            val keyDto = keyResp.body() ?: throw IllegalStateException("仓库公钥为空")
+            val encryptedValue = secretEncryptionHelper.encryptSecretForGitHub(plainValue, keyDto.key)
+            val putResp = apiService.upsertRepoSecret(
+                owner = owner,
+                repo = repo,
+                secretName = secretName.trim(),
+                body = PutRepoSecretRequestDto(
+                    encryptedValue = encryptedValue,
+                    keyId = keyDto.keyId
+                )
+            )
+            if (!putResp.isSuccessful) {
+                throw IllegalStateException(parseError(putResp, "写入 Secret 失败"))
+            }
+        }
+    }
+
+    override suspend fun deleteRepoSecret(owner: String, repo: String, secretName: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteRepoSecret(owner, repo, secretName.trim())
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除 Secret 失败"))
             }
         }
     }

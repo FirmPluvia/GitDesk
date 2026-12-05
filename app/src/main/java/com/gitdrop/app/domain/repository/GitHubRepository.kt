@@ -12,6 +12,7 @@ import com.gitdrop.app.domain.model.RepoFileContent
 import com.gitdrop.app.domain.model.RepoIssue
 import com.gitdrop.app.domain.model.RepoPullRequest
 import com.gitdrop.app.domain.model.RepoRelease
+import com.gitdrop.app.domain.model.RepoSecret
 import com.gitdrop.app.domain.model.RepoTreeItem
 import com.gitdrop.app.domain.model.RepoWorkflow
 import com.gitdrop.app.domain.model.RepoWorkflowJob
@@ -61,4 +62,9 @@ interface GitHubRepository {
     suspend fun getFileContent(owner: String, repo: String, path: String, branch: String): Result<RepoFileContent>
     suspend fun saveFileContent(owner: String, repo: String, path: String, branch: String, content: String, message: String, sha: String?): Result<String>
     suspend fun deleteFile(owner: String, repo: String, path: String, branch: String, sha: String, message: String): Result<Unit>
+
+    // Actions Secrets
+    suspend fun listRepoSecrets(owner: String, repo: String): Result<List<RepoSecret>>
+    suspend fun upsertRepoSecret(owner: String, repo: String, secretName: String, plainValue: String): Result<Unit>
+    suspend fun deleteRepoSecret(owner: String, repo: String, secretName: String): Result<Unit>
 }

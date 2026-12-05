@@ -62,7 +62,6 @@ fun CustomizationSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
-                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = { Text("界面与布局自定义", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
@@ -227,27 +226,48 @@ fun CustomizationSheet(
                 // 手势交互开关
                 Text("手势与切换交互", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("允许左右滑动切换栏目", style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "开启后可在底部主栏与仓库详情顶栏左右滑动切换",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("底部主栏左右滑动切换", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "开启后可在仓库/推送/任务/设置页面间左右滑动",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = config.enableBottomBarSwipe,
+                                onCheckedChange = { checked ->
+                                    onUpdateConfig { it.copy(enableBottomBarSwipe = checked) }
+                                }
                             )
                         }
-                        Switch(
-                            checked = config.enableHorizontalSwipe,
-                            onCheckedChange = { checked ->
-                                onUpdateConfig { it.copy(enableHorizontalSwipe = checked) }
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("仓库详情顶栏左右滑动切换", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "开启后可在概览/提交/Issues/PR/Actions/Releases 间左右滑动",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        )
+                            Switch(
+                                checked = config.enableRepoTopBarSwipe,
+                                onCheckedChange = { checked ->
+                                    onUpdateConfig { it.copy(enableRepoTopBarSwipe = checked) }
+                                }
+                            )
+                        }
                     }
                 }
 

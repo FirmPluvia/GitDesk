@@ -124,7 +124,6 @@ fun BuiltInFileBrowserSheet(
                 .padding(bottom = 16.dp)
         ) {
             TopAppBar(
-                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = { Text("内置文件管理器", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {

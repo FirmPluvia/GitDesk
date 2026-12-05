@@ -102,7 +102,6 @@ fun CodeBrowserSheet(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
-                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = {
                     Column {

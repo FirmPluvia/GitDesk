@@ -4,9 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gitdrop.app.data.local.RootFileManager
 import com.gitdrop.app.data.local.StagingWorkspaceManager
+import com.gitdrop.app.data.local.SecretTemplateStorage
 import com.gitdrop.app.data.local.TokenStorage
 import com.gitdrop.app.data.local.UiPreferencesStorage
 import com.gitdrop.app.domain.model.GitHubAccount
+import com.gitdrop.app.domain.model.SigningSecretTemplate
 import com.gitdrop.app.domain.model.UiCustomizationConfig
 import com.gitdrop.app.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +26,8 @@ class SettingsViewModel @Inject constructor(
     private val tokenStorage: TokenStorage,
     private val rootFileManager: RootFileManager,
     private val stagingManager: StagingWorkspaceManager,
-    private val uiPreferencesStorage: UiPreferencesStorage
+    private val uiPreferencesStorage: UiPreferencesStorage,
+    private val secretTemplateStorage: SecretTemplateStorage
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -34,6 +37,7 @@ class SettingsViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
+    val secretTemplates: StateFlow<List<SigningSecretTemplate>> = secretTemplateStorage.templates
 
     private val _pickerMode = MutableStateFlow(tokenStorage.getDefaultPickerMode())
     val pickerMode: StateFlow<String> = _pickerMode.asStateFlow()
@@ -91,5 +95,13 @@ class SettingsViewModel @Inject constructor(
 
     fun resetUiConfig() {
         uiPreferencesStorage.resetToDefault()
+    }
+
+    fun saveSecretTemplate(template: SigningSecretTemplate) {
+        secretTemplateStorage.upsertTemplate(template)
+    }
+
+    fun deleteSecretTemplate(id: String) {
+        secretTemplateStorage.deleteTemplate(id)
     }
 }

@@ -1,5 +1,6 @@
 package com.gitdrop.app.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,9 @@ fun GitDropRoot(
     var showAddAccount by remember { mutableStateOf(false) }
 
     if (activeAccount == null || showAddAccount) {
+        if (activeAccount != null && showAddAccount) {
+            BackHandler { showAddAccount = false }
+        }
         LoginScreen(
             onLoginSuccess = { showAddAccount = false },
             onCancel = if (activeAccount != null) ({ showAddAccount = false }) else null
@@ -86,6 +90,10 @@ fun GitDropRoot(
     }
     val pagerState = rememberPagerState(initialPage = startIdx, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
+
+    BackHandler(enabled = pagerState.currentPage != startIdx) {
+        scope.launch { pagerState.animateScrollToPage(startIdx) }
+    }
 
     LaunchedEffect(uiConfig.startTab) {
         val target = tabs.indexOf(uiConfig.startTab).coerceAtLeast(0)
@@ -124,7 +132,7 @@ fun GitDropRoot(
     ) { innerPadding ->
         HorizontalPager(
             state = pagerState,
-            userScrollEnabled = uiConfig.enableHorizontalSwipe,
+            userScrollEnabled = uiConfig.enableBottomBarSwipe,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)

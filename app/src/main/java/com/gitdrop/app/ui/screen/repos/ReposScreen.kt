@@ -1,5 +1,6 @@
 package com.gitdrop.app.ui.screen.repos
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Lock
@@ -47,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -56,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,11 +77,13 @@ import com.gitdrop.app.domain.model.UpdateRepoParams
 fun ReposScreen(
     viewModel: ReposViewModel = hiltViewModel(),
     detailViewModel: RepoDetailViewModel = hiltViewModel(),
-    codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel()
+    codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel(),
+    secretsViewModel: SecretsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
     var showCodeBrowser by remember { mutableStateOf(false) }
+    var showRepoSecrets by remember { mutableStateOf(false) }
 
     if (activeRepoDetail != null) {
         RepoDetailScreen(
@@ -92,6 +99,10 @@ fun ReposScreen(
             },
             onOpenSettings = { repo ->
                 viewModel.openRepoSettings(repo)
+            },
+            onOpenSecrets = { repo ->
+                secretsViewModel.openRepo(repo.ownerLogin, repo.name)
+                showRepoSecrets = true
             },
             viewModel = detailViewModel
         )
@@ -198,11 +209,23 @@ fun ReposScreen(
             isLoading = state.isSavingSettings,
             statusMessage = state.settingsMessage,
             onSave = viewModel::saveRepoSettings,
+            onOpenSecrets = { detail ->
+                viewModel.dismissRepoSettings()
+                secretsViewModel.openRepo(detail.ownerLogin, detail.name)
+                showRepoSecrets = true
+            },
             onDelete = {
                 viewModel.deleteCurrentRepository()
                 activeRepoDetail = null
             },
             onDismiss = viewModel::dismissRepoSettings
+        )
+    }
+
+    if (showRepoSecrets) {
+        RepoSecretsSheet(
+            viewModel = secretsViewModel,
+            onDismiss = { showRepoSecrets = false }
         )
     }
 }
@@ -311,6 +334,7 @@ private fun RepoSettingsSheet(
     isLoading: Boolean,
     statusMessage: String?,
     onSave: (UpdateRepoParams) -> Unit,
+    onOpenSecrets: (GitHubRepoDetail) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -345,15 +369,32 @@ private fun RepoSettingsSheet(
             var hasDiscussions by remember(detail.id) { mutableStateOf(detail.hasDiscussions) }
             var branchMenuExpanded by remember { mutableStateOf(false) }
 
+            Column(modifier = Modifier.fillMaxSize()) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    ),
+                    title = {
+                        Column {
+                            Text("仓库设置", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(detail.fullName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "关闭")
+                        }
+                    }
+                )
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("仓库设置: ${detail.fullName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("仓库名称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("描述") }, modifier = Modifier.fillMaxWidth())
@@ -419,6 +460,16 @@ private fun RepoSettingsSheet(
                     Text(if (isLoading) "保存中…" else "保存设置")
                 }
 
+                OutlinedButton(
+                    onClick = { onOpenSecrets(detail) },
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("管理 Actions Secrets (签名密钥)")
+                }
+
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
                 OutlinedButton(
@@ -431,6 +482,7 @@ private fun RepoSettingsSheet(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("删除此仓库")
                 }
+            }
             }
 
             if (showDeleteConfirm) {

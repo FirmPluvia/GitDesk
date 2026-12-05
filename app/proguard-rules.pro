@@ -1,4 +1,4 @@
-# GitDrop ProGuard Rules
+# GitDesk ProGuard Rules
 -keepattributes *Annotation*
 -keepattributes Signature
 -keepattributes InnerClasses
@@ -45,3 +45,10 @@
 -dontwarn org.apache.commons.compress.**
 -dontwarn org.tukaani.xz.**
 -dontwarn org.slf4j.**
+
+# JNA & Lazysodium
+-keep class com.sun.jna.** { *; }
+-keepclassmembers class * extends com.sun.jna.** { *; }
+-dontwarn com.sun.jna.**
+-keep class com.goterl.lazysodium.** { *; }
+-dontwarn com.goterl.lazysodium.**

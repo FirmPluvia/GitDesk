@@ -3,6 +3,7 @@ package com.gitdrop.app.ui.screen.push
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -92,6 +93,10 @@ fun PushScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) {
         viewModel.startAtomicPush(onStarted = onNavigateToTasks)
+    }
+
+    BackHandler(enabled = state.wizardStep == PushWizardStep.TARGET_AND_DIFF) {
+        viewModel.backToPreview()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {

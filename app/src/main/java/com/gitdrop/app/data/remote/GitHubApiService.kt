@@ -26,6 +26,9 @@ import com.gitdrop.app.data.remote.dto.MergePullRequestDto
 import com.gitdrop.app.data.remote.dto.PullRequestDto
 import com.gitdrop.app.data.remote.dto.PutFileContentRequestDto
 import com.gitdrop.app.data.remote.dto.PutFileContentResponseDto
+import com.gitdrop.app.data.remote.dto.PutRepoSecretRequestDto
+import com.gitdrop.app.data.remote.dto.RepoPublicKeyDto
+import com.gitdrop.app.data.remote.dto.RepoSecretsResponseDto
 import com.gitdrop.app.data.remote.dto.ReleaseDto
 import com.gitdrop.app.data.remote.dto.ReplaceTopicsRequestDto
 import com.gitdrop.app.data.remote.dto.ReplaceTopicsResponseDto
@@ -256,6 +259,35 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Path("workflow_id") workflowId: Long,
         @Body body: DispatchWorkflowRequestDto
+    ): Response<Unit>
+
+    // --- GitHub Actions Secrets ---
+    @GET("repos/{owner}/{repo}/actions/secrets")
+    suspend fun listRepoSecrets(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 100
+    ): Response<RepoSecretsResponseDto>
+
+    @GET("repos/{owner}/{repo}/actions/secrets/public-key")
+    suspend fun getRepoPublicKey(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<RepoPublicKeyDto>
+
+    @PUT("repos/{owner}/{repo}/actions/secrets/{secret_name}")
+    suspend fun upsertRepoSecret(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("secret_name") secretName: String,
+        @Body body: PutRepoSecretRequestDto
+    ): Response<Unit>
+
+    @DELETE("repos/{owner}/{repo}/actions/secrets/{secret_name}")
+    suspend fun deleteRepoSecret(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("secret_name") secretName: String
     ): Response<Unit>
 
     // --- Releases ---

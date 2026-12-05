@@ -2,6 +2,7 @@ package com.gitdrop.app.ui.screen.repos
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Commit
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.NewReleases
@@ -118,6 +120,7 @@ fun RepoDetailScreen(
     onBack: () -> Unit,
     onOpenCodeBrowser: (repo: GitHubRepo, branch: String, branches: List<RepoBranch>) -> Unit,
     onOpenSettings: (repo: GitHubRepo) -> Unit,
+    onOpenSecrets: (repo: GitHubRepo) -> Unit = {},
     viewModel: RepoDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -135,6 +138,14 @@ fun RepoDetailScreen(
     }
     val activeTab = state.selectedTab
     val isActiveTabHiddenInTopBar = activeTab !in visibleTabs
+
+    BackHandler {
+        if (isActiveTabHiddenInTopBar) {
+            viewModel.selectTab(visibleTabs.first())
+        } else {
+            onBack()
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -177,6 +188,9 @@ fun RepoDetailScreen(
                     }
                     IconButton(onClick = { showCustomizationSheet = true }) {
                         Icon(Icons.Default.Tune, contentDescription = "自定义布局")
+                    }
+                    IconButton(onClick = { onOpenSecrets(repo) }) {
+                        Icon(Icons.Default.Key, contentDescription = "Actions Secrets")
                     }
                     IconButton(onClick = { onOpenSettings(repo) }) {
                         Icon(Icons.Default.Settings, contentDescription = "仓库设置")
@@ -331,7 +345,7 @@ fun RepoDetailScreen(
                 }
                 HorizontalPager(
                     state = pagerState,
-                    userScrollEnabled = uiConfig.enableHorizontalSwipe,
+                    userScrollEnabled = uiConfig.enableRepoTopBarSwipe,
                     modifier = Modifier.fillMaxSize()
                 ) { page ->
                     when (visibleTabs[page]) {
@@ -363,7 +377,8 @@ fun RepoDetailScreen(
                             state = state,
                             onRefresh = viewModel::loadActions,
                             onDispatchWorkflow = viewModel::dispatchWorkflow,
-                            onSelectRun = viewModel::openRunDetail
+                            onSelectRun = viewModel::openRunDetail,
+                            onOpenSecrets = { onOpenSecrets(repo) }
                         )
                         RepoTabId.RELEASES -> ReleasesTabContent(
                             state = state,
@@ -810,7 +825,8 @@ private fun ActionsTabContent(
     state: RepoDetailUiState,
     onRefresh: () -> Unit,
     onDispatchWorkflow: (com.gitdrop.app.domain.model.RepoWorkflow) -> Unit,
-    onSelectRun: (RepoWorkflowRun) -> Unit
+    onSelectRun: (RepoWorkflowRun) -> Unit,
+    onOpenSecrets: () -> Unit
 ) {
     if (state.isLoadingActions) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -821,6 +837,16 @@ private fun ActionsTabContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
+        item {
+            OutlinedButton(
+                onClick = onOpenSecrets,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("管理仓库 Actions Secrets (签名密钥)")
+            }
+        }
         if (state.workflows.isNotEmpty()) {
             item {
                 Row(
