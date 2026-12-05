@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
@@ -57,7 +58,16 @@ fun TasksScreen(
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("任务控制台", fontWeight = FontWeight.SemiBold) })
+        TopAppBar(
+            title = { Text("任务控制台", fontWeight = FontWeight.SemiBold) },
+            actions = {
+                if (tasks.isNotEmpty()) {
+                    IconButton(onClick = viewModel::clearHistory) {
+                        Icon(Icons.Default.DeleteSweep, contentDescription = "清空历史")
+                    }
+                }
+            }
+        )
 
         if (tasks.isEmpty()) {
             Column(
@@ -200,7 +210,7 @@ private fun TaskCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("取消")
                         }
-                    } else if (task.stage == PushStage.FAILED || task.stage == PushStage.CANCELLED) {
+                    } else if (task.request != null && (task.stage == PushStage.FAILED || task.stage == PushStage.CANCELLED)) {
                         OutlinedButton(onClick = onRetry) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))

@@ -5,7 +5,6 @@
 
 # Kotlinx Serialization
 -keepclassmembers class kotlinx.serialization.json.** { *; }
--keepattributes *Annotation*, InnerClasses
 -dontnote kotlinx.serialization.SerializationKt
 -keep,includedescriptorclasses class com.gitdrop.app.data.remote.dto.**$$serializer { *; }
 -keepclassmembers class com.gitdrop.app.data.remote.dto.** {
@@ -14,16 +13,26 @@
 -keepclasseswithmembers class com.gitdrop.app.data.remote.dto.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep,includedescriptorclasses class com.gitdrop.app.domain.model.**$$serializer { *; }
+-keepclassmembers class com.gitdrop.app.domain.model.** {
+    *** Companion;
+}
 
-# Retrofit
+# Room
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class *
+-dontwarn androidx.room.paging.**
+
+# Retrofit & OkHttp
 -dontwarn retrofit2.**
 -keep class retrofit2.** { *; }
 -keepattributes Exceptions
-
-# OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn javax.annotation.**
 
-# Apache Commons Compress (used in Stage 2+)
+# libsu & Apache Commons Compress
+-keep class com.topjohnwu.superuser.** { *; }
+-dontwarn com.topjohnwu.superuser.**
 -dontwarn org.apache.commons.compress.**
+-dontwarn org.tukaani.xz.**

@@ -9,6 +9,7 @@ import com.gitdrop.app.data.local.StagingWorkspaceManager
 import com.gitdrop.app.data.local.TokenStorage
 import com.gitdrop.app.data.repository.GitSyncEngine
 import com.gitdrop.app.domain.model.BrowserEntry
+import com.gitdrop.app.domain.model.CreateRepoParams
 import com.gitdrop.app.domain.model.FileSortOrder
 import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.PickerMode
@@ -53,7 +54,7 @@ data class PushUiState(
     val isLoadingBrowser: Boolean = false,
     val browserError: String? = null,
     val isRootEnabled: Boolean = false,
-    // Target repo & sync config (Stage 3)
+    // Target repo & sync config (Stage 3 + 4)
     val repos: List<GitHubRepo> = emptyList(),
     val isLoadingRepos: Boolean = false,
     val selectedRepo: GitHubRepo? = null,
@@ -65,7 +66,11 @@ data class PushUiState(
     val subdirectoryPrefix: String = "",
     val commitMessage: String = "feat: sync files via GitDrop",
     val isAnalyzingDiff: Boolean = false,
-    val diffSummary: PushDiffSummary? = null
+    val diffSummary: PushDiffSummary? = null,
+    // Create new repo inline
+    val showCreateRepoDialog: Boolean = false,
+    val isCreatingRepo: Boolean = false,
+    val createRepoError: String? = null
 )
 
 @HiltViewModel
@@ -252,6 +257,55 @@ class PushViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update { it.copy(isLoadingRepos = false, errorMessage = err.message ?: "获取仓库列表失败") }
+                }
+            )
+        }
+    }
+
+    fun openCreateRepoDialog() {
+        _uiState.update { it.copy(showCreateRepoDialog = true, createRepoError = null) }
+    }
+
+    fun dismissCreateRepoDialog() {
+        _uiState.update { it.copy(showCreateRepoDialog = false, createRepoError = null) }
+    }
+
+    fun createRepoAndSelect(
+        name: String,
+        description: String,
+        isPrivate: Boolean,
+        autoInit: Boolean,
+        gitignoreTemplate: String?,
+        licenseTemplate: String?
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCreatingRepo = true, createRepoError = null) }
+            gitHubRepository.createRepository(
+                CreateRepoParams(
+                    name = name,
+                    description = description,
+                    isPrivate = isPrivate,
+                    autoInit = autoInit,
+                    gitignoreTemplate = gitignoreTemplate,
+                    licenseTemplate = licenseTemplate
+                )
+            ).fold(
+                onSuccess = { newRepo ->
+                    _uiState.update { state ->
+                        state.copy(
+                            isCreatingRepo = false,
+                            showCreateRepoDialog = false,
+                            repos = listOf(newRepo) + state.repos,
+                            selectedRepo = newRepo,
+                            baseBranch = newRepo.defaultBranch,
+                            branches = emptyList(),
+                            diffSummary = null
+                        )
+                    }
+                    loadBranchesForRepo(newRepo)
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isCreatingRepo = false, createRepoError = err.message ?: "创建失败") }
                 }
             )
         }

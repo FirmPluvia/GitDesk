@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
@@ -46,6 +47,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +64,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gitdrop.app.domain.model.PickerMode
 import com.gitdrop.app.domain.model.SyncStrategy
+import com.gitdrop.app.ui.screen.repos.CreateRepositoryDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -229,6 +232,7 @@ fun PushScreen(
                 TargetAndDiffSection(
                     state = state,
                     onSelectRepo = viewModel::selectRepo,
+                    onOpenCreateRepo = viewModel::openCreateRepoDialog,
                     onSelectBaseBranch = viewModel::selectBaseBranch,
                     onToggleNewBranch = viewModel::setCreateNewBranch,
                     onNewBranchChange = viewModel::updateNewBranchName,
@@ -272,12 +276,22 @@ fun PushScreen(
             onDismiss = viewModel::closeBuiltInBrowser
         )
     }
+
+    if (state.showCreateRepoDialog) {
+        CreateRepositoryDialog(
+            isLoading = state.isCreatingRepo,
+            errorMessage = state.createRepoError,
+            onDismiss = viewModel::dismissCreateRepoDialog,
+            onCreate = viewModel::createRepoAndSelect
+        )
+    }
 }
 
 @Composable
 private fun TargetAndDiffSection(
     state: PushUiState,
     onSelectRepo: (com.gitdrop.app.domain.model.GitHubRepo) -> Unit,
+    onOpenCreateRepo: () -> Unit,
     onSelectBaseBranch: (String) -> Unit,
     onToggleNewBranch: (Boolean) -> Unit,
     onNewBranchChange: (String) -> Unit,
@@ -292,7 +306,18 @@ private fun TargetAndDiffSection(
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("目标仓库与分支", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("目标仓库与分支", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onOpenCreateRepo) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("新建仓库")
+                }
+            }
 
             if (state.isLoadingRepos) {
                 CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)

@@ -3,10 +3,13 @@ package com.gitdrop.app.service
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.gitdrop.app.data.local.db.TaskHistoryDao
+import com.gitdrop.app.data.local.db.TaskHistoryEntity
 import com.gitdrop.app.data.repository.GitSyncEngine
 import com.gitdrop.app.domain.model.PushRequest
 import com.gitdrop.app.domain.model.PushStage
 import com.gitdrop.app.domain.model.PushTaskState
+import com.gitdrop.app.domain.model.SyncStrategy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -14,8 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -30,13 +35,27 @@ import javax.inject.Singleton
 @Singleton
 class PushTaskManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val syncEngine: GitSyncEngine
+    private val syncEngine: GitSyncEngine,
+    private val taskHistoryDao: TaskHistoryDao
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeJobs = ConcurrentHashMap<String, Job>()
 
-    private val _tasks = MutableStateFlow<List<PushTaskState>>(emptyList())
-    val tasks: StateFlow<List<PushTaskState>> = _tasks.asStateFlow()
+    private val _liveTasks = MutableStateFlow<Map<String, PushTaskState>>(emptyMap())
+
+    val tasks: StateFlow<List<PushTaskState>> = combine(
+        _liveTasks,
+        taskHistoryDao.observeAll()
+    ) { liveMap, dbList ->
+        val merged = LinkedHashMap<String, PushTaskState>()
+        for (entity in dbList) {
+            merged[entity.taskId] = entity.toDomain()
+        }
+        for ((id, live) in liveMap) {
+            merged[id] = live
+        }
+        merged.values.sortedByDescending { it.startedAtMs }
+    }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     fun enqueueAndStart(request: PushRequest): String {
         val initial = PushTaskState(
@@ -48,7 +67,8 @@ class PushTaskManager @Inject constructor(
             logs = listOf(formatLog("任务已创建: ${request.owner}/${request.repoName} -> ${request.targetBranch}")),
             request = request
         )
-        _tasks.update { listOf(initial) + it }
+        _liveTasks.update { it + (request.taskId to initial) }
+        persistTask(initial)
 
         val intent = Intent(context, GitPushForegroundService::class.java).apply {
             action = GitPushForegroundService.ACTION_START
@@ -63,13 +83,13 @@ class PushTaskManager @Inject constructor(
         onNotificationUpdate: (PushTaskState) -> Unit,
         onAllFinished: () -> Unit
     ) {
-        val task = _tasks.value.firstOrNull { it.taskId == taskId } ?: return
+        val task = _liveTasks.value[taskId] ?: return
         val request = task.request ?: return
 
         val job = scope.launch {
             try {
                 val result = syncEngine.executePush(request) { stage, processed, total, percent, rateLimit, logLine ->
-                    updateTask(taskId) { current ->
+                    updateTask(taskId, persist = false) { current ->
                         val nextLogs = if (logLine != null) {
                             (current.logs + formatLog(logLine)).takeLast(300)
                         } else current.logs
@@ -82,12 +102,12 @@ class PushTaskManager @Inject constructor(
                             logs = nextLogs
                         )
                     }
-                    _tasks.value.firstOrNull { it.taskId == taskId }?.let(onNotificationUpdate)
+                    _liveTasks.value[taskId]?.let(onNotificationUpdate)
                 }
 
                 result.fold(
                     onSuccess = { commitSha ->
-                        updateTask(taskId) { current ->
+                        updateTask(taskId, persist = true) { current ->
                             current.copy(
                                 stage = PushStage.COMPLETED,
                                 progressPercent = 100,
@@ -99,7 +119,7 @@ class PushTaskManager @Inject constructor(
                     },
                     onFailure = { err ->
                         if (err is CancellationException) throw err
-                        updateTask(taskId) { current ->
+                        updateTask(taskId, persist = true) { current ->
                             current.copy(
                                 stage = PushStage.FAILED,
                                 errorMessage = err.message ?: "推送失败",
@@ -110,7 +130,7 @@ class PushTaskManager @Inject constructor(
                     }
                 )
             } catch (ce: CancellationException) {
-                updateTask(taskId) { current ->
+                updateTask(taskId, persist = true) { current ->
                     current.copy(
                         stage = PushStage.CANCELLED,
                         logs = (current.logs + formatLog("任务已被用户取消")).takeLast(300),
@@ -119,7 +139,7 @@ class PushTaskManager @Inject constructor(
                 }
             } finally {
                 activeJobs.remove(taskId)
-                _tasks.value.firstOrNull { it.taskId == taskId }?.let(onNotificationUpdate)
+                _liveTasks.value[taskId]?.let(onNotificationUpdate)
                 if (activeJobs.isEmpty()) {
                     onAllFinished()
                 }
@@ -133,16 +153,71 @@ class PushTaskManager @Inject constructor(
     }
 
     fun retryTask(taskId: String) {
-        val old = _tasks.value.firstOrNull { it.taskId == taskId } ?: return
+        val old = _liveTasks.value[taskId] ?: return
         val oldReq = old.request ?: return
         val newReq = oldReq.copy(taskId = UUID.randomUUID().toString())
         enqueueAndStart(newReq)
     }
 
-    private fun updateTask(taskId: String, transform: (PushTaskState) -> PushTaskState) {
-        _tasks.update { list ->
-            list.map { if (it.taskId == taskId) transform(it) else it }
+    fun clearHistory() {
+        scope.launch {
+            taskHistoryDao.clearAll()
+            _liveTasks.update { map -> map.filterValues { !it.isFinished } }
         }
+    }
+
+    private fun updateTask(taskId: String, persist: Boolean, transform: (PushTaskState) -> PushTaskState) {
+        _liveTasks.update { map ->
+            val current = map[taskId] ?: return@update map
+            val updated = transform(current)
+            if (persist) persistTask(updated)
+            map + (taskId to updated)
+        }
+    }
+
+    private fun persistTask(state: PushTaskState) {
+        scope.launch {
+            taskHistoryDao.upsert(
+                TaskHistoryEntity(
+                    taskId = state.taskId,
+                    repoFullName = state.repoFullName,
+                    branch = state.branch,
+                    strategyName = state.strategy.name,
+                    stageName = state.stage.name,
+                    processedCount = state.processedCount,
+                    totalUploadCount = state.totalUploadCount,
+                    progressPercent = state.progressPercent,
+                    rateLimitRemaining = state.rateLimitRemaining,
+                    commitSha = state.commitSha,
+                    errorMessage = state.errorMessage,
+                    logsText = state.logs.joinToString("\n"),
+                    startedAtMs = state.startedAtMs,
+                    finishedAtMs = state.finishedAtMs
+                )
+            )
+        }
+    }
+
+    private fun TaskHistoryEntity.toDomain(): PushTaskState {
+        val strategy = runCatching { SyncStrategy.valueOf(strategyName) }.getOrDefault(SyncStrategy.MERGE_UPDATE)
+        val stage = runCatching { PushStage.valueOf(stageName) }.getOrDefault(PushStage.FAILED)
+        return PushTaskState(
+            taskId = taskId,
+            repoFullName = repoFullName,
+            branch = branch,
+            strategy = strategy,
+            stage = stage,
+            processedCount = processedCount,
+            totalUploadCount = totalUploadCount,
+            progressPercent = progressPercent,
+            rateLimitRemaining = rateLimitRemaining,
+            commitSha = commitSha,
+            errorMessage = errorMessage,
+            logs = if (logsText.isBlank()) emptyList() else logsText.lines(),
+            startedAtMs = startedAtMs,
+            finishedAtMs = finishedAtMs,
+            request = null
+        )
     }
 
     private fun formatLog(message: String): String {

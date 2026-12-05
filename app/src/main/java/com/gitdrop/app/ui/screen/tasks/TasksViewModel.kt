@@ -21,4 +21,8 @@ class TasksViewModel @Inject constructor(
     fun retryTask(taskId: String) {
         taskManager.retryTask(taskId)
     }
+
+    fun clearHistory() {
+        taskManager.clearHistory()
+    }
 }

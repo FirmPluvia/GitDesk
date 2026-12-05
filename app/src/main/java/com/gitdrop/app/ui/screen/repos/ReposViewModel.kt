@@ -2,9 +2,13 @@ package com.gitdrop.app.ui.screen.repos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gitdrop.app.domain.model.CreateRepoParams
 import com.gitdrop.app.domain.model.GitHubRepo
+import com.gitdrop.app.domain.model.GitHubRepoDetail
 import com.gitdrop.app.domain.model.RepoBranch
+import com.gitdrop.app.domain.model.RepoCommitSummary
 import com.gitdrop.app.domain.model.RepoFilter
+import com.gitdrop.app.domain.model.UpdateRepoParams
 import com.gitdrop.app.domain.repository.AuthRepository
 import com.gitdrop.app.domain.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,7 +28,17 @@ data class ReposUiState(
     val errorMessage: String? = null,
     val selectedRepo: GitHubRepo? = null,
     val selectedRepoBranches: List<RepoBranch> = emptyList(),
-    val isLoadingBranches: Boolean = false
+    val selectedRepoCommits: List<RepoCommitSummary> = emptyList(),
+    val isLoadingDetails: Boolean = false,
+    // Create repo dialog
+    val showCreateDialog: Boolean = false,
+    val isCreatingRepo: Boolean = false,
+    val createRepoError: String? = null,
+    // Repo settings sheet
+    val showSettingsSheet: Boolean = false,
+    val repoDetail: GitHubRepoDetail? = null,
+    val isSavingSettings: Boolean = false,
+    val settingsMessage: String? = null
 )
 
 @HiltViewModel
@@ -51,7 +65,7 @@ class ReposViewModel @Inject constructor(
     fun loadRepos() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            gitHubRepository.listRepositories().fold(
+            gitHubRepository.listRepositories(page = 1, perPage = 100).fold(
                 onSuccess = { list ->
                     _uiState.update { state ->
                         state.copy(
@@ -90,22 +104,150 @@ class ReposViewModel @Inject constructor(
 
     fun openRepoDetails(repo: GitHubRepo) {
         _uiState.update {
-            it.copy(selectedRepo = repo, selectedRepoBranches = emptyList(), isLoadingBranches = true)
+            it.copy(
+                selectedRepo = repo,
+                selectedRepoBranches = emptyList(),
+                selectedRepoCommits = emptyList(),
+                isLoadingDetails = true
+            )
         }
         viewModelScope.launch {
-            gitHubRepository.listBranches(repo.ownerLogin, repo.name).fold(
-                onSuccess = { branches ->
-                    _uiState.update { it.copy(selectedRepoBranches = branches, isLoadingBranches = false) }
+            val branches = gitHubRepository.listBranches(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            val commits = gitHubRepository.listCommits(repo.ownerLogin, repo.name, repo.defaultBranch).getOrDefault(emptyList())
+            _uiState.update {
+                it.copy(
+                    selectedRepoBranches = branches,
+                    selectedRepoCommits = commits,
+                    isLoadingDetails = false
+                )
+            }
+        }
+    }
+
+    fun dismissRepoDetails() {
+        _uiState.update { it.copy(selectedRepo = null, selectedRepoBranches = emptyList(), selectedRepoCommits = emptyList()) }
+    }
+
+    fun openCreateDialog() {
+        _uiState.update { it.copy(showCreateDialog = true, createRepoError = null) }
+    }
+
+    fun dismissCreateDialog() {
+        _uiState.update { it.copy(showCreateDialog = false, createRepoError = null) }
+    }
+
+    fun createRepository(
+        name: String,
+        description: String,
+        isPrivate: Boolean,
+        autoInit: Boolean,
+        gitignoreTemplate: String?,
+        licenseTemplate: String?
+    ) {
+        if (name.isBlank()) {
+            _uiState.update { it.copy(createRepoError = "请输入仓库名称") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCreatingRepo = true, createRepoError = null) }
+            gitHubRepository.createRepository(
+                CreateRepoParams(
+                    name = name,
+                    description = description,
+                    isPrivate = isPrivate,
+                    autoInit = autoInit,
+                    gitignoreTemplate = gitignoreTemplate,
+                    licenseTemplate = licenseTemplate
+                )
+            ).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(isCreatingRepo = false, showCreateDialog = false) }
+                    loadRepos()
                 },
-                onFailure = {
-                    _uiState.update { it.copy(isLoadingBranches = false) }
+                onFailure = { err ->
+                    _uiState.update { it.copy(isCreatingRepo = false, createRepoError = err.message ?: "创建失败") }
                 }
             )
         }
     }
 
-    fun dismissRepoDetails() {
-        _uiState.update { it.copy(selectedRepo = null, selectedRepoBranches = emptyList()) }
+    fun openRepoSettings(repo: GitHubRepo) {
+        _uiState.update {
+            it.copy(
+                selectedRepo = null,
+                showSettingsSheet = true,
+                repoDetail = null,
+                isSavingSettings = true,
+                settingsMessage = null
+            )
+        }
+        viewModelScope.launch {
+            val branches = gitHubRepository.listBranches(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            gitHubRepository.getRepositoryDetail(repo.ownerLogin, repo.name).fold(
+                onSuccess = { detail ->
+                    _uiState.update {
+                        it.copy(
+                            repoDetail = detail,
+                            selectedRepoBranches = branches,
+                            isSavingSettings = false
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: "加载设置失败")
+                    }
+                }
+            )
+        }
+    }
+
+    fun dismissRepoSettings() {
+        _uiState.update { it.copy(showSettingsSheet = false, repoDetail = null, settingsMessage = null) }
+    }
+
+    fun saveRepoSettings(params: UpdateRepoParams) {
+        val current = _uiState.value.repoDetail ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingSettings = true, settingsMessage = null) }
+            gitHubRepository.updateRepository(current.ownerLogin, current.name, params).fold(
+                onSuccess = { updated ->
+                    _uiState.update {
+                        it.copy(
+                            repoDetail = updated,
+                            isSavingSettings = false,
+                            settingsMessage = "仓库设置已保存"
+                        )
+                    }
+                    loadRepos()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: "保存失败")
+                    }
+                }
+            )
+        }
+    }
+
+    fun deleteCurrentRepository() {
+        val current = _uiState.value.repoDetail ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSavingSettings = true, settingsMessage = null) }
+            gitHubRepository.deleteRepository(current.ownerLogin, current.name).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(isSavingSettings = false, showSettingsSheet = false, repoDetail = null)
+                    }
+                    loadRepos()
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: "删除失败")
+                    }
+                }
+            )
+        }
     }
 
     private fun applyFilters(

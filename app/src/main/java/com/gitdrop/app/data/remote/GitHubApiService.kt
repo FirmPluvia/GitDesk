@@ -6,18 +6,25 @@ import com.gitdrop.app.data.remote.dto.CreateBlobResponseDto
 import com.gitdrop.app.data.remote.dto.CreateCommitRequestDto
 import com.gitdrop.app.data.remote.dto.CreateCommitResponseDto
 import com.gitdrop.app.data.remote.dto.CreateRefRequestDto
+import com.gitdrop.app.data.remote.dto.CreateRepoRequestDto
 import com.gitdrop.app.data.remote.dto.CreateTreeRequestDto
 import com.gitdrop.app.data.remote.dto.CreateTreeResponseDto
 import com.gitdrop.app.data.remote.dto.GitCommitDetailDto
-import com.gitdrop.app.data.remote.dto.GitRefDto
-import com.gitdrop.app.data.remote.dto.GitTreeResponseDto
+import com.gitdrop.app.data.remote.dto.GitHubRepoDetailDto
 import com.gitdrop.app.data.remote.dto.GitHubRepoDto
 import com.gitdrop.app.data.remote.dto.GitHubUserDto
+import com.gitdrop.app.data.remote.dto.GitRefDto
+import com.gitdrop.app.data.remote.dto.GitTreeResponseDto
 import com.gitdrop.app.data.remote.dto.PutFileContentRequestDto
 import com.gitdrop.app.data.remote.dto.PutFileContentResponseDto
+import com.gitdrop.app.data.remote.dto.ReplaceTopicsRequestDto
+import com.gitdrop.app.data.remote.dto.ReplaceTopicsResponseDto
+import com.gitdrop.app.data.remote.dto.RepoCommitListItemDto
 import com.gitdrop.app.data.remote.dto.UpdateRefRequestDto
+import com.gitdrop.app.data.remote.dto.UpdateRepoRequestDto
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -38,12 +45,51 @@ interface GitHubApiService {
         @Query("page") page: Int = 1
     ): List<GitHubRepoDto>
 
+    @POST("user/repos")
+    suspend fun createRepository(
+        @Body body: CreateRepoRequestDto
+    ): Response<GitHubRepoDto>
+
+    @GET("repos/{owner}/{repo}")
+    suspend fun getRepositoryDetail(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubRepoDetailDto>
+
+    @PATCH("repos/{owner}/{repo}")
+    suspend fun updateRepository(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: UpdateRepoRequestDto
+    ): Response<GitHubRepoDetailDto>
+
+    @PUT("repos/{owner}/{repo}/topics")
+    suspend fun replaceTopics(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: ReplaceTopicsRequestDto
+    ): Response<ReplaceTopicsResponseDto>
+
+    @DELETE("repos/{owner}/{repo}")
+    suspend fun deleteRepository(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<Unit>
+
     @GET("repos/{owner}/{repo}/branches")
     suspend fun listBranches(
         @Path("owner") owner: String,
         @Path("repo") repo: String,
         @Query("per_page") perPage: Int = 100
     ): List<BranchDto>
+
+    @GET("repos/{owner}/{repo}/commits")
+    suspend fun listCommits(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("sha") branch: String,
+        @Query("per_page") perPage: Int = 20
+    ): List<RepoCommitListItemDto>
 
     // --- Git Data API ---
     @GET("repos/{owner}/{repo}/git/ref/heads/{branch}")
@@ -104,7 +150,6 @@ interface GitHubApiService {
         @Body body: CreateRefRequestDto
     ): Response<GitRefDto>
 
-    // Fallback to initialize a completely empty repository
     @PUT("repos/{owner}/{repo}/contents/{path}")
     suspend fun putFileContent(
         @Path("owner") owner: String,

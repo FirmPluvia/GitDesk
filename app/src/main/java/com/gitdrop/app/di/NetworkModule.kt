@@ -4,6 +4,7 @@ import com.gitdrop.app.BuildConfig
 import com.gitdrop.app.data.remote.AuthInterceptor
 import com.gitdrop.app.data.remote.GitHubApiService
 import com.gitdrop.app.data.remote.GitHubAuthApiService
+import com.gitdrop.app.data.remote.RetryAndRateLimitInterceptor
 import com.gitdrop.app.domain.model.GitHubAccount
 import dagger.Module
 import dagger.Provides
@@ -40,10 +41,12 @@ object NetworkModule {
     @Named("api")
     fun provideApiOkHttpClient(
         authInterceptor: AuthInterceptor,
+        retryInterceptor: RetryAndRateLimitInterceptor,
         loggingInterceptor: HttpLoggingInterceptor
     ): OkHttpClient {
         return OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
+            .addInterceptor(retryInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
