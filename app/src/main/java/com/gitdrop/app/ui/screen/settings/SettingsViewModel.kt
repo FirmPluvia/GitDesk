@@ -2,6 +2,8 @@ package com.gitdrop.app.ui.screen.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gitdrop.app.data.local.RootFileManager
+import com.gitdrop.app.data.local.StagingWorkspaceManager
 import com.gitdrop.app.data.local.TokenStorage
 import com.gitdrop.app.domain.model.GitHubAccount
 import com.gitdrop.app.domain.repository.AuthRepository
@@ -17,7 +19,9 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
-    private val tokenStorage: TokenStorage
+    private val tokenStorage: TokenStorage,
+    private val rootFileManager: RootFileManager,
+    private val stagingManager: StagingWorkspaceManager
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -31,6 +35,12 @@ class SettingsViewModel @Inject constructor(
 
     private val _rootEnabled = MutableStateFlow(tokenStorage.isRootEnabled())
     val rootEnabled: StateFlow<Boolean> = _rootEnabled.asStateFlow()
+
+    private val _rootStatusMessage = MutableStateFlow<String?>(null)
+    val rootStatusMessage: StateFlow<String?> = _rootStatusMessage.asStateFlow()
+
+    private val _cacheSizeBytes = MutableStateFlow(stagingManager.getCacheSizeBytes())
+    val cacheSizeBytes: StateFlow<Long> = _cacheSizeBytes.asStateFlow()
 
     fun switchAccount(accountId: Long) {
         viewModelScope.launch { authRepository.switchAccount(accountId) }
@@ -46,7 +56,27 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setRootEnabled(enabled: Boolean) {
-        tokenStorage.setRootEnabled(enabled)
-        _rootEnabled.value = enabled
+        if (!enabled) {
+            tokenStorage.setRootEnabled(false)
+            _rootEnabled.value = false
+            _rootStatusMessage.value = null
+            return
+        }
+        viewModelScope.launch {
+            _rootStatusMessage.value = "正在检测 Root 权限…"
+            val granted = rootFileManager.checkRootAccess()
+            tokenStorage.setRootEnabled(granted)
+            _rootEnabled.value = granted
+            _rootStatusMessage.value = if (granted) "已获得 Root 权限 (libsu)" else "未检测到 Root 权限或被拒绝"
+        }
+    }
+
+    fun refreshCacheSize() {
+        _cacheSizeBytes.value = stagingManager.getCacheSizeBytes()
+    }
+
+    fun clearCache() {
+        stagingManager.clearStagingCache()
+        _cacheSizeBytes.value = stagingManager.getCacheSizeBytes()
     }
 }

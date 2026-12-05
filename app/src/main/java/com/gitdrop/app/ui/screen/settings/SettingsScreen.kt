@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,8 +28,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.gitdrop.app.BuildConfig
 import com.gitdrop.app.data.local.TokenStorage
+import com.gitdrop.app.ui.screen.push.formatBytes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +55,12 @@ fun SettingsScreen(
     val activeAccount by viewModel.activeAccount.collectAsStateWithLifecycle()
     val pickerMode by viewModel.pickerMode.collectAsStateWithLifecycle()
     val rootEnabled by viewModel.rootEnabled.collectAsStateWithLifecycle()
+    val rootStatusMessage by viewModel.rootStatusMessage.collectAsStateWithLifecycle()
+    val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshCacheSize()
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("设置", fontWeight = FontWeight.SemiBold) })
@@ -156,7 +166,7 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("启用 Root 文件访问 (libsu)", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "阶段 2 接入后可读取 /data/data 等受限路径",
+                                text = rootStatusMessage ?: "开启后可读取 /data/data 等受限路径",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -165,6 +175,30 @@ fun SettingsScreen(
                             checked = rootEnabled,
                             onCheckedChange = viewModel::setRootEnabled
                         )
+                    }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("临时解压与工作区缓存", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "当前占用：${formatBytes(cacheSizeBytes)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = viewModel::clearCache) {
+                        Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("清理")
                     }
                 }
             }
