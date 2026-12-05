@@ -594,7 +594,7 @@ private fun CommitsTabContent(
     }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(commits, key = { it.sha }) { c ->
-            Card(modifier = Modifier.fillMaxWidth().clickable { onClickCommit(c) }) {
+            Card(onClick = { onClickCommit(c) }, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(c.message.lines().firstOrNull().orEmpty(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                     Spacer(modifier = Modifier.height(4.dp))
@@ -653,7 +653,15 @@ private fun CommitDetailSheet(
 @Composable
 private fun ChangedFileDiffCard(file: RepoChangedFile) {
     var expanded by remember { mutableStateOf(false) }
-    Card(modifier = Modifier.fillMaxWidth().clickable { if (file.patch != null) expanded = !expanded }) {
+    Card(
+        onClick = { if (file.patch != null) expanded = !expanded },
+        enabled = file.patch != null,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -734,7 +742,7 @@ private fun IssuesTabContent(
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.issues, key = { it.id }) { issue ->
-                    Card(modifier = Modifier.fillMaxWidth().clickable { onSelectIssue(issue) }) {
+                    Card(onClick = { onSelectIssue(issue) }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("#${issue.number} ${issue.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             if (issue.labels.isNotEmpty()) {
@@ -776,7 +784,7 @@ private fun PullRequestsTabContent(
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.pullRequests, key = { it.id }) { pr ->
-                    Card(modifier = Modifier.fillMaxWidth().clickable { onSelectPr(pr) }) {
+                    Card(onClick = { onSelectPr(pr) }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Spacer(modifier = Modifier.height(4.dp))
@@ -846,7 +854,7 @@ private fun ActionsTabContent(
             item { Text("暂无 Actions 运行记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else {
             items(state.workflowRuns, key = { it.id }) { run ->
-                Card(modifier = Modifier.fillMaxWidth().clickable { onSelectRun(run) }) {
+                Card(onClick = { onSelectRun(run) }, modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically

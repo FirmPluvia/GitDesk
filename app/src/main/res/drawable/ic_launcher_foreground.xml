@@ -4,10 +4,32 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Outer rounded repository tray / drop container -->
     <path
-        android:fillColor="#58A6FF"
-        android:pathData="M54,28L76,50H62V72H46V50H32L54,28Z" />
+        android:fillColor="#26FFFFFF"
+        android:pathData="M31,58 C31,55.8 32.8,54 35,54 L39,54 L39,71 C39,73.2 40.8,75 43,75 L65,75 C67.2,75 69,73.2 69,71 L69,54 L73,54 C75.2,54 77,55.8 77,58 L77,74 C77,78.4 73.4,82 69,82 L39,82 C34.6,82 31,78.4 31,74 Z" />
+
+    <!-- Crisp bottom tray bar (mint accent) -->
     <path
-        android:fillColor="#3FB950"
-        android:pathData="M34,76H74V82H34Z" />
+        android:fillColor="#34D399"
+        android:pathData="M36,75 L72,75 C73.7,75 75,76.3 75,78 C75,79.7 73.7,81 72,81 L36,81 C34.3,81 33,79.7 33,78 C33,76.3 34.3,75 36,75 Z" />
+
+    <!-- Git branch stem + Drop arrow -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,27 C56.2,27 58,28.8 58,31 L58,53.2 L65.2,46 C66.8,44.4 69.3,44.4 70.9,46 C72.5,47.6 72.5,50.1 70.9,51.7 L56.8,65.8 C55.3,67.3 52.7,67.3 51.2,65.8 L37.1,51.7 C35.5,50.1 35.5,47.6 37.1,46 C38.7,44.4 41.2,44.4 42.8,46 L50,53.2 L50,31 C50,28.8 51.8,27 54,27 Z" />
+
+    <!-- Git commit node dot at top of stem -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M54,32m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+
+    <!-- Secondary Git branch node on upper-left -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M41,37m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path
+        android:fillColor="#80FFFFFF"
+        android:pathData="M43,39 L51,47 L49,49 L41,41 Z" />
 </vector>
