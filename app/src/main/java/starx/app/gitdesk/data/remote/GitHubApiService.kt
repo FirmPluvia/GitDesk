@@ -40,8 +40,10 @@ import starx.app.gitdesk.data.remote.dto.UpdateFileContentRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateIssueRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateRefRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateRepoRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdateUserProfileRequestDto
 import starx.app.gitdesk.data.remote.dto.UpsertReleaseRequestDto
 import starx.app.gitdesk.data.remote.dto.WorkflowJobsResponseDto
+import starx.app.gitdesk.data.remote.dto.WorkflowArtifactsResponseDto
 import starx.app.gitdesk.data.remote.dto.WorkflowRunsResponseDto
 import starx.app.gitdesk.data.remote.dto.WorkflowsResponseDto
 import kotlinx.serialization.json.JsonElement
@@ -56,10 +58,14 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface GitHubApiService {
     @GET("user")
     suspend fun getAuthenticatedUser(): Response<GitHubUserDto>
+
+    @PATCH("user")
+    suspend fun updateAuthenticatedUser(@Body body: UpdateUserProfileRequestDto): Response<GitHubUserDto>
 
     @GET("user/repos")
     suspend fun listUserRepos(
@@ -224,6 +230,21 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Path("run_id") runId: Long
     ): Response<WorkflowJobsResponseDto>
+
+    @GET("repos/{owner}/{repo}/actions/runs/{run_id}/artifacts")
+    suspend fun listWorkflowArtifacts(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("run_id") runId: Long
+    ): Response<WorkflowArtifactsResponseDto>
+
+    @Streaming
+    @GET("repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip")
+    suspend fun downloadWorkflowArtifact(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("artifact_id") artifactId: Long
+    ): Response<ResponseBody>
 
     @GET("repos/{owner}/{repo}/actions/jobs/{job_id}/logs")
     suspend fun getJobLogs(

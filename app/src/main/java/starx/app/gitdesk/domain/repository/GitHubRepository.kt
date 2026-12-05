@@ -3,6 +3,7 @@ package starx.app.gitdesk.domain.repository
 import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
+import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoComment
@@ -15,6 +16,7 @@ import starx.app.gitdesk.domain.model.RepoRelease
 import starx.app.gitdesk.domain.model.RepoSecret
 import starx.app.gitdesk.domain.model.RepoTreeItem
 import starx.app.gitdesk.domain.model.RepoWorkflow
+import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
 import starx.app.gitdesk.domain.model.RepoWorkflowJob
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UpdateRepoParams
@@ -67,4 +69,12 @@ interface GitHubRepository {
     suspend fun listRepoSecrets(owner: String, repo: String): Result<List<RepoSecret>>
     suspend fun upsertRepoSecret(owner: String, repo: String, secretName: String, plainValue: String): Result<Unit>
     suspend fun deleteRepoSecret(owner: String, repo: String, secretName: String): Result<Unit>
+
+    // Actions Artifacts
+    suspend fun listWorkflowArtifacts(owner: String, repo: String, runId: Long): Result<List<RepoWorkflowArtifact>>
+    suspend fun downloadWorkflowArtifactToDownloads(owner: String, repo: String, artifactId: Long, artifactName: String): Result<String>
+
+    // User Profile
+    suspend fun getMyProfile(): Result<GitHubUserProfile>
+    suspend fun updateMyProfile(name: String, bio: String, company: String, location: String, blog: String): Result<GitHubUserProfile>
 }

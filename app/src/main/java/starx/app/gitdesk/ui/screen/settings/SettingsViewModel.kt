@@ -27,7 +27,8 @@ class SettingsViewModel @Inject constructor(
     private val rootFileManager: RootFileManager,
     private val stagingManager: StagingWorkspaceManager,
     private val uiPreferencesStorage: UiPreferencesStorage,
-    private val secretTemplateStorage: SecretTemplateStorage
+    private val secretTemplateStorage: SecretTemplateStorage,
+    private val gitHubRepository: GitHubRepository
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -50,6 +51,21 @@ class SettingsViewModel @Inject constructor(
 
     private val _cacheSizeBytes = MutableStateFlow(stagingManager.getCacheSizeBytes())
     val cacheSizeBytes: StateFlow<Long> = _cacheSizeBytes.asStateFlow()
+
+    private val _userProfile = MutableStateFlow<GitHubUserProfile?>(null)
+    val userProfile: StateFlow<GitHubUserProfile?> = _userProfile.asStateFlow()
+
+    private val _isLoadingProfile = MutableStateFlow(false)
+    val isLoadingProfile: StateFlow<Boolean> = _isLoadingProfile.asStateFlow()
+
+    private val _isSavingProfile = MutableStateFlow(false)
+    val isSavingProfile: StateFlow<Boolean> = _isSavingProfile.asStateFlow()
+
+    private val _profileStatusMessage = MutableStateFlow<String?>(null)
+    val profileStatusMessage: StateFlow<String?> = _profileStatusMessage.asStateFlow()
+
+    private val _profileErrorMessage = MutableStateFlow<String?>(null)
+    val profileErrorMessage: StateFlow<String?> = _profileErrorMessage.asStateFlow()
 
     fun switchAccount(accountId: Long) {
         viewModelScope.launch { authRepository.switchAccount(accountId) }
@@ -103,5 +119,41 @@ class SettingsViewModel @Inject constructor(
 
     fun deleteSecretTemplate(id: String) {
         secretTemplateStorage.deleteTemplate(id)
+    }
+
+    fun loadProfile() {
+        viewModelScope.launch {
+            _isLoadingProfile.value = true
+            _profileStatusMessage.value = null
+            _profileErrorMessage.value = null
+            gitHubRepository.getMyProfile()
+                .onSuccess { p ->
+                    _userProfile.value = p
+                    _isLoadingProfile.value = false
+                }
+                .onFailure { e ->
+                    _isLoadingProfile.value = false
+                    _profileErrorMessage.value = e.message ?: "获取个人资料失败"
+                }
+        }
+    }
+
+    fun saveProfile(name: String, bio: String, company: String, location: String, blog: String) {
+        viewModelScope.launch {
+            _isSavingProfile.value = true
+            _profileStatusMessage.value = null
+            _profileErrorMessage.value = null
+            gitHubRepository.updateMyProfile(name, bio, company, location, blog)
+                .onSuccess { p ->
+                    _userProfile.value = p
+                    _isSavingProfile.value = false
+                    _profileStatusMessage.value = "个人资料已更新"
+                    authRepository.refreshActiveAccount()
+                }
+                .onFailure { e ->
+                    _isSavingProfile.value = false
+                    _profileErrorMessage.value = e.message ?: "保存个人资料失败"
+                }
+        }
     }
 }

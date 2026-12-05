@@ -58,7 +58,9 @@ data class RepoDetailUiState(
     val isLoadingActions: Boolean = false,
     val selectedRun: RepoWorkflowRun? = null,
     val selectedRunJobs: List<RepoWorkflowJob> = emptyList(),
+    val selectedRunArtifacts: List<RepoWorkflowArtifact> = emptyList(),
     val isLoadingJobs: Boolean = false,
+    val downloadingArtifactId: Long? = null,
     // Releases
     val releases: List<RepoRelease> = emptyList(),
     val isLoadingReleases: Boolean = false,
@@ -333,15 +335,59 @@ class RepoDetailViewModel @Inject constructor(
 
     fun openRunDetail(run: RepoWorkflowRun) {
         val repo = _uiState.value.repo ?: return
-        _uiState.update { it.copy(selectedRun = run, selectedRunJobs = emptyList(), isLoadingJobs = true) }
+        _uiState.update {
+            it.copy(
+                selectedRun = run,
+                selectedRunJobs = emptyList(),
+                selectedRunArtifacts = emptyList(),
+                isLoadingJobs = true
+            )
+        }
         viewModelScope.launch {
             val jobs = gitHubRepository.listWorkflowJobs(repo.ownerLogin, repo.name, run.id).getOrDefault(emptyList())
-            _uiState.update { it.copy(selectedRunJobs = jobs, isLoadingJobs = false) }
+            val artifacts = gitHubRepository.listWorkflowArtifacts(repo.ownerLogin, repo.name, run.id).getOrDefault(emptyList())
+            _uiState.update {
+                it.copy(
+                    selectedRunJobs = jobs,
+                    selectedRunArtifacts = artifacts,
+                    isLoadingJobs = false
+                )
+            }
+        }
+    }
+
+    fun downloadArtifact(artifact: RepoWorkflowArtifact) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(downloadingArtifactId = artifact.id, errorMessage = null, actionMessage = null) }
+            gitHubRepository.downloadWorkflowArtifactToDownloads(
+                owner = repo.ownerLogin,
+                repo = repo.name,
+                artifactId = artifact.id,
+                artifactName = artifact.name
+            ).fold(
+                onSuccess = { savedPath ->
+                    _uiState.update {
+                        it.copy(
+                            downloadingArtifactId = null,
+                            actionMessage = "已下载构建产物到 $savedPath"
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            downloadingArtifactId = null,
+                            errorMessage = e.message ?: "下载构建产物失败"
+                        )
+                    }
+                }
+            )
         }
     }
 
     fun dismissRunDetail() {
-        _uiState.update { it.copy(selectedRun = null, selectedRunJobs = emptyList()) }
+        _uiState.update { it.copy(selectedRun = null, selectedRunJobs = emptyList(), selectedRunArtifacts = emptyList()) }
     }
 
     fun rerunWorkflow(runId: Long) {

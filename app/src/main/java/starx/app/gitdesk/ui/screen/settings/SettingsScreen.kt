@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,7 +70,14 @@ fun SettingsScreen(
     val secretTemplates by viewModel.secretTemplates.collectAsStateWithLifecycle()
 
     var showCustomizationSheet by remember { mutableStateOf(false) }
+    val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+    val isLoadingProfile by viewModel.isLoadingProfile.collectAsStateWithLifecycle()
+    val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
+    val profileStatusMessage by viewModel.profileStatusMessage.collectAsStateWithLifecycle()
+    val profileErrorMessage by viewModel.profileErrorMessage.collectAsStateWithLifecycle()
+
     var showSecretTemplatesSheet by remember { mutableStateOf(false) }
+    var showProfileSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCacheSize()
@@ -111,10 +120,17 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            val scopeSummary = when {
+                                account.scopes.isEmpty() -> "Fine-grained / 默认"
+                                account.scopes.size <= 2 -> account.scopes.joinToString(", ")
+                                else -> "${account.scopes.take(2).joinToString(", ")} 等 ${account.scopes.size} 项"
+                            }
                             Text(
-                                text = "@${account.login} • 权限: ${if (account.scopes.isEmpty()) "Fine-grained / 默认" else account.scopes.joinToString(", ")}",
+                                text = "@${account.login} • 权限: $scopeSummary",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         if (isActive) {
@@ -138,6 +154,34 @@ fun SettingsScreen(
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("添加或切换 GitHub 账号")
+            }
+
+            if (activeAccount != null) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            viewModel.loadProfile()
+                            showProfileSheet = true
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("个人资料与账号权限", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = "查看/编辑昵称、简介、公司、地区、博客、头像入口与完整 Token 权限",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
 
             Text("界面与交互自定义", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
@@ -316,6 +360,20 @@ fun SettingsScreen(
             onSaveTemplate = viewModel::saveSecretTemplate,
             onDeleteTemplate = viewModel::deleteSecretTemplate,
             onDismiss = { showSecretTemplatesSheet = false }
+        )
+    }
+
+    if (showProfileSheet) {
+        ProfileSettingsSheet(
+            account = activeAccount,
+            profile = userProfile,
+            isLoading = isLoadingProfile,
+            isSaving = isSavingProfile,
+            statusMessage = profileStatusMessage,
+            errorMessage = profileErrorMessage,
+            onRefresh = viewModel::loadProfile,
+            onSave = viewModel::saveProfile,
+            onDismiss = { showProfileSheet = false }
         )
     }
 }

@@ -116,3 +116,12 @@ data class RepoReleaseAsset(
     val downloadCount: Int,
     val downloadUrl: String
 )
+
+data class RepoWorkflowArtifact(
+    val id: Long,
+    val name: String,
+    val sizeBytes: Long,
+    val archiveDownloadUrl: String,
+    val expired: Boolean,
+    val createdAt: String
+)

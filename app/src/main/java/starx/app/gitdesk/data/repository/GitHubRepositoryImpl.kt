@@ -1,6 +1,15 @@
 package starx.app.gitdesk.data.repository
 
+import android.content.ContentValues
+import android.content.Context
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Base64
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import starx.app.gitdesk.data.local.SecretEncryptionHelper
 import starx.app.gitdesk.data.remote.GitHubApiService
 import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
@@ -18,10 +27,12 @@ import starx.app.gitdesk.data.remote.dto.RepoFileContentDto
 import starx.app.gitdesk.data.remote.dto.UpdateFileContentRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateIssueRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateRepoRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdateUserProfileRequestDto
 import starx.app.gitdesk.data.remote.dto.UpsertReleaseRequestDto
 import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
+import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoComment
 import starx.app.gitdesk.domain.model.RepoChangedFile
@@ -36,6 +47,7 @@ import starx.app.gitdesk.domain.model.RepoSecret
 import starx.app.gitdesk.domain.model.RepoReleaseAsset
 import starx.app.gitdesk.domain.model.RepoTreeItem
 import starx.app.gitdesk.domain.model.RepoWorkflow
+import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
 import starx.app.gitdesk.domain.model.RepoWorkflowJob
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.RepoWorkflowStep
@@ -53,6 +65,7 @@ import javax.inject.Singleton
 
 @Singleton
 class GitHubRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val apiService: GitHubApiService,
     private val json: Json,
     private val secretEncryptionHelper: SecretEncryptionHelper
@@ -707,6 +720,142 @@ class GitHubRepositoryImpl @Inject constructor(
             if (!resp.isSuccessful) {
                 throw IllegalStateException(parseError(resp, "删除 Secret 失败"))
             }
+        }
+    }
+
+
+    override suspend fun listWorkflowArtifacts(
+        owner: String,
+        repo: String,
+        runId: Long
+    ): Result<List<RepoWorkflowArtifact>> {
+        return runCatching {
+            val resp = apiService.listWorkflowArtifacts(owner, repo, runId)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取构建产物列表失败"))
+            }
+            resp.body()?.artifacts.orEmpty().map { dto ->
+                RepoWorkflowArtifact(
+                    id = dto.id,
+                    name = dto.name,
+                    sizeBytes = dto.sizeInBytes,
+                    archiveDownloadUrl = dto.archiveDownloadUrl,
+                    expired = dto.expired,
+                    createdAt = dto.createdAt
+                )
+            }
+        }
+    }
+
+    override suspend fun downloadWorkflowArtifactToDownloads(
+        owner: String,
+        repo: String,
+        artifactId: Long,
+        artifactName: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val resp = apiService.downloadWorkflowArtifact(owner, repo, artifactId)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "下载构建产物失败"))
+            }
+            val body = resp.body() ?: throw IllegalStateException("构建产物响应为空")
+            val safeName = artifactName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            val fileName = if (safeName.endsWith(".zip", ignoreCase = true)) safeName else "$safeName.zip"
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GitDesk")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("无法创建系统下载文件")
+                try {
+                    resolver.openOutputStream(uri)?.use { out ->
+                        body.byteStream().use { input -> input.copyTo(out) }
+                    } ?: throw IllegalStateException("无法写入下载文件")
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                } catch (e: Exception) {
+                    resolver.delete(uri, null, null)
+                    throw e
+                }
+                "Download/GitDesk/$fileName"
+            } else {
+                @Suppress("DEPRECATION")
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
+                if (!dir.exists()) dir.mkdirs()
+                val outFile = File(dir, fileName)
+                outFile.outputStream().use { out ->
+                    body.byteStream().use { input -> input.copyTo(out) }
+                }
+                "Download/GitDesk/$fileName"
+            }
+        }
+    }
+
+    override suspend fun getMyProfile(): Result<GitHubUserProfile> {
+        return runCatching {
+            val resp = apiService.getAuthenticatedUser()
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取个人资料失败"))
+            }
+            val dto = resp.body() ?: throw IllegalStateException("未返回个人资料")
+            GitHubUserProfile(
+                id = dto.id,
+                login = dto.login,
+                name = dto.name.orEmpty(),
+                avatarUrl = dto.avatarUrl,
+                email = dto.email.orEmpty(),
+                bio = dto.bio.orEmpty(),
+                company = dto.company.orEmpty(),
+                location = dto.location.orEmpty(),
+                blog = dto.blog.orEmpty(),
+                followers = dto.followers,
+                following = dto.following,
+                publicRepos = dto.publicRepos
+            )
+        }
+    }
+
+    override suspend fun updateMyProfile(
+        name: String,
+        bio: String,
+        company: String,
+        location: String,
+        blog: String
+    ): Result<GitHubUserProfile> {
+        return runCatching {
+            val resp = apiService.updateAuthenticatedUser(
+                UpdateUserProfileRequestDto(
+                    name = name.trim(),
+                    bio = bio.trim(),
+                    company = company.trim(),
+                    location = location.trim(),
+                    blog = blog.trim()
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "更新个人资料失败（请确认 Token 具备 user 权限）"))
+            }
+            val dto = resp.body() ?: throw IllegalStateException("未返回更新后的个人资料")
+            GitHubUserProfile(
+                id = dto.id,
+                login = dto.login,
+                name = dto.name.orEmpty(),
+                avatarUrl = dto.avatarUrl,
+                email = dto.email.orEmpty(),
+                bio = dto.bio.orEmpty(),
+                company = dto.company.orEmpty(),
+                location = dto.location.orEmpty(),
+                blog = dto.blog.orEmpty(),
+                followers = dto.followers,
+                following = dto.following,
+                publicRepos = dto.publicRepos
+            )
         }
     }
 

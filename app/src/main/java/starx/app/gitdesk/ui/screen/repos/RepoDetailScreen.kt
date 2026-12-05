@@ -487,7 +487,12 @@ fun RepoDetailScreen(
         WorkflowRunDetailSheet(
             run = run,
             jobs = state.selectedRunJobs,
+            artifacts = state.selectedRunArtifacts,
             isLoading = state.isLoadingJobs,
+            downloadingArtifactId = state.downloadingArtifactId,
+            actionMessage = state.actionMessage,
+            errorMessage = state.errorMessage,
+            onDownloadArtifact = viewModel::downloadArtifact,
             onRerun = { viewModel.rerunWorkflow(run.id) },
             onCancel = { viewModel.cancelWorkflow(run.id) },
             onDismiss = viewModel::dismissRunDetail
@@ -1226,7 +1231,12 @@ private fun PullRequestDetailSheet(
 private fun WorkflowRunDetailSheet(
     run: RepoWorkflowRun,
     jobs: List<starx.app.gitdesk.domain.model.RepoWorkflowJob>,
+    artifacts: List<starx.app.gitdesk.domain.model.RepoWorkflowArtifact>,
     isLoading: Boolean,
+    downloadingArtifactId: Long?,
+    actionMessage: String?,
+    errorMessage: String?,
+    onDownloadArtifact: (starx.app.gitdesk.domain.model.RepoWorkflowArtifact) -> Unit,
     onRerun: () -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit
@@ -1248,6 +1258,48 @@ private fun WorkflowRunDetailSheet(
                     Button(onClick = onRerun, modifier = Modifier.weight(1f)) { Text("重新运行 (Re-run)") }
                 } else {
                     OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消运行") }
+                }
+            }
+            if (errorMessage != null) {
+                Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (actionMessage != null) {
+                Text(actionMessage, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            }
+            if (artifacts.isNotEmpty()) {
+                HorizontalDivider()
+                Text("构建产物 (Artifacts • ${artifacts.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                artifacts.forEach { artifact ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(artifact.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(
+                                    text = if (artifact.expired) "${formatBytes(artifact.sizeBytes)} • 已过期" else "${formatBytes(artifact.sizeBytes)} • ZIP",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (artifact.expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { onDownloadArtifact(artifact) },
+                                enabled = !artifact.expired && downloadingArtifactId == null
+                            ) {
+                                if (downloadingArtifactId == artifact.id) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(if (downloadingArtifactId == artifact.id) "下载中…" else "下载")
+                            }
+                        }
+                    }
                 }
             }
             HorizontalDivider()

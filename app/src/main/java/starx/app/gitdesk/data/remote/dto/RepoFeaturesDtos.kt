@@ -203,3 +203,19 @@ data class UpsertReleaseRequestDto(
     val prerelease: Boolean = false,
     val draft: Boolean = false
 )
+
+@Serializable
+data class WorkflowArtifactsResponseDto(
+    @SerialName("total_count") val totalCount: Int = 0,
+    val artifacts: List<WorkflowArtifactDto> = emptyList()
+)
+
+@Serializable
+data class WorkflowArtifactDto(
+    val id: Long,
+    val name: String,
+    @SerialName("size_in_bytes") val sizeInBytes: Long = 0L,
+    @SerialName("archive_download_url") val archiveDownloadUrl: String = "",
+    val expired: Boolean = false,
+    @SerialName("created_at") val createdAt: String = ""
+)

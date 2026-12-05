@@ -9,7 +9,23 @@ data class GitHubUserDto(
     val login: String,
     val name: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
-    val email: String? = null
+    val email: String? = null,
+    val bio: String? = null,
+    val company: String? = null,
+    val location: String? = null,
+    val blog: String? = null,
+    val followers: Int = 0,
+    val following: Int = 0,
+    @SerialName("public_repos") val publicRepos: Int = 0
+)
+
+@Serializable
+data class UpdateUserProfileRequestDto(
+    val name: String? = null,
+    val blog: String? = null,
+    val company: String? = null,
+    val location: String? = null,
+    val bio: String? = null
 )
 
 @Serializable

@@ -35,3 +35,18 @@ sealed interface DeviceFlowState {
     data class Authenticated(val account: GitHubAccount) : DeviceFlowState
     data class Error(val message: String) : DeviceFlowState
 }
+
+data class GitHubUserProfile(
+    val id: Long,
+    val login: String,
+    val name: String = "",
+    val avatarUrl: String? = null,
+    val email: String = "",
+    val bio: String = "",
+    val company: String = "",
+    val location: String = "",
+    val blog: String = "",
+    val followers: Int = 0,
+    val following: Int = 0,
+    val publicRepos: Int = 0
+)
