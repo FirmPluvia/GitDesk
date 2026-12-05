@@ -44,6 +44,7 @@ import com.gitdrop.app.domain.model.OverviewItemId
 import com.gitdrop.app.domain.model.RepoTabId
 import com.gitdrop.app.domain.model.SyncStrategy
 import com.gitdrop.app.domain.model.ThemeMode
+import com.gitdrop.app.domain.model.ThemeStyle
 import com.gitdrop.app.domain.model.UiCustomizationConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -220,10 +221,47 @@ fun CustomizationSheet(
                 }
 
                 // 4. 外观与编辑器偏好
+                // 手势交互开关
+                Text("手势与切换交互", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("允许左右滑动切换栏目", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "开启后可在底部主栏与仓库详情顶栏左右滑动切换",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = config.enableHorizontalSwipe,
+                            onCheckedChange = { checked ->
+                                onUpdateConfig { it.copy(enableHorizontalSwipe = checked) }
+                            }
+                        )
+                    }
+                }
+
                 Text("外观主题与编辑器设置", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("主题模式", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("界面风格", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ThemeStyle.entries.forEach { style ->
+                                FilterChip(
+                                    selected = config.themeStyle == style,
+                                    onClick = { onUpdateConfig { it.copy(themeStyle = style) } },
+                                    label = { Text(style.label) }
+                                )
+                            }
+                        }
+                        Text("深浅模式", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeMode.entries.forEach { mode ->
                                 FilterChip(

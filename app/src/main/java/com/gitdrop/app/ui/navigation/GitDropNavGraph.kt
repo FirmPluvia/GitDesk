@@ -2,7 +2,10 @@ package com.gitdrop.app.ui.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Folder
@@ -14,9 +17,11 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,6 +40,7 @@ import com.gitdrop.app.ui.screen.settings.SettingsScreen
 import com.gitdrop.app.ui.screen.tasks.TasksScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private fun BottomTabId.icon(): ImageVector = when (this) {
@@ -60,7 +66,6 @@ fun GitDropRoot(
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
     val uiConfig by rootViewModel.uiConfig.collectAsStateWithLifecycle()
     var showAddAccount by remember { mutableStateOf(false) }
-    var selectedTab by remember(uiConfig.startTab) { mutableStateOf(uiConfig.startTab) }
 
     if (activeAccount == null || showAddAccount) {
         LoginScreen(
@@ -70,14 +75,28 @@ fun GitDropRoot(
         return
     }
 
+    val tabs = uiConfig.bottomTabOrder
+    val startIdx = remember(uiConfig.startTab, tabs) {
+        tabs.indexOf(uiConfig.startTab).coerceAtLeast(0)
+    }
+    val pagerState = rememberPagerState(initialPage = startIdx, pageCount = { tabs.size })
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(uiConfig.startTab) {
+        val target = tabs.indexOf(uiConfig.startTab).coerceAtLeast(0)
+        if (pagerState.currentPage != target) {
+            pagerState.scrollToPage(target)
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar {
-                uiConfig.bottomTabOrder.forEach { tab ->
+                tabs.forEachIndexed { idx, tab ->
                     NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
+                        selected = pagerState.currentPage == idx,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
                         icon = { Icon(tab.icon(), contentDescription = tab.label) },
                         label = { Text(tab.label) }
                     )
@@ -85,12 +104,25 @@ fun GitDropRoot(
             }
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
-            when (selectedTab) {
-                BottomTabId.REPOS -> ReposScreen()
-                BottomTabId.PUSH -> PushScreen(onNavigateToTasks = { selectedTab = BottomTabId.TASKS })
-                BottomTabId.TASKS -> TasksScreen()
-                BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = uiConfig.enableHorizontalSwipe,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) { page ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (tabs[page]) {
+                    BottomTabId.REPOS -> ReposScreen()
+                    BottomTabId.PUSH -> PushScreen(
+                        onNavigateToTasks = {
+                            val tasksIdx = tabs.indexOf(BottomTabId.TASKS)
+                            if (tasksIdx >= 0) scope.launch { pagerState.animateScrollToPage(tasksIdx) }
+                        }
+                    )
+                    BottomTabId.TASKS -> TasksScreen()
+                    BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+                }
             }
         }
     }

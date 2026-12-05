@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -73,7 +75,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -269,42 +274,104 @@ fun RepoDetailScreen(
                 )
             }
 
-            when (activeTab) {
-                RepoTabId.OVERVIEW -> OverviewTabContent(
-                    repo = repo,
-                    uiConfig = uiConfig,
-                    readmeText = state.readmeText,
-                    isLoading = state.isLoadingOverview,
-                    onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
-                    onSelectTab = viewModel::selectTab
+            if (isActiveTabHiddenInTopBar) {
+                when (activeTab) {
+                    RepoTabId.OVERVIEW -> OverviewTabContent(
+                        repo = repo,
+                        uiConfig = uiConfig,
+                        readmeText = state.readmeText,
+                        isLoading = state.isLoadingOverview,
+                        onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
+                        onSelectTab = viewModel::selectTab
+                    )
+                    RepoTabId.COMMITS -> CommitsTabContent(
+                        commits = state.commits,
+                        isLoading = state.isLoadingCommits,
+                        onClickCommit = { viewModel.openCommitDetail(it.sha) }
+                    )
+                    RepoTabId.ISSUES -> IssuesTabContent(
+                        state = state,
+                        onFilterChange = viewModel::setIssueFilter,
+                        onOpenCreate = { showCreateIssueDialog = true },
+                        onSelectIssue = viewModel::openIssueDetail
+                    )
+                    RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
+                        state = state,
+                        onFilterChange = viewModel::setPrFilter,
+                        onSelectPr = viewModel::openPrDetail
+                    )
+                    RepoTabId.ACTIONS -> ActionsTabContent(
+                        state = state,
+                        onRefresh = viewModel::loadActions,
+                        onDispatchWorkflow = viewModel::dispatchWorkflow,
+                        onSelectRun = viewModel::openRunDetail
+                    )
+                    RepoTabId.RELEASES -> ReleasesTabContent(
+                        state = state,
+                        onOpenCreate = { showCreateReleaseDialog = true },
+                        onEditRelease = { editingRelease = it }
+                    )
+                }
+            } else {
+                val pagerState = rememberPagerState(
+                    initialPage = visibleTabs.indexOf(activeTab).coerceAtLeast(0),
+                    pageCount = { visibleTabs.size }
                 )
-                RepoTabId.COMMITS -> CommitsTabContent(
-                    commits = state.commits,
-                    isLoading = state.isLoadingCommits,
-                    onClickCommit = { viewModel.openCommitDetail(it.sha) }
-                )
-                RepoTabId.ISSUES -> IssuesTabContent(
-                    state = state,
-                    onFilterChange = viewModel::setIssueFilter,
-                    onOpenCreate = { showCreateIssueDialog = true },
-                    onSelectIssue = viewModel::openIssueDetail
-                )
-                RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
-                    state = state,
-                    onFilterChange = viewModel::setPrFilter,
-                    onSelectPr = viewModel::openPrDetail
-                )
-                RepoTabId.ACTIONS -> ActionsTabContent(
-                    state = state,
-                    onRefresh = viewModel::loadActions,
-                    onDispatchWorkflow = viewModel::dispatchWorkflow,
-                    onSelectRun = viewModel::openRunDetail
-                )
-                RepoTabId.RELEASES -> ReleasesTabContent(
-                    state = state,
-                    onOpenCreate = { showCreateReleaseDialog = true },
-                    onEditRelease = { editingRelease = it }
-                )
+                LaunchedEffect(activeTab) {
+                    val idx = visibleTabs.indexOf(activeTab)
+                    if (idx >= 0 && pagerState.currentPage != idx) {
+                        pagerState.animateScrollToPage(idx)
+                    }
+                }
+                LaunchedEffect(pagerState.settledPage) {
+                    val swipedTab = visibleTabs.getOrNull(pagerState.settledPage)
+                    if (swipedTab != null && swipedTab != activeTab) {
+                        viewModel.selectTab(swipedTab)
+                    }
+                }
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = uiConfig.enableHorizontalSwipe,
+                    modifier = Modifier.fillMaxSize()
+                ) { page ->
+                    when (visibleTabs[page]) {
+                        RepoTabId.OVERVIEW -> OverviewTabContent(
+                            repo = repo,
+                            uiConfig = uiConfig,
+                            readmeText = state.readmeText,
+                            isLoading = state.isLoadingOverview,
+                            onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
+                            onSelectTab = viewModel::selectTab
+                        )
+                        RepoTabId.COMMITS -> CommitsTabContent(
+                            commits = state.commits,
+                            isLoading = state.isLoadingCommits,
+                            onClickCommit = { viewModel.openCommitDetail(it.sha) }
+                        )
+                        RepoTabId.ISSUES -> IssuesTabContent(
+                            state = state,
+                            onFilterChange = viewModel::setIssueFilter,
+                            onOpenCreate = { showCreateIssueDialog = true },
+                            onSelectIssue = viewModel::openIssueDetail
+                        )
+                        RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
+                            state = state,
+                            onFilterChange = viewModel::setPrFilter,
+                            onSelectPr = viewModel::openPrDetail
+                        )
+                        RepoTabId.ACTIONS -> ActionsTabContent(
+                            state = state,
+                            onRefresh = viewModel::loadActions,
+                            onDispatchWorkflow = viewModel::dispatchWorkflow,
+                            onSelectRun = viewModel::openRunDetail
+                        )
+                        RepoTabId.RELEASES -> ReleasesTabContent(
+                            state = state,
+                            onOpenCreate = { showCreateReleaseDialog = true },
+                            onEditRelease = { editingRelease = it }
+                        )
+                    }
+                }
             }
         }
     }

@@ -10,6 +10,12 @@ enum class ThemeMode(val label: String) {
 }
 
 @Serializable
+enum class ThemeStyle(val label: String) {
+    MATERIAL("Material 3"),
+    MIUIX("Miuix 风格")
+}
+
+@Serializable
 enum class BottomTabId(val label: String) {
     REPOS("仓库"),
     PUSH("推送"),
@@ -46,7 +52,9 @@ data class UiCustomizationConfig(
     val overviewItemOrder: List<OverviewItemId> = OverviewItemId.entries,
     val hiddenOverviewItems: Set<OverviewItemId> = emptySet(),
     val showReadmeInOverview: Boolean = true,
+    val enableHorizontalSwipe: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
     val dynamicColor: Boolean = true,
     val codeFontSizeSp: Int = 13,
     val defaultSyncStrategyName: String = SyncStrategy.MERGE_UPDATE.name
