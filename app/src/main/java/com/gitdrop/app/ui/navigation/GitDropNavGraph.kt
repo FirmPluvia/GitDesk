@@ -12,8 +12,10 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +41,7 @@ import com.gitdrop.app.ui.screen.push.PushScreen
 import com.gitdrop.app.ui.screen.repos.ReposScreen
 import com.gitdrop.app.ui.screen.settings.SettingsScreen
 import com.gitdrop.app.ui.screen.tasks.TasksScreen
+import com.gitdrop.app.ui.theme.LocalIsMiuixStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -65,6 +69,7 @@ fun GitDropRoot(
 ) {
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
     val uiConfig by rootViewModel.uiConfig.collectAsStateWithLifecycle()
+    val isMiuix = LocalIsMiuixStyle.current
     var showAddAccount by remember { mutableStateOf(false) }
 
     if (activeAccount == null || showAddAccount) {
@@ -90,15 +95,28 @@ fun GitDropRoot(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = if (isMiuix) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainer,
+                tonalElevation = if (isMiuix) 0.dp else 3.dp
+            ) {
                 tabs.forEachIndexed { idx, tab ->
                     NavigationBarItem(
                         selected = pagerState.currentPage == idx,
                         onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
                         icon = { Icon(tab.icon(), contentDescription = tab.label) },
-                        label = { Text(tab.label) }
+                        label = { Text(tab.label) },
+                        colors = if (isMiuix) {
+                            NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                            )
+                        } else {
+                            NavigationBarItemDefaults.colors()
+                        }
                     )
                 }
             }
