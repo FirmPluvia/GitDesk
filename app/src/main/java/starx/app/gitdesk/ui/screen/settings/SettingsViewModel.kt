@@ -8,9 +8,11 @@ import starx.app.gitdesk.data.local.SecretTemplateStorage
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.GitHubAccount
+import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.SigningSecretTemplate
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.domain.repository.AuthRepository
+import starx.app.gitdesk.domain.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
