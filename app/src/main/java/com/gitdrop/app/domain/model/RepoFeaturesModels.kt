@@ -8,7 +8,9 @@ data class RepoIssue(
     val state: String,
     val authorLogin: String,
     val commentsCount: Int,
-    val createdAt: String
+    val labels: List<String> = emptyList(),
+    val createdAt: String,
+    val updatedAt: String = ""
 )
 
 data class RepoComment(
@@ -28,10 +30,29 @@ data class RepoPullRequest(
     val headBranch: String,
     val baseBranch: String,
     val isMerged: Boolean,
+    val mergeable: Boolean? = null,
     val additions: Int,
     val deletions: Int,
     val changedFiles: Int,
     val createdAt: String
+)
+
+data class RepoChangedFile(
+    val filename: String,
+    val status: String,
+    val additions: Int,
+    val deletions: Int,
+    val patch: String?
+)
+
+data class RepoCommitDetail(
+    val sha: String,
+    val message: String,
+    val authorName: String,
+    val date: String,
+    val additions: Int,
+    val deletions: Int,
+    val files: List<RepoChangedFile>
 )
 
 data class RepoWorkflow(
@@ -59,7 +80,16 @@ data class RepoWorkflowJob(
     val name: String,
     val status: String,
     val conclusion: String?,
-    val steps: List<RepoWorkflowStep>
+    val steps: List<RepoWorkflowStep>,
+    val annotations: List<RepoCheckAnnotation> = emptyList(),
+    val errorLogExcerpt: String? = null
+)
+
+data class RepoCheckAnnotation(
+    val path: String,
+    val startLine: Int,
+    val level: String,
+    val message: String
 )
 
 data class RepoWorkflowStep(

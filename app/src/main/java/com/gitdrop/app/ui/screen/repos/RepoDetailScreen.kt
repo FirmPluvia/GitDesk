@@ -2,13 +2,18 @@ package com.gitdrop.app.ui.screen.repos
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,6 +34,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Error
@@ -45,6 +52,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -71,18 +79,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.OverviewItemId
 import com.gitdrop.app.domain.model.RepoBranch
+import com.gitdrop.app.domain.model.RepoChangedFile
+import com.gitdrop.app.domain.model.RepoCommitDetail
 import com.gitdrop.app.domain.model.RepoIssue
 import com.gitdrop.app.domain.model.RepoPullRequest
 import com.gitdrop.app.domain.model.RepoRelease
@@ -114,11 +128,11 @@ fun RepoDetailScreen(
         uiConfig.repoTabOrder.filter { !uiConfig.hiddenRepoTabs.contains(it) }
             .ifEmpty { listOf(RepoTabId.OVERVIEW) }
     }
-    // Keep state.selectedTab even if hidden from top bar so Overview clicks always work!
     val activeTab = state.selectedTab
     val isActiveTabHiddenInTopBar = activeTab !in visibleTabs
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -174,7 +188,7 @@ fun RepoDetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -266,7 +280,8 @@ fun RepoDetailScreen(
                 )
                 RepoTabId.COMMITS -> CommitsTabContent(
                     commits = state.commits,
-                    isLoading = state.isLoadingCommits
+                    isLoading = state.isLoadingCommits,
+                    onClickCommit = { viewModel.openCommitDetail(it.sha) }
                 )
                 RepoTabId.ISSUES -> IssuesTabContent(
                     state = state,
@@ -355,11 +370,20 @@ fun RepoDetailScreen(
         )
     }
 
+    if (state.isLoadingCommitDetail || state.selectedCommitDetail != null) {
+        CommitDetailSheet(
+            detail = state.selectedCommitDetail,
+            isLoading = state.isLoadingCommitDetail,
+            onDismiss = viewModel::dismissCommitDetail
+        )
+    }
+
     state.selectedIssue?.let { issue ->
         IssueDetailSheet(
             issue = issue,
             comments = state.issueComments,
             onToggleState = { viewModel.toggleIssueState(issue) },
+            onEditIssue = { newTitle, newBody -> viewModel.editIssue(issue, newTitle, newBody) },
             onAddComment = viewModel::addIssueComment,
             onDismiss = viewModel::dismissIssueDetail
         )
@@ -368,8 +392,10 @@ fun RepoDetailScreen(
     state.selectedPr?.let { pr ->
         PullRequestDetailSheet(
             pr = pr,
+            files = state.prFiles,
             comments = state.prComments,
-            onMerge = { viewModel.mergePr(pr) },
+            onAddComment = viewModel::addPrComment,
+            onMerge = { method -> viewModel.mergePr(pr, method) },
             onDismiss = viewModel::dismissPrDetail
         )
     }
@@ -488,25 +514,127 @@ private fun OverviewMenuRow(
 @Composable
 private fun CommitsTabContent(
     commits: List<com.gitdrop.app.domain.model.RepoCommitSummary>,
-    isLoading: Boolean
+    isLoading: Boolean,
+    onClickCommit: (com.gitdrop.app.domain.model.RepoCommitSummary) -> Unit
 ) {
     if (isLoading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
+    if (commits.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无提交记录") }
+        return
+    }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(commits, key = { it.sha }) { c ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(modifier = Modifier.fillMaxWidth().clickable { onClickCommit(c) }) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(c.message.lines().firstOrNull().orEmpty(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("${c.sha.take(7)} • ${c.authorName}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${c.sha.take(7)} • ${c.authorName} • ${c.date.take(10)}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CommitDetailSheet(
+    detail: RepoCommitDetail?,
+    isLoading: Boolean,
+    onDismiss: () -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        if (isLoading || detail == null) {
+            Box(modifier = Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(detail.message, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("${detail.authorName} • ${detail.date.take(10)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(detail.sha)) }) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(detail.sha.take(7), fontFamily = FontFamily.Monospace)
+                    }
+                }
+                Text(
+                    text = "变更 ${detail.files.size} 个文件：+${detail.additions} / -${detail.deletions}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                HorizontalDivider()
+                detail.files.forEach { file ->
+                    ChangedFileDiffCard(file = file)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChangedFileDiffCard(file: RepoChangedFile) {
+    var expanded by remember { mutableStateOf(false) }
+    Card(modifier = Modifier.fillMaxWidth().clickable { if (file.patch != null) expanded = !expanded }) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = file.filename,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "${file.status} +${file.additions}/-${file.deletions}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (expanded && !file.patch.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        .horizontalScroll(rememberScrollState())
+                        .padding(8.dp)
+                ) {
+                    Column {
+                        file.patch.lines().take(120).forEach { line ->
+                            val bg = when {
+                                line.startsWith("+") && !line.startsWith("+++") -> Color(0xFF2EA043).copy(alpha = 0.2f)
+                                line.startsWith("-") && !line.startsWith("---") -> Color(0xFFF85149).copy(alpha = 0.2f)
+                                else -> Color.Transparent
+                            }
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                                modifier = Modifier.background(bg)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun IssuesTabContent(
     state: RepoDetailUiState,
@@ -540,10 +668,16 @@ private fun IssuesTabContent(
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.issues, key = { it.id }) { issue ->
                     Card(modifier = Modifier.fillMaxWidth().clickable { onSelectIssue(issue) }) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("#${issue.number} ${issue.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text("${issue.authorLogin} • ${issue.commentsCount} 条评论", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (issue.labels.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    issue.labels.forEach { label ->
+                                        AssistChip(onClick = {}, label = { Text(label, style = MaterialTheme.typography.labelSmall) })
+                                    }
+                                }
+                            }
+                            Text("${issue.authorLogin} • ${issue.commentsCount} 条评论 • ${issue.createdAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -579,7 +713,7 @@ private fun PullRequestsTabContent(
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text("${pr.headBranch} → ${pr.baseBranch} • ${pr.authorLogin}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${pr.headBranch} → ${pr.baseBranch} • ${pr.authorLogin} • ${pr.createdAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -826,10 +960,13 @@ private fun IssueDetailSheet(
     issue: RepoIssue,
     comments: List<com.gitdrop.app.domain.model.RepoComment>,
     onToggleState: () -> Unit,
+    onEditIssue: (String, String) -> Unit,
     onAddComment: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var replyText by remember { mutableStateOf("") }
+    var showEditDialog by remember { mutableStateOf(false) }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -842,8 +979,15 @@ private fun IssueDetailSheet(
             Text("#${issue.number} ${issue.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("状态: ${issue.state} • 作者: ${issue.authorLogin}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (issue.body.isNotBlank()) MarkdownText(markdown = issue.body, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(onClick = onToggleState) {
-                Text(if (issue.state == "open") "关闭 Issue" else "重新打开 Issue")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onToggleState) {
+                    Text(if (issue.state == "open") "关闭 Issue" else "重新打开 Issue")
+                }
+                OutlinedButton(onClick = { showEditDialog = true }) {
+                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("编辑")
+                }
             }
             HorizontalDivider()
             Text("评论 (${comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -851,7 +995,7 @@ private fun IssueDetailSheet(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(10.dp)) {
                         Text(c.authorLogin, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                        Text(c.body, style = MaterialTheme.typography.bodySmall)
+                        MarkdownText(markdown = c.body, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -866,16 +1010,46 @@ private fun IssueDetailSheet(
             ) { Text("发送评论") }
         }
     }
+
+    if (showEditDialog) {
+        var title by remember { mutableStateOf(issue.title) }
+        var body by remember { mutableStateOf(issue.body) }
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text("编辑 Issue #${issue.number}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("标题") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("正文") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEditDialog = false
+                        onEditIssue(title, body)
+                    },
+                    enabled = title.isNotBlank()
+                ) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text("取消") } }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PullRequestDetailSheet(
     pr: RepoPullRequest,
+    files: List<RepoChangedFile>,
     comments: List<com.gitdrop.app.domain.model.RepoComment>,
-    onMerge: () -> Unit,
+    onAddComment: (String) -> Unit,
+    onMerge: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var replyText by remember { mutableStateOf("") }
+    var mergeMethod by remember { mutableStateOf("merge") }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -888,24 +1062,51 @@ private fun PullRequestDetailSheet(
             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} 文件)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             if (pr.body.isNotBlank()) MarkdownText(markdown = pr.body, modifier = Modifier.fillMaxWidth())
+
             if (pr.state == "open" && !pr.isMerged) {
-                Button(onClick = onMerge, modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("merge" to "Merge", "squash" to "Squash", "rebase" to "Rebase").forEach { (key, label) ->
+                        FilterChip(
+                            selected = mergeMethod == key,
+                            onClick = { mergeMethod = key },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                Button(onClick = { onMerge(mergeMethod) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("合并 Pull Request")
+                    Text("合并 Pull Request ($mergeMethod)")
                 }
             }
-            if (comments.isNotEmpty()) {
+
+            if (files.isNotEmpty()) {
                 HorizontalDivider()
-                comments.forEach { c ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Text(c.authorLogin, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                            Text(c.body, style = MaterialTheme.typography.bodySmall)
-                        }
+                Text("变更文件 (${files.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                files.forEach { file ->
+                    ChangedFileDiffCard(file = file)
+                }
+            }
+
+            HorizontalDivider()
+            Text("评论 (${comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            comments.forEach { c ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Text(c.authorLogin, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        MarkdownText(markdown = c.body, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
+            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("添加 PR 评论") }, modifier = Modifier.fillMaxWidth())
+            Button(
+                onClick = {
+                    onAddComment(replyText)
+                    replyText = ""
+                },
+                enabled = replyText.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("发送评论") }
         }
     }
 }
@@ -920,6 +1121,7 @@ private fun WorkflowRunDetailSheet(
     onCancel: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val clipboard = LocalClipboardManager.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -944,18 +1146,71 @@ private fun WorkflowRunDetailSheet(
             } else {
                 jobs.forEach { job ->
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 RunStatusIcon(job.status, job.conclusion)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(job.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             }
                             job.steps.forEach { step ->
+                                val stepFailed = step.status == "completed" && step.conclusion != "success" && step.conclusion != "skipped"
                                 Text(
                                     text = "  ${step.number}. ${step.name} (${step.conclusion ?: step.status})",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (stepFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (stepFailed) FontWeight.Bold else FontWeight.Normal
                                 )
+                            }
+
+                            if (job.annotations.isNotEmpty()) {
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text("错误注解 (Annotations)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                        job.annotations.forEach { ann ->
+                                            Text(
+                                                text = "${ann.path}:${ann.startLine} — ${ann.message}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onErrorContainer
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!job.errorLogExcerpt.isNullOrBlank()) {
+                                Card(
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(8.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("失败日志摘录", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                            IconButton(
+                                                onClick = { clipboard.setText(AnnotatedString(job.errorLogExcerpt)) },
+                                                modifier = Modifier.size(24.dp)
+                                            ) {
+                                                Icon(Icons.Default.ContentCopy, contentDescription = "复制失败日志", modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                        Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                            Text(
+                                                text = job.errorLogExcerpt,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 11.sp,
+                                                    lineHeight = 16.sp
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

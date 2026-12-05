@@ -27,6 +27,9 @@ class AuthInterceptor @Inject constructor(
             .let { if (it.endsWith("/")) it else "$it/" }
 
         val targetBaseUrl = baseUrlStr.toHttpUrlOrNull()
+        val isGitHubApiHost = original.url.host == "api.github.com" ||
+            (targetBaseUrl != null && original.url.host == targetBaseUrl.host)
+
         val newUrl = if (targetBaseUrl != null && original.url.host == "api.github.com") {
             val baseSegments = targetBaseUrl.pathSegments.filter { it.isNotEmpty() }
             val originalSegments = original.url.pathSegments.filter { it.isNotEmpty() }
@@ -43,13 +46,14 @@ class AuthInterceptor @Inject constructor(
             original.url
         }
 
-        val requestBuilder = original.newBuilder()
-            .url(newUrl)
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
-
-        if (!token.isNullOrBlank()) {
-            requestBuilder.header("Authorization", "Bearer $token")
+        val requestBuilder = original.newBuilder().url(newUrl)
+        if (isGitHubApiHost) {
+            requestBuilder
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
+            if (!token.isNullOrBlank()) {
+                requestBuilder.header("Authorization", "Bearer $token")
+            }
         }
 
         return chain.proceed(requestBuilder.build())

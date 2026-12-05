@@ -22,6 +22,9 @@ import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.GitHubRepoDetail
 import com.gitdrop.app.domain.model.RepoBranch
 import com.gitdrop.app.domain.model.RepoComment
+import com.gitdrop.app.domain.model.RepoChangedFile
+import com.gitdrop.app.domain.model.RepoCheckAnnotation
+import com.gitdrop.app.domain.model.RepoCommitDetail
 import com.gitdrop.app.domain.model.RepoCommitSummary
 import com.gitdrop.app.domain.model.RepoFileContent
 import com.gitdrop.app.domain.model.RepoIssue
@@ -79,6 +82,25 @@ class GitHubRepositoryImpl @Inject constructor(
                     date = dto.commit.author?.date ?: ""
                 )
             }
+        }
+    }
+
+    override suspend fun getCommitDetail(owner: String, repo: String, sha: String): Result<RepoCommitDetail> {
+        return runCatching {
+            val resp = apiService.getCommitDetail(owner, repo, sha)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Commit 详情失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 Commit 详情")
+            RepoCommitDetail(
+                sha = dto.sha,
+                message = dto.commit.message,
+                authorName = dto.commit.author?.name ?: "Unknown",
+                date = dto.commit.author?.date ?: "",
+                additions = dto.stats?.additions ?: 0,
+                deletions = dto.stats?.deletions ?: 0,
+                files = dto.files.map { f ->
+                    RepoChangedFile(f.filename, f.status, f.additions, f.deletions, f.patch)
+                }
+            )
         }
     }
 
@@ -196,7 +218,9 @@ class GitHubRepositoryImpl @Inject constructor(
                         state = dto.state,
                         authorLogin = dto.user.login,
                         commentsCount = dto.comments,
-                        createdAt = dto.createdAt
+                        labels = dto.labels.map { it.name },
+                        createdAt = dto.createdAt,
+                        updatedAt = dto.updatedAt
                     )
                 }
         }
@@ -207,14 +231,21 @@ class GitHubRepositoryImpl @Inject constructor(
             val resp = apiService.createIssue(owner, repo, CreateIssueRequestDto(title.trim(), body.trim().ifBlank { null }))
             if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "创建 Issue 失败"))
             val dto = resp.body() ?: throw IllegalStateException("未返回 Issue")
-            RepoIssue(dto.id, dto.number, dto.title, dto.body.orEmpty(), dto.state, dto.user.login, dto.comments, dto.createdAt)
+            RepoIssue(dto.id, dto.number, dto.title, dto.body.orEmpty(), dto.state, dto.user.login, dto.comments, dto.labels.map { it.name }, dto.createdAt, dto.updatedAt)
         }
     }
 
-    override suspend fun setIssueState(owner: String, repo: String, issueNumber: Int, state: String): Result<Unit> {
+    override suspend fun updateIssue(owner: String, repo: String, issueNumber: Int, title: String?, body: String?, state: String?): Result<RepoIssue> {
         return runCatching {
-            val resp = apiService.updateIssue(owner, repo, issueNumber, UpdateIssueRequestDto(state))
-            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "更新 Issue 状态失败"))
+            val resp = apiService.updateIssue(
+                owner,
+                repo,
+                issueNumber,
+                UpdateIssueRequestDto(state = state, title = title?.trim(), body = body)
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "更新 Issue 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 Issue")
+            RepoIssue(dto.id, dto.number, dto.title, dto.body.orEmpty(), dto.state, dto.user.login, dto.comments, dto.labels.map { it.name }, dto.createdAt, dto.updatedAt)
         }
     }
 
@@ -280,9 +311,17 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?): Result<Unit> {
+    override suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>> {
         return runCatching {
-            val resp = apiService.mergePullRequest(owner, repo, pullNumber, MergePullRequestDto(commitTitle))
+            apiService.listPullRequestFiles(owner, repo, pullNumber).map { f ->
+                RepoChangedFile(f.filename, f.status, f.additions, f.deletions, f.patch)
+            }
+        }
+    }
+
+    override suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?, mergeMethod: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.mergePullRequest(owner, repo, pullNumber, MergePullRequestDto(commitTitle, mergeMethod))
             if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "合并 PR 失败"))
         }
     }
@@ -321,14 +360,65 @@ class GitHubRepositoryImpl @Inject constructor(
             val resp = apiService.listWorkflowJobs(owner, repo, runId)
             if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Job 详情失败"))
             resp.body()?.jobs.orEmpty().map { job ->
+                val isFailed = job.status == "completed" && job.conclusion != "success" && job.conclusion != "skipped"
+                val annotations = if (isFailed) {
+                    runCatching {
+                        apiService.getCheckRunAnnotations(owner, repo, job.id).body().orEmpty().map { a ->
+                            RepoCheckAnnotation(a.path, a.startLine, a.annotationLevel, a.message)
+                        }
+                    }.getOrDefault(emptyList())
+                } else emptyList()
+
+                val errorLogExcerpt = if (isFailed) {
+                    runCatching {
+                        val logResp = apiService.getJobLogs(owner, repo, job.id)
+                        if (logResp.isSuccessful) {
+                            val rawText = logResp.body()?.string().orEmpty()
+                            extractFailureExcerpt(rawText)
+                        } else null
+                    }.getOrNull()
+                } else null
+
                 RepoWorkflowJob(
                     id = job.id,
                     name = job.name,
                     status = job.status,
                     conclusion = job.conclusion,
-                    steps = job.steps.map { s -> RepoWorkflowStep(s.number, s.name, s.status, s.conclusion) }
+                    steps = job.steps.map { s -> RepoWorkflowStep(s.number, s.name, s.status, s.conclusion) },
+                    annotations = annotations,
+                    errorLogExcerpt = errorLogExcerpt
                 )
             }
+        }
+    }
+
+    private fun extractFailureExcerpt(rawLog: String): String? {
+        if (rawLog.isBlank()) return null
+        val lines = rawLog.lines()
+        val errorHits = mutableListOf<String>()
+        for (i in lines.indices) {
+            val line = lines[i]
+            if (line.contains("##[error]", ignoreCase = true) ||
+                line.contains("e: file:", ignoreCase = false) ||
+                line.contains("FAILURE:", ignoreCase = false) ||
+                line.contains("What went wrong:", ignoreCase = false) ||
+                line.contains("Execution failed for task", ignoreCase = true) ||
+                line.contains("ERROR:", ignoreCase = false) ||
+                line.contains("Unresolved reference", ignoreCase = true)
+            ) {
+                errorHits.add(line.substringAfter("Z ").trim())
+                for (k in 1..2) {
+                    if (i + k < lines.size) {
+                        val next = lines[i + k].substringAfter("Z ").trim()
+                        if (next.isNotBlank()) errorHits.add("  $next")
+                    }
+                }
+            }
+        }
+        return if (errorHits.isNotEmpty()) {
+            errorHits.distinct().take(40).joinToString("\n")
+        } else {
+            lines.takeLast(25).joinToString("\n") { it.substringAfter("Z ").trim() }
         }
     }
 

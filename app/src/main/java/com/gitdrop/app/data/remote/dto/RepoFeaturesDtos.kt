@@ -4,6 +4,12 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+data class IssueLabelDto(
+    val name: String,
+    val color: String = "888888"
+)
+
+@Serializable
 data class IssueDto(
     val id: Long,
     val number: Int,
@@ -12,7 +18,9 @@ data class IssueDto(
     val state: String,
     val user: RepoOwnerDto,
     val comments: Int = 0,
+    val labels: List<IssueLabelDto> = emptyList(),
     @SerialName("created_at") val createdAt: String = "",
+    @SerialName("updated_at") val updatedAt: String = "",
     @SerialName("pull_request") val pullRequestRef: kotlinx.serialization.json.JsonElement? = null
 )
 
@@ -32,7 +40,9 @@ data class CreateIssueRequestDto(
 
 @Serializable
 data class UpdateIssueRequestDto(
-    val state: String
+    val state: String? = null,
+    val title: String? = null,
+    val body: String? = null
 )
 
 @Serializable
@@ -51,6 +61,7 @@ data class PullRequestDto(
     val head: PrBranchRefDto,
     val base: PrBranchRefDto,
     val merged: Boolean = false,
+    val mergeable: Boolean? = null,
     val additions: Int = 0,
     val deletions: Int = 0,
     @SerialName("changed_files") val changedFiles: Int = 0,
@@ -66,6 +77,30 @@ data class PrBranchRefDto(
 data class MergePullRequestDto(
     @SerialName("commit_title") val commitTitle: String? = null,
     @SerialName("merge_method") val mergeMethod: String = "merge"
+)
+
+@Serializable
+data class RepoChangedFileDto(
+    val filename: String,
+    val status: String, // added, modified, removed, renamed
+    val additions: Int = 0,
+    val deletions: Int = 0,
+    val patch: String? = null
+)
+
+@Serializable
+data class RepoCommitDetailResponseDto(
+    val sha: String,
+    val commit: CommitInnerDto,
+    val stats: CommitStatsDto? = null,
+    val files: List<RepoChangedFileDto> = emptyList()
+)
+
+@Serializable
+data class CommitStatsDto(
+    val total: Int = 0,
+    val additions: Int = 0,
+    val deletions: Int = 0
 )
 
 @Serializable
@@ -123,6 +158,15 @@ data class WorkflowStepDto(
     val status: String,
     val conclusion: String? = null,
     val number: Int
+)
+
+@Serializable
+data class CheckAnnotationDto(
+    val path: String = "",
+    @SerialName("start_line") val startLine: Int = 0,
+    @SerialName("annotation_level") val annotationLevel: String = "",
+    val message: String = "",
+    val title: String? = null
 )
 
 @Serializable

@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.gitdrop.app.data.local.UiPreferencesStorage
 import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.RepoBranch
+import com.gitdrop.app.domain.model.RepoChangedFile
 import com.gitdrop.app.domain.model.RepoComment
+import com.gitdrop.app.domain.model.RepoCommitDetail
 import com.gitdrop.app.domain.model.RepoCommitSummary
 import com.gitdrop.app.domain.model.RepoIssue
 import com.gitdrop.app.domain.model.RepoPullRequest
@@ -35,6 +37,8 @@ data class RepoDetailUiState(
     // Commits
     val commits: List<RepoCommitSummary> = emptyList(),
     val isLoadingCommits: Boolean = false,
+    val selectedCommitDetail: RepoCommitDetail? = null,
+    val isLoadingCommitDetail: Boolean = false,
     // Issues
     val issueFilterState: String = "open",
     val issues: List<RepoIssue> = emptyList(),
@@ -47,6 +51,7 @@ data class RepoDetailUiState(
     val isLoadingPrs: Boolean = false,
     val selectedPr: RepoPullRequest? = null,
     val prComments: List<RepoComment> = emptyList(),
+    val prFiles: List<RepoChangedFile> = emptyList(),
     // Actions
     val workflows: List<RepoWorkflow> = emptyList(),
     val workflowRuns: List<RepoWorkflowRun> = emptyList(),
@@ -152,6 +157,21 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
+    fun openCommitDetail(sha: String) {
+        val repo = _uiState.value.repo ?: return
+        _uiState.update { it.copy(isLoadingCommitDetail = true, selectedCommitDetail = null) }
+        viewModelScope.launch {
+            gitHubRepository.getCommitDetail(repo.ownerLogin, repo.name, sha).fold(
+                onSuccess = { detail -> _uiState.update { it.copy(selectedCommitDetail = detail, isLoadingCommitDetail = false) } },
+                onFailure = { e -> _uiState.update { it.copy(isLoadingCommitDetail = false, errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun dismissCommitDetail() {
+        _uiState.update { it.copy(selectedCommitDetail = null, isLoadingCommitDetail = false) }
+    }
+
     fun setIssueFilter(state: String) {
         _uiState.update { it.copy(issueFilterState = state) }
         loadIssues()
@@ -208,13 +228,26 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
+    fun editIssue(issue: RepoIssue, newTitle: String, newBody: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.updateIssue(repo.ownerLogin, repo.name, issue.number, newTitle, newBody, null).fold(
+                onSuccess = { updated ->
+                    _uiState.update { it.copy(selectedIssue = updated, actionMessage = "已更新 Issue #${issue.number}") }
+                    loadIssues()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
     fun toggleIssueState(issue: RepoIssue) {
         val repo = _uiState.value.repo ?: return
         val nextState = if (issue.state == "open") "closed" else "open"
         viewModelScope.launch {
-            gitHubRepository.setIssueState(repo.ownerLogin, repo.name, issue.number, nextState).fold(
-                onSuccess = {
-                    _uiState.update { it.copy(selectedIssue = issue.copy(state = nextState)) }
+            gitHubRepository.updateIssue(repo.ownerLogin, repo.name, issue.number, null, null, nextState).fold(
+                onSuccess = { updated ->
+                    _uiState.update { it.copy(selectedIssue = updated) }
                     loadIssues()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -241,24 +274,38 @@ class RepoDetailViewModel @Inject constructor(
 
     fun openPrDetail(pr: RepoPullRequest) {
         val repo = _uiState.value.repo ?: return
-        _uiState.update { it.copy(selectedPr = pr, prComments = emptyList()) }
+        _uiState.update { it.copy(selectedPr = pr, prComments = emptyList(), prFiles = emptyList()) }
         viewModelScope.launch {
             val detail = gitHubRepository.getPullRequestDetail(repo.ownerLogin, repo.name, pr.number).getOrDefault(pr)
             val comments = gitHubRepository.listIssueComments(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
-            _uiState.update { it.copy(selectedPr = detail, prComments = comments) }
+            val files = gitHubRepository.listPullRequestFiles(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
+            _uiState.update { it.copy(selectedPr = detail, prComments = comments, prFiles = files) }
         }
     }
 
     fun dismissPrDetail() {
-        _uiState.update { it.copy(selectedPr = null, prComments = emptyList()) }
+        _uiState.update { it.copy(selectedPr = null, prComments = emptyList(), prFiles = emptyList()) }
     }
 
-    fun mergePr(pr: RepoPullRequest) {
+    fun addPrComment(body: String) {
+        val repo = _uiState.value.repo ?: return
+        val pr = _uiState.value.selectedPr ?: return
+        viewModelScope.launch {
+            gitHubRepository.addIssueComment(repo.ownerLogin, repo.name, pr.number, body).fold(
+                onSuccess = { comment ->
+                    _uiState.update { it.copy(prComments = it.prComments + comment) }
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun mergePr(pr: RepoPullRequest, mergeMethod: String) {
         val repo = _uiState.value.repo ?: return
         viewModelScope.launch {
-            gitHubRepository.mergePullRequest(repo.ownerLogin, repo.name, pr.number, "Merge pull request #${pr.number}").fold(
+            gitHubRepository.mergePullRequest(repo.ownerLogin, repo.name, pr.number, "Merge pull request #${pr.number}", mergeMethod).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(selectedPr = null, actionMessage = "PR #${pr.number} 已合并") }
+                    _uiState.update { it.copy(selectedPr = null, actionMessage = "PR #${pr.number} 已合并 ($mergeMethod)") }
                     loadPullRequests()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }

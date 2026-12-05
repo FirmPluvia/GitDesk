@@ -1,6 +1,7 @@
 package com.gitdrop.app.data.remote
 
 import com.gitdrop.app.data.remote.dto.BranchDto
+import com.gitdrop.app.data.remote.dto.CheckAnnotationDto
 import com.gitdrop.app.data.remote.dto.CreateBlobRequestDto
 import com.gitdrop.app.data.remote.dto.CreateBlobResponseDto
 import com.gitdrop.app.data.remote.dto.CreateCommentRequestDto
@@ -28,6 +29,8 @@ import com.gitdrop.app.data.remote.dto.PutFileContentResponseDto
 import com.gitdrop.app.data.remote.dto.ReleaseDto
 import com.gitdrop.app.data.remote.dto.ReplaceTopicsRequestDto
 import com.gitdrop.app.data.remote.dto.ReplaceTopicsResponseDto
+import com.gitdrop.app.data.remote.dto.RepoChangedFileDto
+import com.gitdrop.app.data.remote.dto.RepoCommitDetailResponseDto
 import com.gitdrop.app.data.remote.dto.RepoCommitListItemDto
 import com.gitdrop.app.data.remote.dto.RepoFileContentDto
 import com.gitdrop.app.data.remote.dto.UpdateFileContentRequestDto
@@ -39,6 +42,7 @@ import com.gitdrop.app.data.remote.dto.WorkflowJobsResponseDto
 import com.gitdrop.app.data.remote.dto.WorkflowRunsResponseDto
 import com.gitdrop.app.data.remote.dto.WorkflowsResponseDto
 import kotlinx.serialization.json.JsonElement
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -120,6 +124,13 @@ interface GitHubApiService {
         @Query("per_page") perPage: Int = 20
     ): List<RepoCommitListItemDto>
 
+    @GET("repos/{owner}/{repo}/commits/{ref}")
+    suspend fun getCommitDetail(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("ref") ref: String
+    ): Response<RepoCommitDetailResponseDto>
+
     // --- Issues & Pull Requests ---
     @GET("repos/{owner}/{repo}/issues")
     suspend fun listIssues(
@@ -174,6 +185,14 @@ interface GitHubApiService {
         @Path("pull_number") pullNumber: Int
     ): Response<PullRequestDto>
 
+    @GET("repos/{owner}/{repo}/pulls/{pull_number}/files")
+    suspend fun listPullRequestFiles(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int,
+        @Query("per_page") perPage: Int = 50
+    ): List<RepoChangedFileDto>
+
     @PUT("repos/{owner}/{repo}/pulls/{pull_number}/merge")
     suspend fun mergePullRequest(
         @Path("owner") owner: String,
@@ -202,6 +221,20 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Path("run_id") runId: Long
     ): Response<WorkflowJobsResponseDto>
+
+    @GET("repos/{owner}/{repo}/actions/jobs/{job_id}/logs")
+    suspend fun getJobLogs(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("job_id") jobId: Long
+    ): Response<ResponseBody>
+
+    @GET("repos/{owner}/{repo}/check-runs/{check_run_id}/annotations")
+    suspend fun getCheckRunAnnotations(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("check_run_id") checkRunId: Long
+    ): Response<List<CheckAnnotationDto>>
 
     @POST("repos/{owner}/{repo}/actions/runs/{run_id}/rerun")
     suspend fun rerunWorkflowRun(

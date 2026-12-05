@@ -4,7 +4,9 @@ import com.gitdrop.app.domain.model.CreateRepoParams
 import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.GitHubRepoDetail
 import com.gitdrop.app.domain.model.RepoBranch
+import com.gitdrop.app.domain.model.RepoChangedFile
 import com.gitdrop.app.domain.model.RepoComment
+import com.gitdrop.app.domain.model.RepoCommitDetail
 import com.gitdrop.app.domain.model.RepoCommitSummary
 import com.gitdrop.app.domain.model.RepoFileContent
 import com.gitdrop.app.domain.model.RepoIssue
@@ -20,6 +22,7 @@ interface GitHubRepository {
     suspend fun listRepositories(page: Int = 1, perPage: Int = 50): Result<List<GitHubRepo>>
     suspend fun listBranches(owner: String, repo: String): Result<List<RepoBranch>>
     suspend fun listCommits(owner: String, repo: String, branch: String): Result<List<RepoCommitSummary>>
+    suspend fun getCommitDetail(owner: String, repo: String, sha: String): Result<RepoCommitDetail>
     suspend fun createRepository(params: CreateRepoParams): Result<GitHubRepo>
     suspend fun getRepositoryDetail(owner: String, repo: String): Result<GitHubRepoDetail>
     suspend fun updateRepository(owner: String, repo: String, params: UpdateRepoParams): Result<GitHubRepoDetail>
@@ -33,12 +36,13 @@ interface GitHubRepository {
     // Issues & PRs
     suspend fun listIssues(owner: String, repo: String, state: String): Result<List<RepoIssue>>
     suspend fun createIssue(owner: String, repo: String, title: String, body: String): Result<RepoIssue>
-    suspend fun setIssueState(owner: String, repo: String, issueNumber: Int, state: String): Result<Unit>
+    suspend fun updateIssue(owner: String, repo: String, issueNumber: Int, title: String?, body: String?, state: String?): Result<RepoIssue>
     suspend fun listIssueComments(owner: String, repo: String, issueNumber: Int): Result<List<RepoComment>>
     suspend fun addIssueComment(owner: String, repo: String, issueNumber: Int, body: String): Result<RepoComment>
     suspend fun listPullRequests(owner: String, repo: String, state: String): Result<List<RepoPullRequest>>
     suspend fun getPullRequestDetail(owner: String, repo: String, pullNumber: Int): Result<RepoPullRequest>
-    suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?): Result<Unit>
+    suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>>
+    suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?, mergeMethod: String = "merge"): Result<Unit>
 
     // Actions & Releases
     suspend fun listWorkflows(owner: String, repo: String): Result<List<RepoWorkflow>>
@@ -48,36 +52,13 @@ interface GitHubRepository {
     suspend fun cancelWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit>
     suspend fun dispatchWorkflow(owner: String, repo: String, workflowId: Long, ref: String): Result<Unit>
     suspend fun listReleases(owner: String, repo: String): Result<List<RepoRelease>>
-    suspend fun createRelease(
-        owner: String,
-        repo: String,
-        tagName: String,
-        name: String,
-        body: String,
-        isPrerelease: Boolean
-    ): Result<RepoRelease>
-    suspend fun updateRelease(
-        owner: String,
-        repo: String,
-        releaseId: Long,
-        tagName: String,
-        name: String,
-        body: String,
-        isPrerelease: Boolean
-    ): Result<RepoRelease>
+    suspend fun createRelease(owner: String, repo: String, tagName: String, name: String, body: String, isPrerelease: Boolean): Result<RepoRelease>
+    suspend fun updateRelease(owner: String, repo: String, releaseId: Long, tagName: String, name: String, body: String, isPrerelease: Boolean): Result<RepoRelease>
     suspend fun deleteRelease(owner: String, repo: String, releaseId: Long): Result<Unit>
 
     // Code viewer & editor
     suspend fun listDirectoryContents(owner: String, repo: String, path: String, branch: String): Result<List<RepoTreeItem>>
     suspend fun getFileContent(owner: String, repo: String, path: String, branch: String): Result<RepoFileContent>
-    suspend fun saveFileContent(
-        owner: String,
-        repo: String,
-        path: String,
-        branch: String,
-        content: String,
-        message: String,
-        sha: String?
-    ): Result<String>
+    suspend fun saveFileContent(owner: String, repo: String, path: String, branch: String, content: String, message: String, sha: String?): Result<String>
     suspend fun deleteFile(owner: String, repo: String, path: String, branch: String, sha: String, message: String): Result<Unit>
 }
