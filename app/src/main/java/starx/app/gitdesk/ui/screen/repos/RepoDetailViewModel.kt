@@ -14,6 +14,7 @@ import starx.app.gitdesk.domain.model.RepoPullRequest
 import starx.app.gitdesk.domain.model.RepoRelease
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.RepoWorkflow
+import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
 import starx.app.gitdesk.domain.model.RepoWorkflowJob
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
