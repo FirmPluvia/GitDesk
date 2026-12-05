@@ -30,9 +30,18 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 -dontwarn javax.annotation.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+
+# Google Tink / Security Crypto compile-time annotations
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn com.google.j2objc.annotations.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
 
 # libsu & Apache Commons Compress
 -keep class com.topjohnwu.superuser.** { *; }
 -dontwarn com.topjohnwu.superuser.**
 -dontwarn org.apache.commons.compress.**
 -dontwarn org.tukaani.xz.**
+-dontwarn org.slf4j.**
