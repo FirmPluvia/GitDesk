@@ -59,7 +59,7 @@ fun CustomizationSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),

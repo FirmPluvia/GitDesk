@@ -97,7 +97,8 @@ fun CodeBrowserSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
+        dragHandle = null
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(

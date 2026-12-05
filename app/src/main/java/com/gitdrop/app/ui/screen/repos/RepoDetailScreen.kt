@@ -653,14 +653,22 @@ private fun CommitDetailSheet(
 @Composable
 private fun ChangedFileDiffCard(file: RepoChangedFile) {
     var expanded by remember { mutableStateOf(false) }
-    Card(
-        onClick = { if (file.patch != null) expanded = !expanded },
-        enabled = file.patch != null,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-        ),
-        modifier = Modifier.fillMaxWidth()
+    val cardShape = RoundedCornerShape(14.dp)
+    val bgColor = if (file.patch != null) {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(bgColor)
+            .then(
+                if (file.patch != null) {
+                    Modifier.clickable { expanded = !expanded }
+                } else Modifier
+            )
     ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

@@ -65,7 +65,7 @@ data class PushUiState(
     val newBranchName: String = "",
     val strategy: SyncStrategy = SyncStrategy.MERGE_UPDATE,
     val subdirectoryPrefix: String = "",
-    val commitMessage: String = "feat: sync files via GitDrop",
+    val commitMessage: String = "feat: sync files via GitDesk",
     val isAnalyzingDiff: Boolean = false,
     val diffSummary: PushDiffSummary? = null,
     // Create new repo inline
@@ -402,7 +402,7 @@ class PushViewModel @Inject constructor(
             _uiState.update { it.copy(errorMessage = "请输入目标分支名") }
             return
         }
-        val commitMsg = state.commitMessage.trim().ifBlank { "feat: sync files via GitDrop" }
+        val commitMsg = state.commitMessage.trim().ifBlank { "feat: sync files via GitDesk" }
 
         val request = PushRequest(
             taskId = UUID.randomUUID().toString(),

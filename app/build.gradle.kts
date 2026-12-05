@@ -8,7 +8,7 @@ plugins {
 }
 
 base {
-    archivesName.set("GitDrop-v1.8.0")
+    archivesName.set("GitDesk-v1.9.0")
 }
 
 android {
@@ -16,11 +16,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.gitdrop.app"
+        applicationId = "starx.app.gitdesk"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.8.0"
+        versionCode = 10
+        versionName = "1.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -13,14 +13,13 @@
                 android:startX="0"
                 android:startY="0"
                 android:type="linear">
-                <item android:color="#0B132B" android:offset="0.0" />
-                <item android:color="#1D4ED8" android:offset="0.55" />
-                <item android:color="#2563EB" android:offset="1.0" />
+                <item android:color="#0D1117" android:offset="0.0" />
+                <item android:color="#162A56" android:offset="0.55" />
+                <item android:color="#1F6FEB" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Subtle top-right ambient glow -->
     <path
-        android:fillColor="#18FFFFFF"
-        android:pathData="M82,26m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0" />
+        android:fillColor="#14FFFFFF"
+        android:pathData="M80,24m-32,0a32,32 0,1 1,64 0a32,32 0,1 1,-64 0" />
 </vector>

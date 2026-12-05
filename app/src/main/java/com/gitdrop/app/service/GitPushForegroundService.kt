@@ -43,7 +43,7 @@ class GitPushForegroundService : Service() {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_NOT_STICKY
                 val initialNotification = buildNotification(
                     taskId = taskId,
-                    title = "GitDrop 正在同步",
+                    title = "GitDesk 正在同步",
                     text = "准备推送任务…",
                     progress = 0,
                     indeterminate = true,
@@ -145,7 +145,7 @@ class GitPushForegroundService : Service() {
     private fun ensureChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "GitDrop 同步任务",
+            "GitDesk 同步任务",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
             description = "显示文件上传与 GitHub 仓库同步进度"
