@@ -1,0 +1,152 @@
+package com.gitdrop.app.data.remote.dto
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class IssueDto(
+    val id: Long,
+    val number: Int,
+    val title: String,
+    val body: String? = null,
+    val state: String, // "open" or "closed"
+    val user: RepoOwnerDto,
+    val comments: Int = 0,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("pull_request") val pullRequestRef: kotlinx.serialization.json.JsonElement? = null
+)
+
+@Serializable
+data class IssueCommentDto(
+    val id: Long,
+    val body: String,
+    val user: RepoOwnerDto,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class CreateIssueRequestDto(
+    val title: String,
+    val body: String? = null
+)
+
+@Serializable
+data class UpdateIssueRequestDto(
+    val state: String
+)
+
+@Serializable
+data class CreateCommentRequestDto(
+    val body: String
+)
+
+@Serializable
+data class PullRequestDto(
+    val id: Long,
+    val number: Int,
+    val title: String,
+    val body: String? = null,
+    val state: String,
+    val user: RepoOwnerDto,
+    val head: PrBranchRefDto,
+    val base: PrBranchRefDto,
+    val merged: Boolean = false,
+    val additions: Int = 0,
+    val deletions: Int = 0,
+    @SerialName("changed_files") val changedFiles: Int = 0,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class PrBranchRefDto(
+    val ref: String
+)
+
+@Serializable
+data class MergePullRequestDto(
+    @SerialName("commit_title") val commitTitle: String? = null,
+    @SerialName("merge_method") val mergeMethod: String = "merge"
+)
+
+@Serializable
+data class WorkflowsResponseDto(
+    @SerialName("total_count") val totalCount: Int = 0,
+    val workflows: List<WorkflowDto> = emptyList()
+)
+
+@Serializable
+data class WorkflowDto(
+    val id: Long,
+    val name: String,
+    val path: String,
+    val state: String
+)
+
+@Serializable
+data class WorkflowRunsResponseDto(
+    @SerialName("total_count") val totalCount: Int = 0,
+    @SerialName("workflow_runs") val workflowRuns: List<WorkflowRunDto> = emptyList()
+)
+
+@Serializable
+data class WorkflowRunDto(
+    val id: Long,
+    val name: String? = null,
+    @SerialName("display_title") val displayTitle: String? = null,
+    @SerialName("run_number") val runNumber: Int = 0,
+    val event: String = "",
+    val status: String = "", // queued, in_progress, completed
+    val conclusion: String? = null, // success, failure, cancelled, skipped
+    @SerialName("head_branch") val headBranch: String? = null,
+    val actor: RepoOwnerDto? = null,
+    @SerialName("created_at") val createdAt: String = "",
+    @SerialName("html_url") val htmlUrl: String = ""
+)
+
+@Serializable
+data class WorkflowJobsResponseDto(
+    val jobs: List<WorkflowJobDto> = emptyList()
+)
+
+@Serializable
+data class WorkflowJobDto(
+    val id: Long,
+    val name: String,
+    val status: String,
+    val conclusion: String? = null,
+    val steps: List<WorkflowStepDto> = emptyList()
+)
+
+@Serializable
+data class WorkflowStepDto(
+    val name: String,
+    val status: String,
+    val conclusion: String? = null,
+    val number: Int
+)
+
+@Serializable
+data class DispatchWorkflowRequestDto(
+    val ref: String
+)
+
+@Serializable
+data class ReleaseDto(
+    val id: Long,
+    @SerialName("tag_name") val tagName: String,
+    val name: String? = null,
+    val body: String? = null,
+    val prerelease: Boolean = false,
+    val draft: Boolean = false,
+    @SerialName("created_at") val createdAt: String = "",
+    val assets: List<ReleaseAssetDto> = emptyList()
+)
+
+@Serializable
+data class ReleaseAssetDto(
+    val id: Long,
+    val name: String,
+    val size: Long,
+    @SerialName("download_count") val downloadCount: Int = 0,
+    @SerialName("browser_download_url") val downloadUrl: String = ""
+)

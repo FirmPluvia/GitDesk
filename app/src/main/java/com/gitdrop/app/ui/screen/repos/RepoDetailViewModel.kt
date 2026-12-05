@@ -1,0 +1,342 @@
+package com.gitdrop.app.ui.screen.repos
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.gitdrop.app.domain.model.GitHubRepo
+import com.gitdrop.app.domain.model.RepoBranch
+import com.gitdrop.app.domain.model.RepoComment
+import com.gitdrop.app.domain.model.RepoCommitSummary
+import com.gitdrop.app.domain.model.RepoIssue
+import com.gitdrop.app.domain.model.RepoPullRequest
+import com.gitdrop.app.domain.model.RepoRelease
+import com.gitdrop.app.domain.model.RepoWorkflow
+import com.gitdrop.app.domain.model.RepoWorkflowJob
+import com.gitdrop.app.domain.model.RepoWorkflowRun
+import com.gitdrop.app.domain.repository.GitHubRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+enum class RepoDetailTab(val label: String) {
+    OVERVIEW("概览"),
+    COMMITS("提交"),
+    ISSUES("Issues"),
+    PULL_REQUESTS("PR"),
+    ACTIONS("Actions"),
+    RELEASES("Releases")
+}
+
+data class RepoDetailUiState(
+    val repo: GitHubRepo? = null,
+    val selectedTab: RepoDetailTab = RepoDetailTab.OVERVIEW,
+    val activeBranch: String = "main",
+    val branches: List<RepoBranch> = emptyList(),
+    val isStarred: Boolean = false,
+    val readmeText: String? = null,
+    val isLoadingOverview: Boolean = false,
+    // Commits
+    val commits: List<RepoCommitSummary> = emptyList(),
+    val isLoadingCommits: Boolean = false,
+    // Issues
+    val issueFilterState: String = "open",
+    val issues: List<RepoIssue> = emptyList(),
+    val isLoadingIssues: Boolean = false,
+    val selectedIssue: RepoIssue? = null,
+    val issueComments: List<RepoComment> = emptyList(),
+    // Pull Requests
+    val prFilterState: String = "open",
+    val pullRequests: List<RepoPullRequest> = emptyList(),
+    val isLoadingPrs: Boolean = false,
+    val selectedPr: RepoPullRequest? = null,
+    val prComments: List<RepoComment> = emptyList(),
+    // Actions
+    val workflows: List<RepoWorkflow> = emptyList(),
+    val workflowRuns: List<RepoWorkflowRun> = emptyList(),
+    val isLoadingActions: Boolean = false,
+    val selectedRun: RepoWorkflowRun? = null,
+    val selectedRunJobs: List<RepoWorkflowJob> = emptyList(),
+    val isLoadingJobs: Boolean = false,
+    // Releases
+    val releases: List<RepoRelease> = emptyList(),
+    val isLoadingReleases: Boolean = false,
+    // Global feedback
+    val actionMessage: String? = null,
+    val errorMessage: String? = null
+)
+
+@HiltViewModel
+class RepoDetailViewModel @Inject constructor(
+    private val gitHubRepository: GitHubRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(RepoDetailUiState())
+    val uiState: StateFlow<RepoDetailUiState> = _uiState.asStateFlow()
+
+    fun openRepo(repo: GitHubRepo) {
+        _uiState.value = RepoDetailUiState(
+            repo = repo,
+            activeBranch = repo.defaultBranch,
+            isLoadingOverview = true
+        )
+        loadOverview(repo, repo.defaultBranch)
+    }
+
+    fun selectTab(tab: RepoDetailTab) {
+        _uiState.update { it.copy(selectedTab = tab, actionMessage = null, errorMessage = null) }
+        val repo = _uiState.value.repo ?: return
+        val branch = _uiState.value.activeBranch
+        when (tab) {
+            RepoDetailTab.OVERVIEW -> if (_uiState.value.readmeText == null) loadOverview(repo, branch)
+            RepoDetailTab.COMMITS -> if (_uiState.value.commits.isEmpty()) loadCommits(repo, branch)
+            RepoDetailTab.ISSUES -> loadIssues()
+            RepoDetailTab.PULL_REQUESTS -> loadPullRequests()
+            RepoDetailTab.ACTIONS -> loadActions()
+            RepoDetailTab.RELEASES -> loadReleases()
+        }
+    }
+
+    fun switchBranch(branch: String) {
+        val repo = _uiState.value.repo ?: return
+        _uiState.update { it.copy(activeBranch = branch, commits = emptyList()) }
+        loadOverview(repo, branch)
+        if (_uiState.value.selectedTab == RepoDetailTab.COMMITS) {
+            loadCommits(repo, branch)
+        }
+    }
+
+    fun toggleStar() {
+        val repo = _uiState.value.repo ?: return
+        val next = !_uiState.value.isStarred
+        viewModelScope.launch {
+            gitHubRepository.setStarred(repo.ownerLogin, repo.name, next).fold(
+                onSuccess = { _uiState.update { it.copy(isStarred = next) } },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    private fun loadOverview(repo: GitHubRepo, branch: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingOverview = true) }
+            val branches = gitHubRepository.listBranches(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            val starred = gitHubRepository.isStarred(repo.ownerLogin, repo.name)
+            val readme = gitHubRepository.getReadmeText(repo.ownerLogin, repo.name, branch).getOrNull()
+            _uiState.update {
+                it.copy(
+                    branches = branches,
+                    isStarred = starred,
+                    readmeText = readme,
+                    isLoadingOverview = false
+                )
+            }
+        }
+    }
+
+    private fun loadCommits(repo: GitHubRepo, branch: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingCommits = true) }
+            val commits = gitHubRepository.listCommits(repo.ownerLogin, repo.name, branch).getOrDefault(emptyList())
+            _uiState.update { it.copy(commits = commits, isLoadingCommits = false) }
+        }
+    }
+
+    fun setIssueFilter(state: String) {
+        _uiState.update { it.copy(issueFilterState = state) }
+        loadIssues()
+    }
+
+    fun loadIssues() {
+        val repo = _uiState.value.repo ?: return
+        val filter = _uiState.value.issueFilterState
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingIssues = true, errorMessage = null) }
+            gitHubRepository.listIssues(repo.ownerLogin, repo.name, filter).fold(
+                onSuccess = { list -> _uiState.update { it.copy(issues = list, isLoadingIssues = false) } },
+                onFailure = { e -> _uiState.update { it.copy(isLoadingIssues = false, errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun createIssue(title: String, body: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.createIssue(repo.ownerLogin, repo.name, title, body).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已创建 Issue") }
+                    loadIssues()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun openIssueDetail(issue: RepoIssue) {
+        val repo = _uiState.value.repo ?: return
+        _uiState.update { it.copy(selectedIssue = issue, issueComments = emptyList()) }
+        viewModelScope.launch {
+            val comments = gitHubRepository.listIssueComments(repo.ownerLogin, repo.name, issue.number).getOrDefault(emptyList())
+            _uiState.update { it.copy(issueComments = comments) }
+        }
+    }
+
+    fun dismissIssueDetail() {
+        _uiState.update { it.copy(selectedIssue = null, issueComments = emptyList()) }
+    }
+
+    fun addIssueComment(body: String) {
+        val repo = _uiState.value.repo ?: return
+        val issue = _uiState.value.selectedIssue ?: return
+        viewModelScope.launch {
+            gitHubRepository.addIssueComment(repo.ownerLogin, repo.name, issue.number, body).fold(
+                onSuccess = { comment ->
+                    _uiState.update { it.copy(issueComments = it.issueComments + comment) }
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun toggleIssueState(issue: RepoIssue) {
+        val repo = _uiState.value.repo ?: return
+        val nextState = if (issue.state == "open") "closed" else "open"
+        viewModelScope.launch {
+            gitHubRepository.setIssueState(repo.ownerLogin, repo.name, issue.number, nextState).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(selectedIssue = issue.copy(state = nextState)) }
+                    loadIssues()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun setPrFilter(state: String) {
+        _uiState.update { it.copy(prFilterState = state) }
+        loadPullRequests()
+    }
+
+    fun loadPullRequests() {
+        val repo = _uiState.value.repo ?: return
+        val filter = _uiState.value.prFilterState
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingPrs = true, errorMessage = null) }
+            gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, filter).fold(
+                onSuccess = { list -> _uiState.update { it.copy(pullRequests = list, isLoadingPrs = false) } },
+                onFailure = { e -> _uiState.update { it.copy(isLoadingPrs = false, errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun openPrDetail(pr: RepoPullRequest) {
+        val repo = _uiState.value.repo ?: return
+        _uiState.update { it.copy(selectedPr = pr, prComments = emptyList()) }
+        viewModelScope.launch {
+            val detail = gitHubRepository.getPullRequestDetail(repo.ownerLogin, repo.name, pr.number).getOrDefault(pr)
+            val comments = gitHubRepository.listIssueComments(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
+            _uiState.update { it.copy(selectedPr = detail, prComments = comments) }
+        }
+    }
+
+    fun dismissPrDetail() {
+        _uiState.update { it.copy(selectedPr = null, prComments = emptyList()) }
+    }
+
+    fun mergePr(pr: RepoPullRequest) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.mergePullRequest(repo.ownerLogin, repo.name, pr.number, "Merge pull request #${pr.number}").fold(
+                onSuccess = {
+                    _uiState.update { it.copy(selectedPr = null, actionMessage = "PR #${pr.number} 已合并") }
+                    loadPullRequests()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun loadActions() {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingActions = true, errorMessage = null) }
+            val workflows = gitHubRepository.listWorkflows(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            gitHubRepository.listWorkflowRuns(repo.ownerLogin, repo.name).fold(
+                onSuccess = { runs ->
+                    _uiState.update {
+                        it.copy(workflows = workflows, workflowRuns = runs, isLoadingActions = false)
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoadingActions = false, errorMessage = e.message) }
+                }
+            )
+        }
+    }
+
+    fun openRunDetail(run: RepoWorkflowRun) {
+        val repo = _uiState.value.repo ?: return
+        _uiState.update { it.copy(selectedRun = run, selectedRunJobs = emptyList(), isLoadingJobs = true) }
+        viewModelScope.launch {
+            val jobs = gitHubRepository.listWorkflowJobs(repo.ownerLogin, repo.name, run.id).getOrDefault(emptyList())
+            _uiState.update { it.copy(selectedRunJobs = jobs, isLoadingJobs = false) }
+        }
+    }
+
+    fun dismissRunDetail() {
+        _uiState.update { it.copy(selectedRun = null, selectedRunJobs = emptyList()) }
+    }
+
+    fun rerunWorkflow(runId: Long) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.rerunWorkflowRun(repo.ownerLogin, repo.name, runId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已触发重新运行", selectedRun = null) }
+                    loadActions()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun cancelWorkflow(runId: Long) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.cancelWorkflowRun(repo.ownerLogin, repo.name, runId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已发送取消请求", selectedRun = null) }
+                    loadActions()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun dispatchWorkflow(workflow: RepoWorkflow) {
+        val repo = _uiState.value.repo ?: return
+        val ref = _uiState.value.activeBranch
+        viewModelScope.launch {
+            gitHubRepository.dispatchWorkflow(repo.ownerLogin, repo.name, workflow.id, ref).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已触发工作流 ${workflow.name} ($ref)") }
+                    loadActions()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun loadReleases() {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingReleases = true, errorMessage = null) }
+            gitHubRepository.listReleases(repo.ownerLogin, repo.name).fold(
+                onSuccess = { list -> _uiState.update { it.copy(releases = list, isLoadingReleases = false) } },
+                onFailure = { e -> _uiState.update { it.copy(isLoadingReleases = false, errorMessage = e.message) } }
+            )
+        }
+    }
+}

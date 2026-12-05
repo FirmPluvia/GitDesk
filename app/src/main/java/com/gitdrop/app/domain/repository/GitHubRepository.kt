@@ -4,9 +4,16 @@ import com.gitdrop.app.domain.model.CreateRepoParams
 import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.GitHubRepoDetail
 import com.gitdrop.app.domain.model.RepoBranch
+import com.gitdrop.app.domain.model.RepoComment
 import com.gitdrop.app.domain.model.RepoCommitSummary
 import com.gitdrop.app.domain.model.RepoFileContent
+import com.gitdrop.app.domain.model.RepoIssue
+import com.gitdrop.app.domain.model.RepoPullRequest
+import com.gitdrop.app.domain.model.RepoRelease
 import com.gitdrop.app.domain.model.RepoTreeItem
+import com.gitdrop.app.domain.model.RepoWorkflow
+import com.gitdrop.app.domain.model.RepoWorkflowJob
+import com.gitdrop.app.domain.model.RepoWorkflowRun
 import com.gitdrop.app.domain.model.UpdateRepoParams
 
 interface GitHubRepository {
@@ -17,6 +24,30 @@ interface GitHubRepository {
     suspend fun getRepositoryDetail(owner: String, repo: String): Result<GitHubRepoDetail>
     suspend fun updateRepository(owner: String, repo: String, params: UpdateRepoParams): Result<GitHubRepoDetail>
     suspend fun deleteRepository(owner: String, repo: String): Result<Unit>
+
+    // Star & README
+    suspend fun isStarred(owner: String, repo: String): Boolean
+    suspend fun setStarred(owner: String, repo: String, starred: Boolean): Result<Unit>
+    suspend fun getReadmeText(owner: String, repo: String, branch: String): Result<String?>
+
+    // Issues & PRs
+    suspend fun listIssues(owner: String, repo: String, state: String): Result<List<RepoIssue>>
+    suspend fun createIssue(owner: String, repo: String, title: String, body: String): Result<RepoIssue>
+    suspend fun setIssueState(owner: String, repo: String, issueNumber: Int, state: String): Result<Unit>
+    suspend fun listIssueComments(owner: String, repo: String, issueNumber: Int): Result<List<RepoComment>>
+    suspend fun addIssueComment(owner: String, repo: String, issueNumber: Int, body: String): Result<RepoComment>
+    suspend fun listPullRequests(owner: String, repo: String, state: String): Result<List<RepoPullRequest>>
+    suspend fun getPullRequestDetail(owner: String, repo: String, pullNumber: Int): Result<RepoPullRequest>
+    suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?): Result<Unit>
+
+    // Actions & Releases
+    suspend fun listWorkflows(owner: String, repo: String): Result<List<RepoWorkflow>>
+    suspend fun listWorkflowRuns(owner: String, repo: String): Result<List<RepoWorkflowRun>>
+    suspend fun listWorkflowJobs(owner: String, repo: String, runId: Long): Result<List<RepoWorkflowJob>>
+    suspend fun rerunWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit>
+    suspend fun cancelWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit>
+    suspend fun dispatchWorkflow(owner: String, repo: String, workflowId: Long, ref: String): Result<Unit>
+    suspend fun listReleases(owner: String, repo: String): Result<List<RepoRelease>>
 
     // Code viewer & editor
     suspend fun listDirectoryContents(owner: String, repo: String, path: String, branch: String): Result<List<RepoTreeItem>>

@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,16 +21,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -61,7 +56,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,184 +67,105 @@ import com.gitdrop.app.domain.model.RepoBranch
 import com.gitdrop.app.domain.model.RepoFilter
 import com.gitdrop.app.domain.model.UpdateRepoParams
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReposScreen(
     viewModel: ReposViewModel = hiltViewModel(),
+    detailViewModel: RepoDetailViewModel = hiltViewModel(),
     codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
     var showCodeBrowser by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("GitHub 仓库", fontWeight = FontWeight.SemiBold) },
-            actions = {
-                IconButton(onClick = viewModel::openCreateDialog) {
-                    Icon(Icons.Default.Add, contentDescription = "新建仓库")
-                }
-                IconButton(onClick = viewModel::loadRepos) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新")
-                }
-            }
-        )
-
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = viewModel::updateSearchQuery,
-            placeholder = { Text("搜索仓库名称或简介…") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(RepoFilter.entries) { filter ->
-                FilterChip(
-                    selected = state.selectedFilter == filter,
-                    onClick = { viewModel.selectFilter(filter) },
-                    label = { Text(filter.label) }
+    if (activeRepoDetail != null) {
+        RepoDetailScreen(
+            onBack = { activeRepoDetail = null },
+            onOpenCodeBrowser = { repo, branch, branches ->
+                codeBrowserViewModel.openRepository(
+                    owner = repo.ownerLogin,
+                    repoName = repo.name,
+                    branch = branch,
+                    branches = branches
                 )
-            }
-        }
+                showCodeBrowser = true
+            },
+            onOpenSettings = { repo ->
+                viewModel.openRepoSettings(repo)
+            },
+            viewModel = detailViewModel
+        )
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = { Text("GitHub 仓库", fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    IconButton(onClick = viewModel::openCreateDialog) {
+                        Icon(Icons.Default.Add, contentDescription = "新建仓库")
+                    }
+                    IconButton(onClick = viewModel::loadRepos) {
+                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                    }
+                }
+            )
 
-        PullToRefreshBox(
-            isRefreshing = state.isLoading,
-            onRefresh = viewModel::loadRepos,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            when {
-                state.errorMessage != null && state.repos.isEmpty() -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = state.errorMessage!!,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(24.dp)
-                        )
-                    }
-                }
-                state.filteredRepos.isEmpty() && !state.isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("暂无匹配的仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                else -> {
-                    LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(state.filteredRepos, key = { it.id }) { repo ->
-                            RepoCard(repo = repo, onClick = { viewModel.openRepoDetails(repo) })
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    state.selectedRepo?.let { repo ->
-        ModalBottomSheet(onDismissRequest = viewModel::dismissRepoDetails) {
-            Column(
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = viewModel::updateSearchQuery,
+                placeholder = { Text("搜索仓库名称或简介…") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp)
-            ) {
-                Text(
-                    text = repo.fullName,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
+                    .padding(horizontal = 16.dp)
+            )
 
-                if (!repo.description.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = repo.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(RepoFilter.entries) { filter ->
+                    FilterChip(
+                        selected = state.selectedFilter == filter,
+                        onClick = { viewModel.selectFilter(filter) },
+                        label = { Text(filter.label) }
                     )
                 }
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            val branches = state.selectedRepoBranches
-                            viewModel.dismissRepoDetails()
-                            codeBrowserViewModel.openRepository(
-                                owner = repo.ownerLogin,
-                                repoName = repo.name,
-                                branch = repo.defaultBranch,
-                                branches = branches
-                            )
-                            showCodeBrowser = true
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("浏览与编辑代码")
-                    }
-                    OutlinedButton(
-                        onClick = { viewModel.openRepoSettings(repo) },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("仓库设置")
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                Text("分支列表", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(8.dp))
-                if (state.isLoadingDetails) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                } else {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.selectedRepoBranches.forEach { branch ->
-                            AssistChip(
-                                onClick = {},
-                                label = {
-                                    Text(
-                                        if (branch.name == repo.defaultBranch) "${branch.name} (默认)" else branch.name
-                                    )
-                                }
+            PullToRefreshBox(
+                isRefreshing = state.isLoading,
+                onRefresh = viewModel::loadRepos,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                when {
+                    state.errorMessage != null && state.repos.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = state.errorMessage!!,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(24.dp)
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text("最近提交记录", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    if (state.selectedRepoCommits.isEmpty()) {
-                        Text("暂无提交记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        state.selectedRepoCommits.take(8).forEachIndexed { idx, commit ->
-                            if (idx > 0) HorizontalDivider(thickness = 0.5.dp)
-                            Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                                Text(
-                                    text = commit.message.lines().firstOrNull().orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${commit.sha.take(7)} • ${commit.authorName}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    state.filteredRepos.isEmpty() && !state.isLoading -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("暂无匹配的仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(state.filteredRepos, key = { it.id }) { repo ->
+                                RepoCard(
+                                    repo = repo,
+                                    onClick = {
+                                        detailViewModel.openRepo(repo)
+                                        activeRepoDetail = repo
+                                    }
                                 )
                             }
                         }
@@ -283,7 +198,10 @@ fun ReposScreen(
             isLoading = state.isSavingSettings,
             statusMessage = state.settingsMessage,
             onSave = viewModel::saveRepoSettings,
-            onDelete = viewModel::deleteCurrentRepository,
+            onDelete = {
+                viewModel.deleteCurrentRepository()
+                activeRepoDetail = null
+            },
             onDismiss = viewModel::dismissRepoSettings
         )
     }
