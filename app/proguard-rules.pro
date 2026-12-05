@@ -6,15 +6,15 @@
 # Kotlinx Serialization
 -keepclassmembers class kotlinx.serialization.json.** { *; }
 -dontnote kotlinx.serialization.SerializationKt
--keep,includedescriptorclasses class com.gitdrop.app.data.remote.dto.**$$serializer { *; }
--keepclassmembers class com.gitdrop.app.data.remote.dto.** {
+-keep,includedescriptorclasses class starx.app.gitdesk.data.remote.dto.**$$serializer { *; }
+-keepclassmembers class starx.app.gitdesk.data.remote.dto.** {
     *** Companion;
 }
--keepclasseswithmembers class com.gitdrop.app.data.remote.dto.** {
+-keepclasseswithmembers class starx.app.gitdesk.data.remote.dto.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class com.gitdrop.app.domain.model.**$$serializer { *; }
--keepclassmembers class com.gitdrop.app.domain.model.** {
+-keep,includedescriptorclasses class starx.app.gitdesk.domain.model.**$$serializer { *; }
+-keepclassmembers class starx.app.gitdesk.domain.model.** {
     *** Companion;
 }
 

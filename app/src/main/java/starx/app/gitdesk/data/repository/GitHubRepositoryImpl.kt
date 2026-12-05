@@ -1,0 +1,760 @@
+package starx.app.gitdesk.data.repository
+
+import android.util.Base64
+import starx.app.gitdesk.data.local.SecretEncryptionHelper
+import starx.app.gitdesk.data.remote.GitHubApiService
+import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateRepoRequestDto
+import starx.app.gitdesk.data.remote.dto.DeleteFileRequestDto
+import starx.app.gitdesk.data.remote.dto.DispatchWorkflowRequestDto
+import starx.app.gitdesk.data.remote.dto.GitHubRepoDetailDto
+import starx.app.gitdesk.data.remote.dto.GitHubRepoDto
+import starx.app.gitdesk.data.remote.dto.MergePullRequestDto
+import starx.app.gitdesk.data.remote.dto.ReplaceTopicsRequestDto
+import starx.app.gitdesk.data.remote.dto.RepoContentItemDto
+import starx.app.gitdesk.data.remote.dto.RepoFileContentDto
+import starx.app.gitdesk.data.remote.dto.UpdateFileContentRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdateIssueRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdateRepoRequestDto
+import starx.app.gitdesk.data.remote.dto.UpsertReleaseRequestDto
+import starx.app.gitdesk.domain.model.CreateRepoParams
+import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.GitHubRepoDetail
+import starx.app.gitdesk.domain.model.RepoBranch
+import starx.app.gitdesk.domain.model.RepoComment
+import starx.app.gitdesk.domain.model.RepoChangedFile
+import starx.app.gitdesk.domain.model.RepoCheckAnnotation
+import starx.app.gitdesk.domain.model.RepoCommitDetail
+import starx.app.gitdesk.domain.model.RepoCommitSummary
+import starx.app.gitdesk.domain.model.RepoFileContent
+import starx.app.gitdesk.domain.model.RepoIssue
+import starx.app.gitdesk.domain.model.RepoPullRequest
+import starx.app.gitdesk.domain.model.RepoRelease
+import starx.app.gitdesk.domain.model.RepoSecret
+import starx.app.gitdesk.domain.model.RepoReleaseAsset
+import starx.app.gitdesk.domain.model.RepoTreeItem
+import starx.app.gitdesk.domain.model.RepoWorkflow
+import starx.app.gitdesk.domain.model.RepoWorkflowJob
+import starx.app.gitdesk.domain.model.RepoWorkflowRun
+import starx.app.gitdesk.domain.model.RepoWorkflowStep
+import starx.app.gitdesk.domain.model.UpdateRepoParams
+import starx.app.gitdesk.domain.repository.GitHubRepository
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import retrofit2.Response
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class GitHubRepositoryImpl @Inject constructor(
+    private val apiService: GitHubApiService,
+    private val json: Json,
+    private val secretEncryptionHelper: SecretEncryptionHelper
+) : GitHubRepository {
+
+    override suspend fun listRepositories(page: Int, perPage: Int): Result<List<GitHubRepo>> {
+        return runCatching {
+            apiService.listUserRepos(page = page, perPage = perPage).map { it.toDomain() }
+        }
+    }
+
+    override suspend fun listBranches(owner: String, repo: String): Result<List<RepoBranch>> {
+        return runCatching {
+            apiService.listBranches(owner, repo).map { dto ->
+                RepoBranch(
+                    name = dto.name,
+                    commitSha = dto.commit.sha,
+                    isProtected = dto.isProtected
+                )
+            }
+        }
+    }
+
+    override suspend fun listCommits(owner: String, repo: String, branch: String): Result<List<RepoCommitSummary>> {
+        return runCatching {
+            apiService.listCommits(owner, repo, branch).map { dto ->
+                RepoCommitSummary(
+                    sha = dto.sha,
+                    message = dto.commit.message,
+                    authorName = dto.commit.author?.name ?: "Unknown",
+                    date = dto.commit.author?.date ?: ""
+                )
+            }
+        }
+    }
+
+    override suspend fun getCommitDetail(owner: String, repo: String, sha: String): Result<RepoCommitDetail> {
+        return runCatching {
+            val resp = apiService.getCommitDetail(owner, repo, sha)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Commit 详情失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 Commit 详情")
+            RepoCommitDetail(
+                sha = dto.sha,
+                message = dto.commit.message,
+                authorName = dto.commit.author?.name ?: "Unknown",
+                date = dto.commit.author?.date ?: "",
+                additions = dto.stats?.additions ?: 0,
+                deletions = dto.stats?.deletions ?: 0,
+                files = dto.files.map { f ->
+                    RepoChangedFile(f.filename, f.status, f.additions, f.deletions, f.patch)
+                }
+            )
+        }
+    }
+
+    override suspend fun createRepository(params: CreateRepoParams): Result<GitHubRepo> {
+        return runCatching {
+            val resp = apiService.createRepository(
+                CreateRepoRequestDto(
+                    name = params.name.trim(),
+                    description = params.description?.trim()?.ifBlank { null },
+                    private = params.isPrivate,
+                    autoInit = params.autoInit,
+                    gitignoreTemplate = params.gitignoreTemplate?.ifBlank { null },
+                    licenseTemplate = params.licenseTemplate?.ifBlank { null }
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "创建仓库失败"))
+            }
+            resp.body()?.toDomain() ?: throw IllegalStateException("未返回仓库信息")
+        }
+    }
+
+    override suspend fun getRepositoryDetail(owner: String, repo: String): Result<GitHubRepoDetail> {
+        return runCatching {
+            val resp = apiService.getRepositoryDetail(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取仓库详情失败"))
+            }
+            resp.body()?.toDetailDomain() ?: throw IllegalStateException("未返回仓库详情")
+        }
+    }
+
+    override suspend fun updateRepository(
+        owner: String,
+        repo: String,
+        params: UpdateRepoParams
+    ): Result<GitHubRepoDetail> {
+        return runCatching {
+            val resp = apiService.updateRepository(
+                owner = owner,
+                repo = repo,
+                body = UpdateRepoRequestDto(
+                    name = params.name.trim(),
+                    description = params.description?.trim(),
+                    homepage = params.homepage?.trim(),
+                    private = params.isPrivate,
+                    defaultBranch = params.defaultBranch,
+                    archived = params.isArchived,
+                    hasIssues = params.hasIssues,
+                    hasWiki = params.hasWiki,
+                    hasProjects = params.hasProjects,
+                    hasDiscussions = params.hasDiscussions
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "更新仓库设置失败"))
+            }
+            val updated = resp.body() ?: throw IllegalStateException("未返回更新结果")
+            val topicsResp = apiService.replaceTopics(
+                owner = updated.owner.login,
+                repo = updated.name,
+                body = ReplaceTopicsRequestDto(params.topics.map { it.trim().lowercase() }.filter { it.isNotEmpty() })
+            )
+            val finalTopics = if (topicsResp.isSuccessful) {
+                topicsResp.body()?.names ?: params.topics
+            } else {
+                updated.topics
+            }
+            updated.toDetailDomain().copy(topics = finalTopics)
+        }
+    }
+
+    override suspend fun deleteRepository(owner: String, repo: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteRepository(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除仓库失败（请确认 Token 包含 delete_repo 权限）"))
+            }
+        }
+    }
+
+    override suspend fun isStarred(owner: String, repo: String): Boolean {
+        return runCatching { apiService.checkStarred(owner, repo).code() == 204 }.getOrDefault(false)
+    }
+
+    override suspend fun setStarred(owner: String, repo: String, starred: Boolean): Result<Unit> {
+        return runCatching {
+            val resp = if (starred) apiService.starRepository(owner, repo) else apiService.unstarRepository(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "Star 操作失败"))
+            }
+        }
+    }
+
+    override suspend fun getReadmeText(owner: String, repo: String, branch: String): Result<String?> {
+        return runCatching {
+            val resp = apiService.getReadme(owner, repo, branch)
+            if (resp.code() == 404) return@runCatching null
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "读取 README 失败"))
+            val b64 = resp.body()?.content?.replace("\n", "")?.replace("\r", "") ?: return@runCatching null
+            String(Base64.decode(b64, Base64.DEFAULT), Charsets.UTF_8)
+        }
+    }
+
+    override suspend fun listIssues(owner: String, repo: String, state: String): Result<List<RepoIssue>> {
+        return runCatching {
+            apiService.listIssues(owner, repo, state)
+                .filter { it.pullRequestRef == null }
+                .map { dto ->
+                    RepoIssue(
+                        id = dto.id,
+                        number = dto.number,
+                        title = dto.title,
+                        body = dto.body.orEmpty(),
+                        state = dto.state,
+                        authorLogin = dto.user.login,
+                        commentsCount = dto.comments,
+                        labels = dto.labels.map { it.name },
+                        createdAt = dto.createdAt,
+                        updatedAt = dto.updatedAt
+                    )
+                }
+        }
+    }
+
+    override suspend fun createIssue(owner: String, repo: String, title: String, body: String): Result<RepoIssue> {
+        return runCatching {
+            val resp = apiService.createIssue(owner, repo, CreateIssueRequestDto(title.trim(), body.trim().ifBlank { null }))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "创建 Issue 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 Issue")
+            RepoIssue(dto.id, dto.number, dto.title, dto.body.orEmpty(), dto.state, dto.user.login, dto.comments, dto.labels.map { it.name }, dto.createdAt, dto.updatedAt)
+        }
+    }
+
+    override suspend fun updateIssue(owner: String, repo: String, issueNumber: Int, title: String?, body: String?, state: String?): Result<RepoIssue> {
+        return runCatching {
+            val resp = apiService.updateIssue(
+                owner,
+                repo,
+                issueNumber,
+                UpdateIssueRequestDto(state = state, title = title?.trim(), body = body)
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "更新 Issue 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 Issue")
+            RepoIssue(dto.id, dto.number, dto.title, dto.body.orEmpty(), dto.state, dto.user.login, dto.comments, dto.labels.map { it.name }, dto.createdAt, dto.updatedAt)
+        }
+    }
+
+    override suspend fun listIssueComments(owner: String, repo: String, issueNumber: Int): Result<List<RepoComment>> {
+        return runCatching {
+            apiService.listIssueComments(owner, repo, issueNumber).map {
+                RepoComment(it.id, it.body, it.user.login, it.createdAt)
+            }
+        }
+    }
+
+    override suspend fun addIssueComment(owner: String, repo: String, issueNumber: Int, body: String): Result<RepoComment> {
+        return runCatching {
+            val resp = apiService.createIssueComment(owner, repo, issueNumber, CreateCommentRequestDto(body.trim()))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "发表评论失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回评论")
+            RepoComment(dto.id, dto.body, dto.user.login, dto.createdAt)
+        }
+    }
+
+    override suspend fun listPullRequests(owner: String, repo: String, state: String): Result<List<RepoPullRequest>> {
+        return runCatching {
+            apiService.listPullRequests(owner, repo, state).map { dto ->
+                RepoPullRequest(
+                    id = dto.id,
+                    number = dto.number,
+                    title = dto.title,
+                    body = dto.body.orEmpty(),
+                    state = dto.state,
+                    authorLogin = dto.user.login,
+                    headBranch = dto.head.ref,
+                    baseBranch = dto.base.ref,
+                    isMerged = dto.merged,
+                    additions = dto.additions,
+                    deletions = dto.deletions,
+                    changedFiles = dto.changedFiles,
+                    createdAt = dto.createdAt
+                )
+            }
+        }
+    }
+
+    override suspend fun getPullRequestDetail(owner: String, repo: String, pullNumber: Int): Result<RepoPullRequest> {
+        return runCatching {
+            val resp = apiService.getPullRequestDetail(owner, repo, pullNumber)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 PR 详情失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 PR 详情")
+            RepoPullRequest(
+                id = dto.id,
+                number = dto.number,
+                title = dto.title,
+                body = dto.body.orEmpty(),
+                state = dto.state,
+                authorLogin = dto.user.login,
+                headBranch = dto.head.ref,
+                baseBranch = dto.base.ref,
+                isMerged = dto.merged,
+                additions = dto.additions,
+                deletions = dto.deletions,
+                changedFiles = dto.changedFiles,
+                createdAt = dto.createdAt
+            )
+        }
+    }
+
+    override suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>> {
+        return runCatching {
+            apiService.listPullRequestFiles(owner, repo, pullNumber).map { f ->
+                RepoChangedFile(f.filename, f.status, f.additions, f.deletions, f.patch)
+            }
+        }
+    }
+
+    override suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?, mergeMethod: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.mergePullRequest(owner, repo, pullNumber, MergePullRequestDto(commitTitle, mergeMethod))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "合并 PR 失败"))
+        }
+    }
+
+    override suspend fun listWorkflows(owner: String, repo: String): Result<List<RepoWorkflow>> {
+        return runCatching {
+            val resp = apiService.listWorkflows(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Workflows 失败"))
+            resp.body()?.workflows.orEmpty().map { RepoWorkflow(it.id, it.name, it.path, it.state) }
+        }
+    }
+
+    override suspend fun listWorkflowRuns(owner: String, repo: String): Result<List<RepoWorkflowRun>> {
+        return runCatching {
+            val resp = apiService.listWorkflowRuns(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Actions 运行记录失败"))
+            resp.body()?.workflowRuns.orEmpty().map { dto ->
+                RepoWorkflowRun(
+                    id = dto.id,
+                    title = dto.displayTitle ?: dto.name ?: "Workflow #${dto.runNumber}",
+                    runNumber = dto.runNumber,
+                    event = dto.event,
+                    status = dto.status,
+                    conclusion = dto.conclusion,
+                    branch = dto.headBranch.orEmpty(),
+                    actorLogin = dto.actor?.login ?: "",
+                    createdAt = dto.createdAt,
+                    htmlUrl = dto.htmlUrl
+                )
+            }
+        }
+    }
+
+    override suspend fun listWorkflowJobs(owner: String, repo: String, runId: Long): Result<List<RepoWorkflowJob>> {
+        return runCatching {
+            val resp = apiService.listWorkflowJobs(owner, repo, runId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Job 详情失败"))
+            resp.body()?.jobs.orEmpty().map { job ->
+                val isFailed = job.status == "completed" && job.conclusion != "success" && job.conclusion != "skipped"
+                val annotations = if (isFailed) {
+                    runCatching {
+                        apiService.getCheckRunAnnotations(owner, repo, job.id).body().orEmpty().map { a ->
+                            RepoCheckAnnotation(a.path, a.startLine, a.annotationLevel, a.message)
+                        }
+                    }.getOrDefault(emptyList())
+                } else emptyList()
+
+                val errorLogExcerpt = if (isFailed) {
+                    runCatching {
+                        val logResp = apiService.getJobLogs(owner, repo, job.id)
+                        if (logResp.isSuccessful) {
+                            val rawText = logResp.body()?.string().orEmpty()
+                            extractFailureExcerpt(rawText)
+                        } else null
+                    }.getOrNull()
+                } else null
+
+                RepoWorkflowJob(
+                    id = job.id,
+                    name = job.name,
+                    status = job.status,
+                    conclusion = job.conclusion,
+                    steps = job.steps.map { s -> RepoWorkflowStep(s.number, s.name, s.status, s.conclusion) },
+                    annotations = annotations,
+                    errorLogExcerpt = errorLogExcerpt
+                )
+            }
+        }
+    }
+
+    private fun extractFailureExcerpt(rawLog: String): String? {
+        if (rawLog.isBlank()) return null
+        val lines = rawLog.lines()
+        val errorHits = mutableListOf<String>()
+        for (i in lines.indices) {
+            val line = lines[i]
+            if (line.contains("##[error]", ignoreCase = true) ||
+                line.contains("e: file:", ignoreCase = false) ||
+                line.contains("FAILURE:", ignoreCase = false) ||
+                line.contains("What went wrong:", ignoreCase = false) ||
+                line.contains("Execution failed for task", ignoreCase = true) ||
+                line.contains("ERROR:", ignoreCase = false) ||
+                line.contains("Unresolved reference", ignoreCase = true)
+            ) {
+                errorHits.add(line.substringAfter("Z ").trim())
+                for (k in 1..2) {
+                    if (i + k < lines.size) {
+                        val next = lines[i + k].substringAfter("Z ").trim()
+                        if (next.isNotBlank()) errorHits.add("  $next")
+                    }
+                }
+            }
+        }
+        return if (errorHits.isNotEmpty()) {
+            errorHits.distinct().take(40).joinToString("\n")
+        } else {
+            lines.takeLast(25).joinToString("\n") { it.substringAfter("Z ").trim() }
+        }
+    }
+
+    override suspend fun rerunWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit> {
+        return runCatching {
+            val resp = apiService.rerunWorkflowRun(owner, repo, runId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "重跑失败"))
+        }
+    }
+
+    override suspend fun cancelWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit> {
+        return runCatching {
+            val resp = apiService.cancelWorkflowRun(owner, repo, runId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "取消失败"))
+        }
+    }
+
+    override suspend fun dispatchWorkflow(owner: String, repo: String, workflowId: Long, ref: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.dispatchWorkflow(owner, repo, workflowId, DispatchWorkflowRequestDto(ref))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "触发工作流失败（请确认工作流配置了 workflow_dispatch）"))
+        }
+    }
+
+    override suspend fun listReleases(owner: String, repo: String): Result<List<RepoRelease>> {
+        return runCatching {
+            apiService.listReleases(owner, repo).map { dto ->
+                RepoRelease(
+                    id = dto.id,
+                    tagName = dto.tagName,
+                    name = dto.name ?: dto.tagName,
+                    body = dto.body.orEmpty(),
+                    isPrerelease = dto.prerelease,
+                    createdAt = dto.createdAt,
+                    assets = dto.assets.map { a ->
+                        RepoReleaseAsset(a.id, a.name, a.size, a.downloadCount, a.downloadUrl)
+                    }
+                )
+            }
+        }
+    }
+
+    override suspend fun createRelease(
+        owner: String,
+        repo: String,
+        tagName: String,
+        name: String,
+        body: String,
+        isPrerelease: Boolean
+    ): Result<RepoRelease> {
+        return runCatching {
+            val resp = apiService.createRelease(
+                owner,
+                repo,
+                UpsertReleaseRequestDto(
+                    tagName = tagName.trim(),
+                    name = name.trim().ifBlank { tagName.trim() },
+                    body = body,
+                    prerelease = isPrerelease
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "创建 Release 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 Release")
+            RepoRelease(dto.id, dto.tagName, dto.name ?: dto.tagName, dto.body.orEmpty(), dto.prerelease, dto.createdAt, emptyList())
+        }
+    }
+
+    override suspend fun updateRelease(
+        owner: String,
+        repo: String,
+        releaseId: Long,
+        tagName: String,
+        name: String,
+        body: String,
+        isPrerelease: Boolean
+    ): Result<RepoRelease> {
+        return runCatching {
+            val resp = apiService.updateRelease(
+                owner,
+                repo,
+                releaseId,
+                UpsertReleaseRequestDto(
+                    tagName = tagName.trim(),
+                    name = name.trim().ifBlank { tagName.trim() },
+                    body = body,
+                    prerelease = isPrerelease
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "修改 Release 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回更新后的 Release")
+            RepoRelease(dto.id, dto.tagName, dto.name ?: dto.tagName, dto.body.orEmpty(), dto.prerelease, dto.createdAt, emptyList())
+        }
+    }
+
+    override suspend fun deleteRelease(owner: String, repo: String, releaseId: Long): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteRelease(owner, repo, releaseId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "删除 Release 失败"))
+        }
+    }
+
+    override suspend fun listDirectoryContents(
+        owner: String,
+        repo: String,
+        path: String,
+        branch: String
+    ): Result<List<RepoTreeItem>> {
+        return runCatching {
+            val cleanPath = path.trim('/')
+            val resp = apiService.getContents(owner, repo, cleanPath, branch)
+            if (!resp.isSuccessful) {
+                if (resp.code() == 404 && cleanPath.isEmpty()) {
+                    return@runCatching emptyList()
+                }
+                throw IllegalStateException(parseError(resp, "读取目录失败"))
+            }
+            val element = resp.body() ?: return@runCatching emptyList()
+            if (element !is JsonArray) {
+                throw IllegalStateException("目标路径不是目录")
+            }
+            val items = json.decodeFromJsonElement<List<RepoContentItemDto>>(element)
+            items.map { dto ->
+                RepoTreeItem(
+                    name = dto.name,
+                    path = dto.path,
+                    sha = dto.sha,
+                    sizeBytes = dto.size,
+                    isDirectory = dto.type == "dir"
+                )
+            }.sortedWith(compareByDescending<RepoTreeItem> { it.isDirectory }.thenBy { it.name.lowercase() })
+        }
+    }
+
+    override suspend fun getFileContent(
+        owner: String,
+        repo: String,
+        path: String,
+        branch: String
+    ): Result<RepoFileContent> {
+        return runCatching {
+            val resp = apiService.getContents(owner, repo, path.trim('/'), branch)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "读取文件失败"))
+            }
+            val element = resp.body() ?: throw IllegalStateException("未获取到文件内容")
+            if (element !is JsonObject) {
+                throw IllegalStateException("目标路径不是文件")
+            }
+            val dto = json.decodeFromJsonElement<RepoFileContentDto>(element)
+            if (dto.size > 512 * 1024 || dto.content == null || isBinaryExtension(dto.name)) {
+                return@runCatching RepoFileContent(
+                    name = dto.name,
+                    path = dto.path,
+                    sha = dto.sha,
+                    sizeBytes = dto.size,
+                    textContent = null,
+                    isBinaryOrTooLarge = true
+                )
+            }
+            val rawB64 = dto.content.replace("\n", "").replace("\r", "")
+            val decodedBytes = Base64.decode(rawB64, Base64.DEFAULT)
+            val isBinaryBytes = decodedBytes.take(1024).any { it == 0.toByte() }
+            if (isBinaryBytes) {
+                RepoFileContent(
+                    name = dto.name,
+                    path = dto.path,
+                    sha = dto.sha,
+                    sizeBytes = dto.size,
+                    textContent = null,
+                    isBinaryOrTooLarge = true
+                )
+            } else {
+                RepoFileContent(
+                    name = dto.name,
+                    path = dto.path,
+                    sha = dto.sha,
+                    sizeBytes = dto.size,
+                    textContent = String(decodedBytes, Charsets.UTF_8),
+                    isBinaryOrTooLarge = false
+                )
+            }
+        }
+    }
+
+    override suspend fun saveFileContent(
+        owner: String,
+        repo: String,
+        path: String,
+        branch: String,
+        content: String,
+        message: String,
+        sha: String?
+    ): Result<String> {
+        return runCatching {
+            val b64 = Base64.encodeToString(content.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            val resp = apiService.updateFileContent(
+                owner = owner,
+                repo = repo,
+                path = path.trim('/'),
+                body = UpdateFileContentRequestDto(
+                    message = message.trim().ifBlank { "update ${path.substringAfterLast('/')}" },
+                    content = b64,
+                    branch = branch,
+                    sha = sha
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "保存文件失败"))
+            }
+            resp.body()?.commit?.sha ?: ""
+        }
+    }
+
+    override suspend fun deleteFile(
+        owner: String,
+        repo: String,
+        path: String,
+        branch: String,
+        sha: String,
+        message: String
+    ): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteFileContent(
+                owner = owner,
+                repo = repo,
+                path = path.trim('/'),
+                body = DeleteFileRequestDto(
+                    message = message.trim().ifBlank { "delete ${path.substringAfterLast('/')}" },
+                    sha = sha,
+                    branch = branch
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除文件失败"))
+            }
+        }
+    }
+
+    override suspend fun listRepoSecrets(owner: String, repo: String): Result<List<RepoSecret>> {
+        return runCatching {
+            val resp = apiService.listRepoSecrets(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取 Secrets 列表失败"))
+            }
+            resp.body()?.secrets.orEmpty().map { dto ->
+                RepoSecret(name = dto.name, updatedAt = dto.updatedAt)
+            }
+        }
+    }
+
+    override suspend fun upsertRepoSecret(
+        owner: String,
+        repo: String,
+        secretName: String,
+        plainValue: String
+    ): Result<Unit> {
+        return runCatching {
+            val keyResp = apiService.getRepoPublicKey(owner, repo)
+            if (!keyResp.isSuccessful) {
+                throw IllegalStateException(parseError(keyResp, "获取仓库公钥失败"))
+            }
+            val keyDto = keyResp.body() ?: throw IllegalStateException("仓库公钥为空")
+            val encryptedValue = secretEncryptionHelper.encryptSecretForGitHub(plainValue, keyDto.key)
+            val putResp = apiService.upsertRepoSecret(
+                owner = owner,
+                repo = repo,
+                secretName = secretName.trim(),
+                body = PutRepoSecretRequestDto(
+                    encryptedValue = encryptedValue,
+                    keyId = keyDto.keyId
+                )
+            )
+            if (!putResp.isSuccessful) {
+                throw IllegalStateException(parseError(putResp, "写入 Secret 失败"))
+            }
+        }
+    }
+
+    override suspend fun deleteRepoSecret(owner: String, repo: String, secretName: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteRepoSecret(owner, repo, secretName.trim())
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除 Secret 失败"))
+            }
+        }
+    }
+
+    private fun isBinaryExtension(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext in setOf("png", "jpg", "jpeg", "gif", "webp", "ico", "pdf", "zip", "jar", "apk", "so", "ttf", "otf", "woff2", "mp4", "mp3", "exe", "bin", "class", "dex")
+    }
+
+    private fun parseError(resp: Response<*>, fallback: String): String {
+        val raw = runCatching { resp.errorBody()?.string() }.getOrNull()
+        val msg = if (!raw.isNullOrBlank()) {
+            runCatching {
+                json.parseToJsonElement(raw).jsonObject["message"]?.jsonPrimitive?.content
+            }.getOrNull()
+        } else null
+        return if (!msg.isNullOrBlank()) "$fallback (HTTP ${resp.code()}): $msg" else "$fallback: HTTP ${resp.code()}"
+    }
+
+    private fun GitHubRepoDto.toDomain() = GitHubRepo(
+        id = id,
+        name = name,
+        fullName = fullName,
+        ownerLogin = owner.login,
+        description = description,
+        isPrivate = private,
+        isFork = fork,
+        isArchived = archived,
+        defaultBranch = defaultBranch,
+        language = language,
+        stargazersCount = stargazersCount,
+        updatedAt = updatedAt,
+        htmlUrl = htmlUrl
+    )
+
+    private fun GitHubRepoDetailDto.toDetailDomain() = GitHubRepoDetail(
+        id = id,
+        name = name,
+        fullName = fullName,
+        ownerLogin = owner.login,
+        description = description,
+        homepage = homepage,
+        isPrivate = private,
+        isArchived = archived,
+        defaultBranch = defaultBranch,
+        topics = topics,
+        hasIssues = hasIssues,
+        hasWiki = hasWiki,
+        hasProjects = hasProjects,
+        hasDiscussions = hasDiscussions
+    )
+}

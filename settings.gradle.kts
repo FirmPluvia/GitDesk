@@ -21,5 +21,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GitDrop"
+rootProject.name = "GitDesk"
 include(":app")

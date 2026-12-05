@@ -1,0 +1,414 @@
+package starx.app.gitdesk.data.remote
+
+import starx.app.gitdesk.data.remote.dto.BranchDto
+import starx.app.gitdesk.data.remote.dto.CheckAnnotationDto
+import starx.app.gitdesk.data.remote.dto.CreateBlobRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateBlobResponseDto
+import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateCommitRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateCommitResponseDto
+import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateRefRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateRepoRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateTreeRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateTreeResponseDto
+import starx.app.gitdesk.data.remote.dto.DeleteFileRequestDto
+import starx.app.gitdesk.data.remote.dto.DispatchWorkflowRequestDto
+import starx.app.gitdesk.data.remote.dto.GitCommitDetailDto
+import starx.app.gitdesk.data.remote.dto.GitHubRepoDetailDto
+import starx.app.gitdesk.data.remote.dto.GitHubRepoDto
+import starx.app.gitdesk.data.remote.dto.GitHubUserDto
+import starx.app.gitdesk.data.remote.dto.GitRefDto
+import starx.app.gitdesk.data.remote.dto.GitTreeResponseDto
+import starx.app.gitdesk.data.remote.dto.IssueCommentDto
+import starx.app.gitdesk.data.remote.dto.IssueDto
+import starx.app.gitdesk.data.remote.dto.MergePullRequestDto
+import starx.app.gitdesk.data.remote.dto.PullRequestDto
+import starx.app.gitdesk.data.remote.dto.PutFileContentRequestDto
+import starx.app.gitdesk.data.remote.dto.PutFileContentResponseDto
+import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
+import starx.app.gitdesk.data.remote.dto.RepoPublicKeyDto
+import starx.app.gitdesk.data.remote.dto.RepoSecretsResponseDto
+import starx.app.gitdesk.data.remote.dto.ReleaseDto
+import starx.app.gitdesk.data.remote.dto.ReplaceTopicsRequestDto
+import starx.app.gitdesk.data.remote.dto.ReplaceTopicsResponseDto
+import starx.app.gitdesk.data.remote.dto.RepoChangedFileDto
+import starx.app.gitdesk.data.remote.dto.RepoCommitDetailResponseDto
+import starx.app.gitdesk.data.remote.dto.RepoCommitListItemDto
+import starx.app.gitdesk.data.remote.dto.RepoFileContentDto
+import starx.app.gitdesk.data.remote.dto.UpdateFileContentRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdateIssueRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdateRefRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdateRepoRequestDto
+import starx.app.gitdesk.data.remote.dto.UpsertReleaseRequestDto
+import starx.app.gitdesk.data.remote.dto.WorkflowJobsResponseDto
+import starx.app.gitdesk.data.remote.dto.WorkflowRunsResponseDto
+import starx.app.gitdesk.data.remote.dto.WorkflowsResponseDto
+import kotlinx.serialization.json.JsonElement
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.GET
+import retrofit2.http.HTTP
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+interface GitHubApiService {
+    @GET("user")
+    suspend fun getAuthenticatedUser(): Response<GitHubUserDto>
+
+    @GET("user/repos")
+    suspend fun listUserRepos(
+        @Query("sort") sort: String = "updated",
+        @Query("direction") direction: String = "desc",
+        @Query("affiliation") affiliation: String = "owner,collaborator,organization_member",
+        @Query("per_page") perPage: Int = 50,
+        @Query("page") page: Int = 1
+    ): List<GitHubRepoDto>
+
+    @POST("user/repos")
+    suspend fun createRepository(@Body body: CreateRepoRequestDto): Response<GitHubRepoDto>
+
+    @GET("repos/{owner}/{repo}")
+    suspend fun getRepositoryDetail(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubRepoDetailDto>
+
+    @PATCH("repos/{owner}/{repo}")
+    suspend fun updateRepository(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: UpdateRepoRequestDto
+    ): Response<GitHubRepoDetailDto>
+
+    @PUT("repos/{owner}/{repo}/topics")
+    suspend fun replaceTopics(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: ReplaceTopicsRequestDto
+    ): Response<ReplaceTopicsResponseDto>
+
+    @DELETE("repos/{owner}/{repo}")
+    suspend fun deleteRepository(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
+
+    @GET("user/starred/{owner}/{repo}")
+    suspend fun checkStarred(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
+
+    @PUT("user/starred/{owner}/{repo}")
+    suspend fun starRepository(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
+
+    @DELETE("user/starred/{owner}/{repo}")
+    suspend fun unstarRepository(@Path("owner") owner: String, @Path("repo") repo: String): Response<Unit>
+
+    @GET("repos/{owner}/{repo}/readme")
+    suspend fun getReadme(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("ref") ref: String
+    ): Response<RepoFileContentDto>
+
+    @GET("repos/{owner}/{repo}/branches")
+    suspend fun listBranches(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 100
+    ): List<BranchDto>
+
+    @GET("repos/{owner}/{repo}/commits")
+    suspend fun listCommits(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("sha") branch: String,
+        @Query("per_page") perPage: Int = 20
+    ): List<RepoCommitListItemDto>
+
+    @GET("repos/{owner}/{repo}/commits/{ref}")
+    suspend fun getCommitDetail(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("ref") ref: String
+    ): Response<RepoCommitDetailResponseDto>
+
+    // --- Issues & Pull Requests ---
+    @GET("repos/{owner}/{repo}/issues")
+    suspend fun listIssues(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("state") state: String = "open",
+        @Query("per_page") perPage: Int = 30
+    ): List<IssueDto>
+
+    @POST("repos/{owner}/{repo}/issues")
+    suspend fun createIssue(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateIssueRequestDto
+    ): Response<IssueDto>
+
+    @PATCH("repos/{owner}/{repo}/issues/{issue_number}")
+    suspend fun updateIssue(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("issue_number") issueNumber: Int,
+        @Body body: UpdateIssueRequestDto
+    ): Response<IssueDto>
+
+    @GET("repos/{owner}/{repo}/issues/{issue_number}/comments")
+    suspend fun listIssueComments(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("issue_number") issueNumber: Int
+    ): List<IssueCommentDto>
+
+    @POST("repos/{owner}/{repo}/issues/{issue_number}/comments")
+    suspend fun createIssueComment(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("issue_number") issueNumber: Int,
+        @Body body: CreateCommentRequestDto
+    ): Response<IssueCommentDto>
+
+    @GET("repos/{owner}/{repo}/pulls")
+    suspend fun listPullRequests(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("state") state: String = "open",
+        @Query("per_page") perPage: Int = 30
+    ): List<PullRequestDto>
+
+    @GET("repos/{owner}/{repo}/pulls/{pull_number}")
+    suspend fun getPullRequestDetail(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int
+    ): Response<PullRequestDto>
+
+    @GET("repos/{owner}/{repo}/pulls/{pull_number}/files")
+    suspend fun listPullRequestFiles(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int,
+        @Query("per_page") perPage: Int = 50
+    ): List<RepoChangedFileDto>
+
+    @PUT("repos/{owner}/{repo}/pulls/{pull_number}/merge")
+    suspend fun mergePullRequest(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int,
+        @Body body: MergePullRequestDto
+    ): Response<Unit>
+
+    // --- GitHub Actions ---
+    @GET("repos/{owner}/{repo}/actions/workflows")
+    suspend fun listWorkflows(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<WorkflowsResponseDto>
+
+    @GET("repos/{owner}/{repo}/actions/runs")
+    suspend fun listWorkflowRuns(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 25
+    ): Response<WorkflowRunsResponseDto>
+
+    @GET("repos/{owner}/{repo}/actions/runs/{run_id}/jobs")
+    suspend fun listWorkflowJobs(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("run_id") runId: Long
+    ): Response<WorkflowJobsResponseDto>
+
+    @GET("repos/{owner}/{repo}/actions/jobs/{job_id}/logs")
+    suspend fun getJobLogs(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("job_id") jobId: Long
+    ): Response<ResponseBody>
+
+    @GET("repos/{owner}/{repo}/check-runs/{check_run_id}/annotations")
+    suspend fun getCheckRunAnnotations(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("check_run_id") checkRunId: Long
+    ): Response<List<CheckAnnotationDto>>
+
+    @POST("repos/{owner}/{repo}/actions/runs/{run_id}/rerun")
+    suspend fun rerunWorkflowRun(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("run_id") runId: Long
+    ): Response<Unit>
+
+    @POST("repos/{owner}/{repo}/actions/runs/{run_id}/cancel")
+    suspend fun cancelWorkflowRun(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("run_id") runId: Long
+    ): Response<Unit>
+
+    @POST("repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches")
+    suspend fun dispatchWorkflow(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("workflow_id") workflowId: Long,
+        @Body body: DispatchWorkflowRequestDto
+    ): Response<Unit>
+
+    // --- GitHub Actions Secrets ---
+    @GET("repos/{owner}/{repo}/actions/secrets")
+    suspend fun listRepoSecrets(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 100
+    ): Response<RepoSecretsResponseDto>
+
+    @GET("repos/{owner}/{repo}/actions/secrets/public-key")
+    suspend fun getRepoPublicKey(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<RepoPublicKeyDto>
+
+    @PUT("repos/{owner}/{repo}/actions/secrets/{secret_name}")
+    suspend fun upsertRepoSecret(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("secret_name") secretName: String,
+        @Body body: PutRepoSecretRequestDto
+    ): Response<Unit>
+
+    @DELETE("repos/{owner}/{repo}/actions/secrets/{secret_name}")
+    suspend fun deleteRepoSecret(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("secret_name") secretName: String
+    ): Response<Unit>
+
+    // --- Releases ---
+    @GET("repos/{owner}/{repo}/releases")
+    suspend fun listReleases(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 20
+    ): List<ReleaseDto>
+
+    @POST("repos/{owner}/{repo}/releases")
+    suspend fun createRelease(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: UpsertReleaseRequestDto
+    ): Response<ReleaseDto>
+
+    @PATCH("repos/{owner}/{repo}/releases/{release_id}")
+    suspend fun updateRelease(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("release_id") releaseId: Long,
+        @Body body: UpsertReleaseRequestDto
+    ): Response<ReleaseDto>
+
+    @DELETE("repos/{owner}/{repo}/releases/{release_id}")
+    suspend fun deleteRelease(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("release_id") releaseId: Long
+    ): Response<Unit>
+
+    // --- Contents API for Code Browser & Editor ---
+    @GET("repos/{owner}/{repo}/contents/{path}")
+    suspend fun getContents(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Query("ref") ref: String
+    ): Response<JsonElement>
+
+    @PUT("repos/{owner}/{repo}/contents/{path}")
+    suspend fun updateFileContent(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Body body: UpdateFileContentRequestDto
+    ): Response<PutFileContentResponseDto>
+
+    @HTTP(method = "DELETE", path = "repos/{owner}/{repo}/contents/{path}", hasBody = true)
+    suspend fun deleteFileContent(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Body body: DeleteFileRequestDto
+    ): Response<PutFileContentResponseDto>
+
+    // --- Git Data API ---
+    @GET("repos/{owner}/{repo}/git/ref/heads/{branch}")
+    suspend fun getBranchRef(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("branch", encoded = true) branch: String
+    ): Response<GitRefDto>
+
+    @GET("repos/{owner}/{repo}/git/commits/{commit_sha}")
+    suspend fun getGitCommit(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("commit_sha") commitSha: String
+    ): Response<GitCommitDetailDto>
+
+    @GET("repos/{owner}/{repo}/git/trees/{tree_sha}")
+    suspend fun getGitTree(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("tree_sha") treeSha: String,
+        @Query("recursive") recursive: Int = 1
+    ): Response<GitTreeResponseDto>
+
+    @POST("repos/{owner}/{repo}/git/blobs")
+    suspend fun createBlob(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateBlobRequestDto
+    ): Response<CreateBlobResponseDto>
+
+    @POST("repos/{owner}/{repo}/git/trees")
+    suspend fun createTree(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateTreeRequestDto
+    ): Response<CreateTreeResponseDto>
+
+    @POST("repos/{owner}/{repo}/git/commits")
+    suspend fun createCommit(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateCommitRequestDto
+    ): Response<CreateCommitResponseDto>
+
+    @PATCH("repos/{owner}/{repo}/git/refs/heads/{branch}")
+    suspend fun updateRef(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("branch", encoded = true) branch: String,
+        @Body body: UpdateRefRequestDto
+    ): Response<GitRefDto>
+
+    @POST("repos/{owner}/{repo}/git/refs")
+    suspend fun createRef(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateRefRequestDto
+    ): Response<GitRefDto>
+
+    @PUT("repos/{owner}/{repo}/contents/{path}")
+    suspend fun putFileContent(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Body body: PutFileContentRequestDto
+    ): Response<PutFileContentResponseDto>
+}

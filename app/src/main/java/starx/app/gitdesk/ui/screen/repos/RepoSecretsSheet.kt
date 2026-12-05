@@ -1,0 +1,486 @@
+package starx.app.gitdesk.ui.screen.repos
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import starx.app.gitdesk.domain.model.RepoSecret
+import starx.app.gitdesk.ui.screen.settings.SecretTemplatesSheet
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RepoSecretsSheet(
+    viewModel: SecretsViewModel,
+    onDismiss: () -> Unit
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val templates by viewModel.templates.collectAsStateWithLifecycle()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var showTemplatesManager by remember { mutableStateOf(false) }
+    var editingSecretName by remember { mutableStateOf<String?>(null) }
+    var showCreateSecretDialog by remember { mutableStateOf(false) }
+    var deletingSecret by remember { mutableStateOf<RepoSecret?>(null) }
+
+    val existingNames = remember(state.secrets) { state.secrets.map { it.name }.toSet() }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = null
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
+                title = {
+                    Column {
+                        Text(
+                            text = "Actions Secrets",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "${state.owner}/${state.repoName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showCreateSecretDialog = true }) {
+                        Icon(Icons.Default.Add, contentDescription = "新建 Secret")
+                    }
+                    IconButton(onClick = viewModel::refresh) {
+                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                    }
+                }
+            )
+
+            if (state.isLoading || state.isSubmitting) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (state.errorMessage != null) {
+                    item {
+                        Text(
+                            text = state.errorMessage!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                if (state.statusMessage != null) {
+                    item {
+                        Text(
+                            text = state.statusMessage!!,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+
+                // 1. 签名模板一键匹配与批量写入
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "本地签名模板一键写入",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        TextButton(onClick = { showTemplatesManager = true }) {
+                            Text("管理模板")
+                        }
+                    }
+                }
+
+                item {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (templates.isEmpty()) {
+                                Text(
+                                    text = "尚未导入签名密钥模板。可导入 .jks / .keystore 文件并自动匹配仓库 Secret 名称（支持前缀过滤）。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OutlinedButton(
+                                    onClick = { showTemplatesManager = true },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("导入签名模板 (.jks / .keystore)")
+                                }
+                            } else {
+                                Text("选择签名模板", style = MaterialTheme.typography.labelMedium)
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(templates, key = { it.id }) { tpl ->
+                                        FilterChip(
+                                            selected = state.selectedTemplateId == tpl.id,
+                                            onClick = { viewModel.selectTemplate(tpl.id) },
+                                            label = { Text(tpl.title) }
+                                        )
+                                    }
+                                }
+
+                                if (state.mappingPreview.detectedPrefixes.isNotEmpty()) {
+                                    Text("检测到命名缀（点击过滤）", style = MaterialTheme.typography.labelMedium)
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        item {
+                                            FilterChip(
+                                                selected = state.selectedPrefix == null,
+                                                onClick = { viewModel.selectPrefix(null) },
+                                                label = { Text("自动匹配") }
+                                            )
+                                        }
+                                        items(state.mappingPreview.detectedPrefixes) { prefix ->
+                                            FilterChip(
+                                                selected = state.selectedPrefix == prefix,
+                                                onClick = { viewModel.selectPrefix(prefix) },
+                                                label = { Text(prefix) }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text("目标 Secret 名称映射", style = MaterialTheme.typography.labelMedium)
+                                SecretMappingField(
+                                    label = "Keystore Base64",
+                                    value = state.customKeystoreBase64Name,
+                                    existsInRepo = state.customKeystoreBase64Name.trim() in existingNames,
+                                    onValueChange = {
+                                        viewModel.updateMappingNames(
+                                            it,
+                                            state.customKeystorePasswordName,
+                                            state.customKeyAliasName,
+                                            state.customKeyPasswordName
+                                        )
+                                    }
+                                )
+                                SecretMappingField(
+                                    label = "Store Password",
+                                    value = state.customKeystorePasswordName,
+                                    existsInRepo = state.customKeystorePasswordName.trim() in existingNames,
+                                    onValueChange = {
+                                        viewModel.updateMappingNames(
+                                            state.customKeystoreBase64Name,
+                                            it,
+                                            state.customKeyAliasName,
+                                            state.customKeyPasswordName
+                                        )
+                                    }
+                                )
+                                SecretMappingField(
+                                    label = "Key Alias",
+                                    value = state.customKeyAliasName,
+                                    existsInRepo = state.customKeyAliasName.trim() in existingNames,
+                                    onValueChange = {
+                                        viewModel.updateMappingNames(
+                                            state.customKeystoreBase64Name,
+                                            state.customKeystorePasswordName,
+                                            it,
+                                            state.customKeyPasswordName
+                                        )
+                                    }
+                                )
+                                SecretMappingField(
+                                    label = "Key Password",
+                                    value = state.customKeyPasswordName,
+                                    existsInRepo = state.customKeyPasswordName.trim() in existingNames,
+                                    onValueChange = {
+                                        viewModel.updateMappingNames(
+                                            state.customKeystoreBase64Name,
+                                            state.customKeystorePasswordName,
+                                            state.customKeyAliasName,
+                                            it
+                                        )
+                                    }
+                                )
+
+                                Button(
+                                    onClick = viewModel::applySelectedTemplate,
+                                    enabled = !state.isSubmitting,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(if (state.isSubmitting) "正在加密写入…" else "一键加密并写入 4 项签名密钥")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. 仓库现有 Secrets 列表
+                item {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "仓库现有 Secrets (${state.secrets.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                if (state.isLoading && state.secrets.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (state.secrets.isEmpty()) {
+                    item {
+                        Text(
+                            text = "该仓库暂无 Actions Secrets",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    items(state.secrets, key = { it.name }) { secret ->
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = secret.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (secret.updatedAt.isNotBlank()) {
+                                        Text(
+                                            text = "更新于 ${secret.updatedAt.take(10)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { editingSecretName = secret.name }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "更新值")
+                                }
+                                IconButton(onClick = { deletingSecret = secret }) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = "删除",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(24.dp)) }
+            }
+        }
+    }
+
+    if (showCreateSecretDialog || editingSecretName != null) {
+        val isEdit = editingSecretName != null
+        var nameInput by remember(editingSecretName) { mutableStateOf(editingSecretName ?: "") }
+        var valueInput by remember(editingSecretName) { mutableStateOf("") }
+
+        AlertDialog(
+            onDismissRequest = {
+                showCreateSecretDialog = false
+                editingSecretName = null
+            },
+            title = { Text(if (isEdit) "更新 Secret: $editingSecretName" else "新建 Repository Secret") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it.uppercase().replace(" ", "_") },
+                        label = { Text("Secret 名称") },
+                        enabled = !isEdit,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = valueInput,
+                        onValueChange = { valueInput = it },
+                        label = { Text("Secret 明文值（将在本地加密后上传）") },
+                        minLines = 3,
+                        maxLines = 6,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.upsertSingleSecret(nameInput, valueInput)
+                        showCreateSecretDialog = false
+                        editingSecretName = null
+                    },
+                    enabled = nameInput.isNotBlank() && valueInput.isNotEmpty()
+                ) {
+                    Text("加密保存")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showCreateSecretDialog = false
+                        editingSecretName = null
+                    }
+                ) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    if (deletingSecret != null) {
+        val target = deletingSecret!!
+        AlertDialog(
+            onDismissRequest = { deletingSecret = null },
+            title = { Text("删除 Secret") },
+            text = { Text("确认删除仓库 Secret「${target.name}」吗？相关 Workflow 将无法读取该密钥。") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteSecret(target.name)
+                        deletingSecret = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("删除")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingSecret = null }) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+
+    if (showTemplatesManager) {
+        SecretTemplatesSheet(
+            templates = templates,
+            onSaveTemplate = viewModel::saveTemplate,
+            onDeleteTemplate = viewModel::deleteTemplate,
+            onDismiss = { showTemplatesManager = false }
+        )
+    }
+}
+
+@Composable
+private fun SecretMappingField(
+    label: String,
+    value: String,
+    existsInRepo: Boolean,
+    onValueChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onValueChange(it.uppercase().replace(" ", "_")) },
+        label = { Text(label) },
+        singleLine = true,
+        trailingIcon = {
+            Surface(
+                color = if (existsInRepo) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                shape = MaterialTheme.shapes.extraSmall,
+                modifier = Modifier.padding(end = 6.dp)
+            ) {
+                Text(
+                    text = if (existsInRepo) "覆盖" else "新建",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    color = if (existsInRepo) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
+}

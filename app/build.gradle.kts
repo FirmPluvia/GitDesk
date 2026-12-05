@@ -12,7 +12,7 @@ base {
 }
 
 android {
-    namespace = "com.gitdrop.app"
+    namespace = "starx.app.gitdesk"
     compileSdk = 35
 
     defaultConfig {

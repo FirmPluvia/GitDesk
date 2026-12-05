@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.GitDrop" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.GitDesk" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>
