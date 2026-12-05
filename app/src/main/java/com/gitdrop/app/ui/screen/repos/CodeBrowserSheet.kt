@@ -304,26 +304,47 @@ fun CodeBrowserSheet(
                             }
                         }
 
-                        Box(
+                        val editLineCount = remember(state.editedContent) {
+                            state.editedContent.count { it == '\n' } + 1
+                        }
+                        val editLineNumbers = remember(editLineCount) {
+                            (1..editLineCount).joinToString("\n")
+                        }
+                        Row(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .padding(12.dp)
                                 .verticalScroll(rememberScrollState())
-                                .horizontalScroll(rememberScrollState())
+                                .padding(12.dp)
                         ) {
-                            BasicTextField(
-                                value = state.editedContent,
-                                onValueChange = viewModel::updateEditedContent,
-                                textStyle = TextStyle(
+                            Text(
+                                text = editLineNumbers,
+                                style = TextStyle(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = codeSize,
                                     lineHeight = codeLineHeight,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                 ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.padding(end = 12.dp)
                             )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState())
+                            ) {
+                                BasicTextField(
+                                    value = state.editedContent,
+                                    onValueChange = viewModel::updateEditedContent,
+                                    textStyle = TextStyle(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = codeSize,
+                                        lineHeight = codeLineHeight,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                 } else {

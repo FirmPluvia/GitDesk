@@ -16,6 +16,7 @@ import com.gitdrop.app.data.remote.dto.RepoFileContentDto
 import com.gitdrop.app.data.remote.dto.UpdateFileContentRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateIssueRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateRepoRequestDto
+import com.gitdrop.app.data.remote.dto.UpsertReleaseRequestDto
 import com.gitdrop.app.domain.model.CreateRepoParams
 import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.GitHubRepoDetail
@@ -367,6 +368,65 @@ class GitHubRepositoryImpl @Inject constructor(
                     }
                 )
             }
+        }
+    }
+
+    override suspend fun createRelease(
+        owner: String,
+        repo: String,
+        tagName: String,
+        name: String,
+        body: String,
+        isPrerelease: Boolean
+    ): Result<RepoRelease> {
+        return runCatching {
+            val resp = apiService.createRelease(
+                owner,
+                repo,
+                UpsertReleaseRequestDto(
+                    tagName = tagName.trim(),
+                    name = name.trim().ifBlank { tagName.trim() },
+                    body = body,
+                    prerelease = isPrerelease
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "创建 Release 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回 Release")
+            RepoRelease(dto.id, dto.tagName, dto.name ?: dto.tagName, dto.body.orEmpty(), dto.prerelease, dto.createdAt, emptyList())
+        }
+    }
+
+    override suspend fun updateRelease(
+        owner: String,
+        repo: String,
+        releaseId: Long,
+        tagName: String,
+        name: String,
+        body: String,
+        isPrerelease: Boolean
+    ): Result<RepoRelease> {
+        return runCatching {
+            val resp = apiService.updateRelease(
+                owner,
+                repo,
+                releaseId,
+                UpsertReleaseRequestDto(
+                    tagName = tagName.trim(),
+                    name = name.trim().ifBlank { tagName.trim() },
+                    body = body,
+                    prerelease = isPrerelease
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "修改 Release 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回更新后的 Release")
+            RepoRelease(dto.id, dto.tagName, dto.name ?: dto.tagName, dto.body.orEmpty(), dto.prerelease, dto.createdAt, emptyList())
+        }
+    }
+
+    override suspend fun deleteRelease(owner: String, repo: String, releaseId: Long): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteRelease(owner, repo, releaseId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "删除 Release 失败"))
         }
     }
 

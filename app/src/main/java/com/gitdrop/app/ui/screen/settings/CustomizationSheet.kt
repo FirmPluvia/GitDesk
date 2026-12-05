@@ -256,31 +256,6 @@ fun CustomizationSheet(
                     }
                 }
 
-                // 5. 默认同步策略
-                Text("默认推送同步策略", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        SyncStrategy.entries.forEach { strategy ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onUpdateConfig { it.copy(defaultSyncStrategyName = strategy.name) }
-                                    }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = config.defaultSyncStrategyName == strategy.name,
-                                    onClick = {
-                                        onUpdateConfig { it.copy(defaultSyncStrategyName = strategy.name) }
-                                    }
-                                )
-                                Text(strategy.label, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                }
             }
         }
     }

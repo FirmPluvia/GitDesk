@@ -34,6 +34,7 @@ import com.gitdrop.app.data.remote.dto.UpdateFileContentRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateIssueRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateRefRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateRepoRequestDto
+import com.gitdrop.app.data.remote.dto.UpsertReleaseRequestDto
 import com.gitdrop.app.data.remote.dto.WorkflowJobsResponseDto
 import com.gitdrop.app.data.remote.dto.WorkflowRunsResponseDto
 import com.gitdrop.app.data.remote.dto.WorkflowsResponseDto
@@ -231,6 +232,28 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Query("per_page") perPage: Int = 20
     ): List<ReleaseDto>
+
+    @POST("repos/{owner}/{repo}/releases")
+    suspend fun createRelease(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: UpsertReleaseRequestDto
+    ): Response<ReleaseDto>
+
+    @PATCH("repos/{owner}/{repo}/releases/{release_id}")
+    suspend fun updateRelease(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("release_id") releaseId: Long,
+        @Body body: UpsertReleaseRequestDto
+    ): Response<ReleaseDto>
+
+    @DELETE("repos/{owner}/{repo}/releases/{release_id}")
+    suspend fun deleteRelease(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("release_id") releaseId: Long
+    ): Response<Unit>
 
     // --- Contents API for Code Browser & Editor ---
     @GET("repos/{owner}/{repo}/contents/{path}")

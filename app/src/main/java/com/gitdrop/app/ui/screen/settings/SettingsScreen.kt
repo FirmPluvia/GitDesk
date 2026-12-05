@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.gitdrop.app.BuildConfig
 import com.gitdrop.app.data.local.TokenStorage
+import com.gitdrop.app.domain.model.SyncStrategy
 import com.gitdrop.app.ui.screen.push.formatBytes
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,6 +159,34 @@ fun SettingsScreen(
                         )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Text("默认推送同步策略", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    SyncStrategy.entries.forEach { strategy ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    viewModel.updateUiConfig { it.copy(defaultSyncStrategyName = strategy.name) }
+                                }
+                        ) {
+                            RadioButton(
+                                selected = uiConfig.defaultSyncStrategyName == strategy.name,
+                                onClick = {
+                                    viewModel.updateUiConfig { it.copy(defaultSyncStrategyName = strategy.name) }
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(strategy.label, style = MaterialTheme.typography.bodyMedium)
+                                Text(strategy.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
                 }
             }
 

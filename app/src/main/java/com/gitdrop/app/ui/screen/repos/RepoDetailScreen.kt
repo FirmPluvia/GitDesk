@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.NewReleases
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +59,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,9 +85,11 @@ import com.gitdrop.app.domain.model.OverviewItemId
 import com.gitdrop.app.domain.model.RepoBranch
 import com.gitdrop.app.domain.model.RepoIssue
 import com.gitdrop.app.domain.model.RepoPullRequest
+import com.gitdrop.app.domain.model.RepoRelease
 import com.gitdrop.app.domain.model.RepoTabId
 import com.gitdrop.app.domain.model.RepoWorkflowRun
 import com.gitdrop.app.domain.model.UiCustomizationConfig
+import com.gitdrop.app.ui.components.MarkdownText
 import com.gitdrop.app.ui.screen.push.formatBytes
 import com.gitdrop.app.ui.screen.settings.CustomizationSheet
 
@@ -102,12 +107,16 @@ fun RepoDetailScreen(
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var showCreateIssueDialog by remember { mutableStateOf(false) }
     var showCustomizationSheet by remember { mutableStateOf(false) }
+    var showCreateReleaseDialog by remember { mutableStateOf(false) }
+    var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
 
     val visibleTabs = remember(uiConfig.repoTabOrder, uiConfig.hiddenRepoTabs) {
         uiConfig.repoTabOrder.filter { !uiConfig.hiddenRepoTabs.contains(it) }
             .ifEmpty { listOf(RepoTabId.OVERVIEW) }
     }
-    val activeTab = if (state.selectedTab in visibleTabs) state.selectedTab else visibleTabs.first()
+    // Keep state.selectedTab even if hidden from top bar so Overview clicks always work!
+    val activeTab = state.selectedTab
+    val isActiveTabHiddenInTopBar = activeTab !in visibleTabs
 
     Scaffold(
         topBar = {
@@ -129,7 +138,13 @@ fun RepoDetailScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        if (isActiveTabHiddenInTopBar) {
+                            viewModel.selectTab(visibleTabs.first())
+                        } else {
+                            onBack()
+                        }
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
                 },
@@ -189,17 +204,38 @@ fun RepoDetailScreen(
                 )
             }
 
-            ScrollableTabRow(
-                selectedTabIndex = visibleTabs.indexOf(activeTab).coerceAtLeast(0),
-                edgePadding = 12.dp
-            ) {
-                visibleTabs.forEach { tab ->
-                    Tab(
-                        selected = activeTab == tab,
-                        onClick = { viewModel.selectTab(tab) },
-                        text = { Text(tab.label) }
-                    )
+            if (!isActiveTabHiddenInTopBar) {
+                ScrollableTabRow(
+                    selectedTabIndex = visibleTabs.indexOf(activeTab).coerceAtLeast(0),
+                    edgePadding = 12.dp
+                ) {
+                    visibleTabs.forEach { tab ->
+                        Tab(
+                            selected = activeTab == tab,
+                            onClick = { viewModel.selectTab(tab) },
+                            text = { Text(tab.label) }
+                        )
+                    }
                 }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "当前查看: ${activeTab.label}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    TextButton(onClick = { viewModel.selectTab(visibleTabs.first()) }) {
+                        Text("返回${visibleTabs.first().label}")
+                    }
+                }
+                HorizontalDivider()
             }
 
             if (state.actionMessage != null) {
@@ -250,7 +286,9 @@ fun RepoDetailScreen(
                     onSelectRun = viewModel::openRunDetail
                 )
                 RepoTabId.RELEASES -> ReleasesTabContent(
-                    state = state
+                    state = state,
+                    onOpenCreate = { showCreateReleaseDialog = true },
+                    onEditRelease = { editingRelease = it }
                 )
             }
         }
@@ -287,6 +325,33 @@ fun RepoDetailScreen(
                 ) { Text("提交") }
             },
             dismissButton = { TextButton(onClick = { showCreateIssueDialog = false }) { Text("取消") } }
+        )
+    }
+
+    if (showCreateReleaseDialog) {
+        UpsertReleaseDialog(
+            initialRelease = null,
+            onSave = { tag, title, body, prerelease ->
+                showCreateReleaseDialog = false
+                viewModel.createRelease(tag, title, body, prerelease)
+            },
+            onDelete = null,
+            onDismiss = { showCreateReleaseDialog = false }
+        )
+    }
+
+    editingRelease?.let { rel ->
+        UpsertReleaseDialog(
+            initialRelease = rel,
+            onSave = { tag, title, body, prerelease ->
+                editingRelease = null
+                viewModel.updateRelease(rel.id, tag, title, body, prerelease)
+            },
+            onDelete = {
+                editingRelease = null
+                viewModel.deleteRelease(rel.id)
+            },
+            onDismiss = { editingRelease = null }
         )
     }
 
@@ -379,11 +444,7 @@ private fun OverviewTabContent(
                     } else if (readmeText.isNullOrBlank()) {
                         Text("该仓库暂无 README 文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        Text(
-                            text = readmeText,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace
-                        )
+                        MarkdownText(markdown = readmeText, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -614,43 +675,149 @@ private fun RunStatusIcon(status: String, conclusion: String?) {
 }
 
 @Composable
-private fun ReleasesTabContent(state: RepoDetailUiState) {
+private fun ReleasesTabContent(
+    state: RepoDetailUiState,
+    onOpenCreate: () -> Unit,
+    onEditRelease: (RepoRelease) -> Unit
+) {
     val context = LocalContext.current
-    if (state.isLoadingReleases) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        return
-    }
-    if (state.releases.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Release 发版") }
-        return
-    }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(state.releases, key = { it.id }) { rel ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(rel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        AssistChip(onClick = {}, label = { Text(rel.tagName) })
-                    }
-                    if (rel.body.isNotBlank()) {
-                        Text(rel.body, style = MaterialTheme.typography.bodySmall, maxLines = 6, overflow = TextOverflow.Ellipsis)
-                    }
-                    rel.assets.forEach { asset ->
-                        OutlinedButton(
-                            onClick = {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(asset.downloadUrl)))
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("${asset.name} (${formatBytes(asset.sizeBytes)})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = onOpenCreate) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("新建 Release")
+            }
+        }
+        if (state.isLoadingReleases) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (state.releases.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Release 发版") }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(state.releases, key = { it.id }) { rel ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(rel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    AssistChip(onClick = {}, label = { Text(rel.tagName) })
+                                }
+                                IconButton(onClick = { onEditRelease(rel) }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "编辑 Release", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            if (rel.body.isNotBlank()) {
+                                MarkdownText(markdown = rel.body, modifier = Modifier.fillMaxWidth())
+                            }
+                            rel.assets.forEach { asset ->
+                                OutlinedButton(
+                                    onClick = {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(asset.downloadUrl)))
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("${asset.name} (${formatBytes(asset.sizeBytes)})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun UpsertReleaseDialog(
+    initialRelease: RepoRelease?,
+    onSave: (tagName: String, name: String, body: String, isPrerelease: Boolean) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    var tagName by remember { mutableStateOf(initialRelease?.tagName ?: "") }
+    var title by remember { mutableStateOf(initialRelease?.name ?: "") }
+    var body by remember { mutableStateOf(initialRelease?.body ?: "") }
+    var isPrerelease by remember { mutableStateOf(initialRelease?.isPrerelease ?: false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initialRelease == null) "新建 Release" else "编辑 Release") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = tagName,
+                    onValueChange = { tagName = it },
+                    label = { Text("Tag 标签 (如 v1.4.0)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("发布标题") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = { Text("更新说明 (支持 Markdown)") },
+                    minLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("标记为预发布 (Pre-release)")
+                    Switch(checked = isPrerelease, onCheckedChange = { isPrerelease = it })
+                }
+                if (onDelete != null) {
+                    OutlinedButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("删除此 Release")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(tagName, title, body, isPrerelease) },
+                enabled = tagName.isNotBlank()
+            ) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -674,7 +841,7 @@ private fun IssueDetailSheet(
         ) {
             Text("#${issue.number} ${issue.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("状态: ${issue.state} • 作者: ${issue.authorLogin}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (issue.body.isNotBlank()) Text(issue.body, style = MaterialTheme.typography.bodyMedium)
+            if (issue.body.isNotBlank()) MarkdownText(markdown = issue.body, modifier = Modifier.fillMaxWidth())
             OutlinedButton(onClick = onToggleState) {
                 Text(if (issue.state == "open") "关闭 Issue" else "重新打开 Issue")
             }
@@ -720,7 +887,7 @@ private fun PullRequestDetailSheet(
         ) {
             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} 文件)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            if (pr.body.isNotBlank()) Text(pr.body, style = MaterialTheme.typography.bodyMedium)
+            if (pr.body.isNotBlank()) MarkdownText(markdown = pr.body, modifier = Modifier.fillMaxWidth())
             if (pr.state == "open" && !pr.isMerged) {
                 Button(onClick = onMerge, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))

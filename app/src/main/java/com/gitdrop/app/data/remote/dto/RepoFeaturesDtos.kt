@@ -9,7 +9,7 @@ data class IssueDto(
     val number: Int,
     val title: String,
     val body: String? = null,
-    val state: String, // "open" or "closed"
+    val state: String,
     val user: RepoOwnerDto,
     val comments: Int = 0,
     @SerialName("created_at") val createdAt: String = "",
@@ -95,8 +95,8 @@ data class WorkflowRunDto(
     @SerialName("display_title") val displayTitle: String? = null,
     @SerialName("run_number") val runNumber: Int = 0,
     val event: String = "",
-    val status: String = "", // queued, in_progress, completed
-    val conclusion: String? = null, // success, failure, cancelled, skipped
+    val status: String = "",
+    val conclusion: String? = null,
     @SerialName("head_branch") val headBranch: String? = null,
     val actor: RepoOwnerDto? = null,
     @SerialName("created_at") val createdAt: String = "",
@@ -149,4 +149,13 @@ data class ReleaseAssetDto(
     val size: Long,
     @SerialName("download_count") val downloadCount: Int = 0,
     @SerialName("browser_download_url") val downloadUrl: String = ""
+)
+
+@Serializable
+data class UpsertReleaseRequestDto(
+    @SerialName("tag_name") val tagName: String,
+    val name: String? = null,
+    val body: String? = null,
+    val prerelease: Boolean = false,
+    val draft: Boolean = false
 )

@@ -347,4 +347,43 @@ class RepoDetailViewModel @Inject constructor(
             )
         }
     }
+
+    fun createRelease(tagName: String, name: String, body: String, isPrerelease: Boolean) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.createRelease(repo.ownerLogin, repo.name, tagName, name, body, isPrerelease).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已发布 Release $tagName") }
+                    loadReleases()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun updateRelease(releaseId: Long, tagName: String, name: String, body: String, isPrerelease: Boolean) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.updateRelease(repo.ownerLogin, repo.name, releaseId, tagName, name, body, isPrerelease).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已更新 Release $tagName") }
+                    loadReleases()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun deleteRelease(releaseId: Long) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.deleteRelease(repo.ownerLogin, repo.name, releaseId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已删除 Release") }
+                    loadReleases()
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
 }
