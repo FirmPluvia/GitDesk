@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Public
@@ -75,9 +76,11 @@ import com.gitdrop.app.domain.model.UpdateRepoParams
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReposScreen(
-    viewModel: ReposViewModel = hiltViewModel()
+    viewModel: ReposViewModel = hiltViewModel(),
+    codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showCodeBrowser by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -160,23 +163,11 @@ fun ReposScreen(
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 32.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = repo.fullName,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedButton(onClick = { viewModel.openRepoSettings(repo) }) {
-                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("仓库设置")
-                    }
-                }
+                Text(
+                    text = repo.fullName,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
 
                 if (!repo.description.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -185,6 +176,39 @@ fun ReposScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val branches = state.selectedRepoBranches
+                            viewModel.dismissRepoDetails()
+                            codeBrowserViewModel.openRepository(
+                                owner = repo.ownerLogin,
+                                repoName = repo.name,
+                                branch = repo.defaultBranch,
+                                branches = branches
+                            )
+                            showCodeBrowser = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("浏览与编辑代码")
+                    }
+                    OutlinedButton(
+                        onClick = { viewModel.openRepoSettings(repo) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("仓库设置")
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -234,6 +258,13 @@ fun ReposScreen(
                 }
             }
         }
+    }
+
+    if (showCodeBrowser) {
+        CodeBrowserSheet(
+            onDismiss = { showCodeBrowser = false },
+            viewModel = codeBrowserViewModel
+        )
     }
 
     if (state.showCreateDialog) {

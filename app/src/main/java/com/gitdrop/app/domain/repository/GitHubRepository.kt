@@ -5,6 +5,8 @@ import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.GitHubRepoDetail
 import com.gitdrop.app.domain.model.RepoBranch
 import com.gitdrop.app.domain.model.RepoCommitSummary
+import com.gitdrop.app.domain.model.RepoFileContent
+import com.gitdrop.app.domain.model.RepoTreeItem
 import com.gitdrop.app.domain.model.UpdateRepoParams
 
 interface GitHubRepository {
@@ -15,4 +17,18 @@ interface GitHubRepository {
     suspend fun getRepositoryDetail(owner: String, repo: String): Result<GitHubRepoDetail>
     suspend fun updateRepository(owner: String, repo: String, params: UpdateRepoParams): Result<GitHubRepoDetail>
     suspend fun deleteRepository(owner: String, repo: String): Result<Unit>
+
+    // Code viewer & editor
+    suspend fun listDirectoryContents(owner: String, repo: String, path: String, branch: String): Result<List<RepoTreeItem>>
+    suspend fun getFileContent(owner: String, repo: String, path: String, branch: String): Result<RepoFileContent>
+    suspend fun saveFileContent(
+        owner: String,
+        repo: String,
+        path: String,
+        branch: String,
+        content: String,
+        message: String,
+        sha: String?
+    ): Result<String>
+    suspend fun deleteFile(owner: String, repo: String, path: String, branch: String, sha: String, message: String): Result<Unit>
 }

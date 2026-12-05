@@ -9,6 +9,7 @@ import com.gitdrop.app.data.remote.dto.CreateRefRequestDto
 import com.gitdrop.app.data.remote.dto.CreateRepoRequestDto
 import com.gitdrop.app.data.remote.dto.CreateTreeRequestDto
 import com.gitdrop.app.data.remote.dto.CreateTreeResponseDto
+import com.gitdrop.app.data.remote.dto.DeleteFileRequestDto
 import com.gitdrop.app.data.remote.dto.GitCommitDetailDto
 import com.gitdrop.app.data.remote.dto.GitHubRepoDetailDto
 import com.gitdrop.app.data.remote.dto.GitHubRepoDto
@@ -22,10 +23,12 @@ import com.gitdrop.app.data.remote.dto.ReplaceTopicsResponseDto
 import com.gitdrop.app.data.remote.dto.RepoCommitListItemDto
 import com.gitdrop.app.data.remote.dto.UpdateRefRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateRepoRequestDto
+import kotlinx.serialization.json.JsonElement
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.HTTP
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -90,6 +93,31 @@ interface GitHubApiService {
         @Query("sha") branch: String,
         @Query("per_page") perPage: Int = 20
     ): List<RepoCommitListItemDto>
+
+    // --- Contents API for Code Browser & Editor ---
+    @GET("repos/{owner}/{repo}/contents/{path}")
+    suspend fun getContents(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Query("ref") ref: String
+    ): Response<JsonElement>
+
+    @PUT("repos/{owner}/{repo}/contents/{path}")
+    suspend fun updateFileContent(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Body body: UpdateFileContentRequestDto
+    ): Response<PutFileContentResponseDto>
+
+    @HTTP(method = "DELETE", path = "repos/{owner}/{repo}/contents/{path}", hasBody = true)
+    suspend fun deleteFileContent(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("path", encoded = true) path: String,
+        @Body body: DeleteFileRequestDto
+    ): Response<PutFileContentResponseDto>
 
     // --- Git Data API ---
     @GET("repos/{owner}/{repo}/git/ref/heads/{branch}")
