@@ -318,7 +318,8 @@ fun RepoDetailScreen(
                         state = state,
                         onRefresh = viewModel::loadActions,
                         onDispatchWorkflow = viewModel::dispatchWorkflow,
-                        onSelectRun = viewModel::openRunDetail
+                        onSelectRun = viewModel::openRunDetail,
+                        onOpenSecrets = { onOpenSecrets(repo) }
                     )
                     RepoTabId.RELEASES -> ReleasesTabContent(
                         state = state,
