@@ -7,11 +7,19 @@ import com.gitdrop.app.data.local.BuiltInFileBrowserRepository
 import com.gitdrop.app.data.local.RecentSourceStorage
 import com.gitdrop.app.data.local.StagingWorkspaceManager
 import com.gitdrop.app.data.local.TokenStorage
+import com.gitdrop.app.data.repository.GitSyncEngine
 import com.gitdrop.app.domain.model.BrowserEntry
 import com.gitdrop.app.domain.model.FileSortOrder
+import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.PickerMode
 import com.gitdrop.app.domain.model.PreparedWorkspace
+import com.gitdrop.app.domain.model.PushDiffSummary
+import com.gitdrop.app.domain.model.PushRequest
 import com.gitdrop.app.domain.model.RecentSourceRecord
+import com.gitdrop.app.domain.model.RepoBranch
+import com.gitdrop.app.domain.model.SyncStrategy
+import com.gitdrop.app.domain.repository.GitHubRepository
+import com.gitdrop.app.service.PushTaskManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -20,9 +28,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
+enum class PushWizardStep {
+    SOURCE_AND_PREVIEW,
+    TARGET_AND_DIFF
+}
+
 data class PushUiState(
+    val wizardStep: PushWizardStep = PushWizardStep.SOURCE_AND_PREVIEW,
     val pickerMode: PickerMode = PickerMode.SAF,
     val isPreparing: Boolean = false,
     val errorMessage: String? = null,
@@ -37,7 +52,20 @@ data class PushUiState(
     val browserSearchQuery: String = "",
     val isLoadingBrowser: Boolean = false,
     val browserError: String? = null,
-    val isRootEnabled: Boolean = false
+    val isRootEnabled: Boolean = false,
+    // Target repo & sync config (Stage 3)
+    val repos: List<GitHubRepo> = emptyList(),
+    val isLoadingRepos: Boolean = false,
+    val selectedRepo: GitHubRepo? = null,
+    val branches: List<RepoBranch> = emptyList(),
+    val baseBranch: String = "main",
+    val createNewBranch: Boolean = false,
+    val newBranchName: String = "",
+    val strategy: SyncStrategy = SyncStrategy.MERGE_UPDATE,
+    val subdirectoryPrefix: String = "",
+    val commitMessage: String = "feat: sync files via GitDrop",
+    val isAnalyzingDiff: Boolean = false,
+    val diffSummary: PushDiffSummary? = null
 )
 
 @HiltViewModel
@@ -45,6 +73,9 @@ class PushViewModel @Inject constructor(
     private val stagingManager: StagingWorkspaceManager,
     private val browserRepo: BuiltInFileBrowserRepository,
     private val tokenStorage: TokenStorage,
+    private val gitHubRepository: GitHubRepository,
+    private val syncEngine: GitSyncEngine,
+    private val pushTaskManager: PushTaskManager,
     recentSourceStorage: RecentSourceStorage
 ) : ViewModel() {
 
@@ -75,7 +106,7 @@ class PushViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isPreparing = true, errorMessage = null) }
             stagingManager.prepareFromSafTree(uri).fold(
-                onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws) } },
+                onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
                 onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取文件夹失败") } }
             )
         }
@@ -85,7 +116,7 @@ class PushViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isPreparing = true, errorMessage = null) }
             stagingManager.prepareFromSafArchive(uri).fold(
-                onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws) } },
+                onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
                 onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "解压失败") } }
             )
         }
@@ -157,7 +188,7 @@ class PushViewModel @Inject constructor(
         _uiState.update { it.copy(showBrowserSheet = false, isPreparing = true, errorMessage = null) }
         viewModelScope.launch {
             stagingManager.prepareFromBuiltInPaths(paths, useRoot).fold(
-                onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws) } },
+                onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
                 onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取失败") } }
             )
         }
@@ -174,74 +205,180 @@ class PushViewModel @Inject constructor(
                     paths = listOf(record.uriOrPath),
                     useRoot = tokenStorage.isRootEnabled()
                 ).fold(
-                    onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws) } },
+                    onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
                     onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取失败") } }
                 )
             }
         }
     }
 
-    fun updateStripRoot(enabled: Boolean) {
+    fun updateStripRoot(enabled: Boolean) = reprocess { it.copy(stripRootFolder = enabled) }
+    fun updateApplyGitignore(enabled: Boolean) = reprocess { it.copy(applyGitignore = enabled) }
+    fun updateDefaultExcludes(enabled: Boolean) = reprocess { it.copy(useDefaultExcludes = enabled) }
+    fun updateCustomExcludes(text: String) = reprocess { it.copy(customExcludesText = text) }
+
+    private fun reprocess(transform: (PreparedWorkspace) -> PreparedWorkspace) {
         val ws = _uiState.value.workspace ?: return
-        _uiState.update {
-            it.copy(
-                workspace = stagingManager.reprocessWorkspace(
-                    ws,
-                    stripRootFolder = enabled,
-                    applyGitignore = ws.applyGitignore,
-                    useDefaultExcludes = ws.useDefaultExcludes,
-                    customExcludesText = ws.customExcludesText
-                )
+        val updatedParams = transform(ws)
+        val result = stagingManager.reprocessWorkspace(
+            ws,
+            stripRootFolder = updatedParams.stripRootFolder,
+            applyGitignore = updatedParams.applyGitignore,
+            useDefaultExcludes = updatedParams.useDefaultExcludes,
+            customExcludesText = updatedParams.customExcludesText
+        )
+        _uiState.update { it.copy(workspace = result, diffSummary = null) }
+    }
+
+    fun proceedToTargetSelection() {
+        _uiState.update { it.copy(wizardStep = PushWizardStep.TARGET_AND_DIFF, errorMessage = null) }
+        if (_uiState.value.repos.isEmpty()) {
+            loadTargetRepos()
+        }
+    }
+
+    fun backToPreview() {
+        _uiState.update { it.copy(wizardStep = PushWizardStep.SOURCE_AND_PREVIEW, errorMessage = null) }
+    }
+
+    fun loadTargetRepos() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingRepos = true, errorMessage = null) }
+            gitHubRepository.listRepositories(page = 1, perPage = 100).fold(
+                onSuccess = { list ->
+                    val firstRepo = _uiState.value.selectedRepo ?: list.firstOrNull()
+                    _uiState.update { it.copy(repos = list, isLoadingRepos = false, selectedRepo = firstRepo) }
+                    firstRepo?.let { loadBranchesForRepo(it) }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isLoadingRepos = false, errorMessage = err.message ?: "获取仓库列表失败") }
+                }
             )
         }
     }
 
-    fun updateApplyGitignore(enabled: Boolean) {
-        val ws = _uiState.value.workspace ?: return
+    fun selectRepo(repo: GitHubRepo) {
         _uiState.update {
             it.copy(
-                workspace = stagingManager.reprocessWorkspace(
-                    ws,
-                    stripRootFolder = ws.stripRootFolder,
-                    applyGitignore = enabled,
-                    useDefaultExcludes = ws.useDefaultExcludes,
-                    customExcludesText = ws.customExcludesText
-                )
+                selectedRepo = repo,
+                baseBranch = repo.defaultBranch,
+                diffSummary = null,
+                errorMessage = null
+            )
+        }
+        loadBranchesForRepo(repo)
+    }
+
+    private fun loadBranchesForRepo(repo: GitHubRepo) {
+        viewModelScope.launch {
+            gitHubRepository.listBranches(repo.ownerLogin, repo.name).fold(
+                onSuccess = { branches ->
+                    val defaultBranch = branches.firstOrNull { it.name == repo.defaultBranch }?.name
+                        ?: branches.firstOrNull()?.name
+                        ?: repo.defaultBranch
+                    _uiState.update { it.copy(branches = branches, baseBranch = defaultBranch) }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(branches = emptyList(), baseBranch = repo.defaultBranch) }
+                }
             )
         }
     }
 
-    fun updateDefaultExcludes(enabled: Boolean) {
-        val ws = _uiState.value.workspace ?: return
-        _uiState.update {
-            it.copy(
-                workspace = stagingManager.reprocessWorkspace(
-                    ws,
-                    stripRootFolder = ws.stripRootFolder,
-                    applyGitignore = ws.applyGitignore,
-                    useDefaultExcludes = enabled,
-                    customExcludesText = ws.customExcludesText
-                )
+    fun selectBaseBranch(branch: String) {
+        _uiState.update { it.copy(baseBranch = branch, diffSummary = null) }
+    }
+
+    fun setCreateNewBranch(enabled: Boolean) {
+        _uiState.update { it.copy(createNewBranch = enabled, diffSummary = null) }
+    }
+
+    fun updateNewBranchName(name: String) {
+        _uiState.update { it.copy(newBranchName = name, diffSummary = null) }
+    }
+
+    fun selectStrategy(strategy: SyncStrategy) {
+        _uiState.update { it.copy(strategy = strategy, diffSummary = null) }
+    }
+
+    fun updateSubdirectoryPrefix(prefix: String) {
+        _uiState.update { it.copy(subdirectoryPrefix = prefix, diffSummary = null) }
+    }
+
+    fun updateCommitMessage(message: String) {
+        _uiState.update { it.copy(commitMessage = message) }
+    }
+
+    fun analyzeDiff() {
+        val state = _uiState.value
+        val repo = state.selectedRepo ?: return
+        val ws = state.workspace ?: return
+        val targetBranch = if (state.createNewBranch) state.newBranchName.trim() else state.baseBranch
+        if (targetBranch.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "请输入目标分支名") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAnalyzingDiff = true, errorMessage = null, diffSummary = null) }
+            syncEngine.analyzeDiff(
+                owner = repo.ownerLogin,
+                repoName = repo.name,
+                baseBranch = state.baseBranch,
+                targetBranch = targetBranch,
+                createNewBranch = state.createNewBranch,
+                strategy = state.strategy,
+                subdirectoryPrefix = state.subdirectoryPrefix,
+                workspace = ws
+            ).fold(
+                onSuccess = { diff -> _uiState.update { it.copy(isAnalyzingDiff = false, diffSummary = diff) } },
+                onFailure = { err -> _uiState.update { it.copy(isAnalyzingDiff = false, errorMessage = err.message ?: "Diff 分析失败") } }
             )
         }
     }
 
-    fun updateCustomExcludes(text: String) {
-        val ws = _uiState.value.workspace ?: return
+    fun startAtomicPush(onStarted: () -> Unit) {
+        val state = _uiState.value
+        val repo = state.selectedRepo ?: return
+        val ws = state.workspace ?: return
+        val targetBranch = if (state.createNewBranch) state.newBranchName.trim() else state.baseBranch
+        if (targetBranch.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "请输入目标分支名") }
+            return
+        }
+        val commitMsg = state.commitMessage.trim().ifBlank { "feat: sync files via GitDrop" }
+
+        val request = PushRequest(
+            taskId = UUID.randomUUID().toString(),
+            owner = repo.ownerLogin,
+            repoName = repo.name,
+            targetBranch = targetBranch,
+            baseBranch = state.baseBranch,
+            createNewBranch = state.createNewBranch,
+            strategy = state.strategy,
+            subdirectoryPrefix = state.subdirectoryPrefix,
+            commitMessage = commitMsg,
+            workspace = ws
+        )
+        pushTaskManager.enqueueAndStart(request)
         _uiState.update {
             it.copy(
-                workspace = stagingManager.reprocessWorkspace(
-                    ws,
-                    stripRootFolder = ws.stripRootFolder,
-                    applyGitignore = ws.applyGitignore,
-                    useDefaultExcludes = ws.useDefaultExcludes,
-                    customExcludesText = text
-                )
+                wizardStep = PushWizardStep.SOURCE_AND_PREVIEW,
+                workspace = null,
+                diffSummary = null,
+                errorMessage = null
             )
         }
+        onStarted()
     }
 
     fun clearWorkspace() {
-        _uiState.update { it.copy(workspace = null, errorMessage = null) }
+        _uiState.update {
+            it.copy(
+                wizardStep = PushWizardStep.SOURCE_AND_PREVIEW,
+                workspace = null,
+                diffSummary = null,
+                errorMessage = null
+            )
+        }
     }
 }

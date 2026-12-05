@@ -80,7 +80,7 @@ fun GitDropRoot(
         Box(modifier = Modifier.padding(innerPadding)) {
             when (selectedTab) {
                 MainTab.REPOS -> ReposScreen()
-                MainTab.PUSH -> PushScreen()
+                MainTab.PUSH -> PushScreen(onNavigateToTasks = { selectedTab = MainTab.TASKS })
                 MainTab.TASKS -> TasksScreen()
                 MainTab.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
             }

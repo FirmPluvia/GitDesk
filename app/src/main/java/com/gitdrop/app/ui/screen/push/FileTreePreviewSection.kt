@@ -38,7 +38,6 @@ fun FileTreePreviewSection(
     onCustomExcludesChange: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Stats Card
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -57,7 +56,6 @@ fun FileTreePreviewSection(
             }
         }
 
-        // Oversized (>100MB) warning
         if (workspace.oversizedFiles.isNotEmpty()) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -82,7 +80,6 @@ fun FileTreePreviewSection(
             }
         }
 
-        // Preprocessing rules
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("预处理与排除规则", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -96,7 +93,7 @@ fun FileTreePreviewSection(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("去除顶层冗余文件夹", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "剥离顶层目录 "${workspace.detectedRootFolderName}/"",
+                                "剥离顶层目录 \"${workspace.detectedRootFolderName}/\"",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -144,7 +141,6 @@ fun FileTreePreviewSection(
             }
         }
 
-        // File tree preview list (showing up to 200 entries for smooth scrolling inside Column)
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(

@@ -51,8 +51,7 @@ class GitIgnoreMatcher @Inject constructor() {
 
         val defaultList = if (useDefaultExcludes) DEFAULT_EXCLUDE_PATTERNS else emptyList()
         val customList = customExcludesText
-            .split(",", "
-")
+            .split(",", "\n")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
