@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.gitdrop.app.domain.model.RepoBranch
 import com.gitdrop.app.domain.model.RepoFileContent
 import com.gitdrop.app.domain.model.RepoTreeItem
+import com.gitdrop.app.data.local.UiPreferencesStorage
+import com.gitdrop.app.domain.model.UiCustomizationConfig
 import com.gitdrop.app.domain.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,8 +38,11 @@ data class CodeBrowserUiState(
 
 @HiltViewModel
 class CodeBrowserViewModel @Inject constructor(
-    private val gitHubRepository: GitHubRepository
+    private val gitHubRepository: GitHubRepository,
+    uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
+
+    val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
 
     private val _uiState = MutableStateFlow(CodeBrowserUiState())
     val uiState: StateFlow<CodeBrowserUiState> = _uiState.asStateFlow()

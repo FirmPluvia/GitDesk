@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.gitdrop.app.data.local.RootFileManager
 import com.gitdrop.app.data.local.StagingWorkspaceManager
 import com.gitdrop.app.data.local.TokenStorage
+import com.gitdrop.app.data.local.UiPreferencesStorage
 import com.gitdrop.app.domain.model.GitHubAccount
+import com.gitdrop.app.domain.model.UiCustomizationConfig
 import com.gitdrop.app.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +23,8 @@ class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val tokenStorage: TokenStorage,
     private val rootFileManager: RootFileManager,
-    private val stagingManager: StagingWorkspaceManager
+    private val stagingManager: StagingWorkspaceManager,
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -29,6 +32,8 @@ class SettingsViewModel @Inject constructor(
 
     val activeAccount: StateFlow<GitHubAccount?> = authRepository.activeAccount
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
 
     private val _pickerMode = MutableStateFlow(tokenStorage.getDefaultPickerMode())
     val pickerMode: StateFlow<String> = _pickerMode.asStateFlow()
@@ -78,5 +83,13 @@ class SettingsViewModel @Inject constructor(
     fun clearCache() {
         stagingManager.clearStagingCache()
         _cacheSizeBytes.value = stagingManager.getCacheSizeBytes()
+    }
+
+    fun updateUiConfig(transform: (UiCustomizationConfig) -> UiCustomizationConfig) {
+        uiPreferencesStorage.update(transform)
+    }
+
+    fun resetUiConfig() {
+        uiPreferencesStorage.resetToDefault()
     }
 }

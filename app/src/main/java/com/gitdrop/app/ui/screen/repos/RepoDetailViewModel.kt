@@ -2,6 +2,7 @@ package com.gitdrop.app.ui.screen.repos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gitdrop.app.data.local.UiPreferencesStorage
 import com.gitdrop.app.domain.model.GitHubRepo
 import com.gitdrop.app.domain.model.RepoBranch
 import com.gitdrop.app.domain.model.RepoComment
@@ -9,9 +10,11 @@ import com.gitdrop.app.domain.model.RepoCommitSummary
 import com.gitdrop.app.domain.model.RepoIssue
 import com.gitdrop.app.domain.model.RepoPullRequest
 import com.gitdrop.app.domain.model.RepoRelease
+import com.gitdrop.app.domain.model.RepoTabId
 import com.gitdrop.app.domain.model.RepoWorkflow
 import com.gitdrop.app.domain.model.RepoWorkflowJob
 import com.gitdrop.app.domain.model.RepoWorkflowRun
+import com.gitdrop.app.domain.model.UiCustomizationConfig
 import com.gitdrop.app.domain.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,18 +24,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class RepoDetailTab(val label: String) {
-    OVERVIEW("概览"),
-    COMMITS("提交"),
-    ISSUES("Issues"),
-    PULL_REQUESTS("PR"),
-    ACTIONS("Actions"),
-    RELEASES("Releases")
-}
-
 data class RepoDetailUiState(
     val repo: GitHubRepo? = null,
-    val selectedTab: RepoDetailTab = RepoDetailTab.OVERVIEW,
+    val selectedTab: RepoTabId = RepoTabId.OVERVIEW,
     val activeBranch: String = "main",
     val branches: List<RepoBranch> = emptyList(),
     val isStarred: Boolean = false,
@@ -70,32 +64,46 @@ data class RepoDetailUiState(
 
 @HiltViewModel
 class RepoDetailViewModel @Inject constructor(
-    private val gitHubRepository: GitHubRepository
+    private val gitHubRepository: GitHubRepository,
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
+
+    val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
 
     private val _uiState = MutableStateFlow(RepoDetailUiState())
     val uiState: StateFlow<RepoDetailUiState> = _uiState.asStateFlow()
 
+    fun updateUiConfig(transform: (UiCustomizationConfig) -> UiCustomizationConfig) {
+        uiPreferencesStorage.update(transform)
+    }
+
+    fun resetUiConfig() {
+        uiPreferencesStorage.resetToDefault()
+    }
+
     fun openRepo(repo: GitHubRepo) {
+        val cfg = uiPreferencesStorage.getConfigSync()
+        val firstVisibleTab = cfg.repoTabOrder.firstOrNull { !cfg.hiddenRepoTabs.contains(it) } ?: RepoTabId.OVERVIEW
         _uiState.value = RepoDetailUiState(
             repo = repo,
+            selectedTab = firstVisibleTab,
             activeBranch = repo.defaultBranch,
             isLoadingOverview = true
         )
         loadOverview(repo, repo.defaultBranch)
     }
 
-    fun selectTab(tab: RepoDetailTab) {
+    fun selectTab(tab: RepoTabId) {
         _uiState.update { it.copy(selectedTab = tab, actionMessage = null, errorMessage = null) }
         val repo = _uiState.value.repo ?: return
         val branch = _uiState.value.activeBranch
         when (tab) {
-            RepoDetailTab.OVERVIEW -> if (_uiState.value.readmeText == null) loadOverview(repo, branch)
-            RepoDetailTab.COMMITS -> if (_uiState.value.commits.isEmpty()) loadCommits(repo, branch)
-            RepoDetailTab.ISSUES -> loadIssues()
-            RepoDetailTab.PULL_REQUESTS -> loadPullRequests()
-            RepoDetailTab.ACTIONS -> loadActions()
-            RepoDetailTab.RELEASES -> loadReleases()
+            RepoTabId.OVERVIEW -> if (_uiState.value.readmeText == null) loadOverview(repo, branch)
+            RepoTabId.COMMITS -> if (_uiState.value.commits.isEmpty()) loadCommits(repo, branch)
+            RepoTabId.ISSUES -> loadIssues()
+            RepoTabId.PULL_REQUESTS -> loadPullRequests()
+            RepoTabId.ACTIONS -> loadActions()
+            RepoTabId.RELEASES -> loadReleases()
         }
     }
 
@@ -103,7 +111,7 @@ class RepoDetailViewModel @Inject constructor(
         val repo = _uiState.value.repo ?: return
         _uiState.update { it.copy(activeBranch = branch, commits = emptyList()) }
         loadOverview(repo, branch)
-        if (_uiState.value.selectedTab == RepoDetailTab.COMMITS) {
+        if (_uiState.value.selectedTab == RepoTabId.COMMITS) {
             loadCommits(repo, branch)
         }
     }

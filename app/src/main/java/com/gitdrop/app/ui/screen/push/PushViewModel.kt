@@ -7,6 +7,7 @@ import com.gitdrop.app.data.local.BuiltInFileBrowserRepository
 import com.gitdrop.app.data.local.RecentSourceStorage
 import com.gitdrop.app.data.local.StagingWorkspaceManager
 import com.gitdrop.app.data.local.TokenStorage
+import com.gitdrop.app.data.local.UiPreferencesStorage
 import com.gitdrop.app.data.repository.GitSyncEngine
 import com.gitdrop.app.domain.model.BrowserEntry
 import com.gitdrop.app.domain.model.CreateRepoParams
@@ -81,6 +82,7 @@ class PushViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
     private val syncEngine: GitSyncEngine,
     private val pushTaskManager: PushTaskManager,
+    uiPreferencesStorage: UiPreferencesStorage,
     recentSourceStorage: RecentSourceStorage
 ) : ViewModel() {
 
@@ -98,7 +100,8 @@ class PushViewModel @Inject constructor(
                 PickerMode.SAF
             },
             browserPath = browserRepo.getInternalStoragePath(),
-            isRootEnabled = tokenStorage.isRootEnabled()
+            isRootEnabled = tokenStorage.isRootEnabled(),
+            strategy = uiPreferencesStorage.getDefaultSyncStrategy()
         )
     )
     val uiState: StateFlow<PushUiState> = _uiState.asStateFlow()

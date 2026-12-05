@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -68,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -76,11 +78,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gitdrop.app.domain.model.GitHubRepo
+import com.gitdrop.app.domain.model.OverviewItemId
 import com.gitdrop.app.domain.model.RepoBranch
 import com.gitdrop.app.domain.model.RepoIssue
 import com.gitdrop.app.domain.model.RepoPullRequest
+import com.gitdrop.app.domain.model.RepoTabId
 import com.gitdrop.app.domain.model.RepoWorkflowRun
+import com.gitdrop.app.domain.model.UiCustomizationConfig
 import com.gitdrop.app.ui.screen.push.formatBytes
+import com.gitdrop.app.ui.screen.settings.CustomizationSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,9 +97,17 @@ fun RepoDetailScreen(
     viewModel: RepoDetailViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
     val repo = state.repo ?: return
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var showCreateIssueDialog by remember { mutableStateOf(false) }
+    var showCustomizationSheet by remember { mutableStateOf(false) }
+
+    val visibleTabs = remember(uiConfig.repoTabOrder, uiConfig.hiddenRepoTabs) {
+        uiConfig.repoTabOrder.filter { !uiConfig.hiddenRepoTabs.contains(it) }
+            .ifEmpty { listOf(RepoTabId.OVERVIEW) }
+    }
+    val activeTab = if (state.selectedTab in visibleTabs) state.selectedTab else visibleTabs.first()
 
     Scaffold(
         topBar = {
@@ -127,6 +141,9 @@ fun RepoDetailScreen(
                             tint = if (state.isStarred) Color(0xFFE3B341) else MaterialTheme.colorScheme.onSurface
                         )
                     }
+                    IconButton(onClick = { showCustomizationSheet = true }) {
+                        Icon(Icons.Default.Tune, contentDescription = "自定义布局")
+                    }
                     IconButton(onClick = { onOpenSettings(repo) }) {
                         Icon(Icons.Default.Settings, contentDescription = "仓库设置")
                     }
@@ -139,7 +156,6 @@ fun RepoDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Branch & quick stats bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -174,12 +190,12 @@ fun RepoDetailScreen(
             }
 
             ScrollableTabRow(
-                selectedTabIndex = state.selectedTab.ordinal,
+                selectedTabIndex = visibleTabs.indexOf(activeTab).coerceAtLeast(0),
                 edgePadding = 12.dp
             ) {
-                RepoDetailTab.entries.forEach { tab ->
+                visibleTabs.forEach { tab ->
                     Tab(
-                        selected = state.selectedTab == tab,
+                        selected = activeTab == tab,
                         onClick = { viewModel.selectTab(tab) },
                         text = { Text(tab.label) }
                     )
@@ -203,40 +219,50 @@ fun RepoDetailScreen(
                 )
             }
 
-            when (state.selectedTab) {
-                RepoDetailTab.OVERVIEW -> OverviewTabContent(
+            when (activeTab) {
+                RepoTabId.OVERVIEW -> OverviewTabContent(
                     repo = repo,
+                    uiConfig = uiConfig,
                     readmeText = state.readmeText,
                     isLoading = state.isLoadingOverview,
                     onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
                     onSelectTab = viewModel::selectTab
                 )
-                RepoDetailTab.COMMITS -> CommitsTabContent(
+                RepoTabId.COMMITS -> CommitsTabContent(
                     commits = state.commits,
                     isLoading = state.isLoadingCommits
                 )
-                RepoDetailTab.ISSUES -> IssuesTabContent(
+                RepoTabId.ISSUES -> IssuesTabContent(
                     state = state,
                     onFilterChange = viewModel::setIssueFilter,
                     onOpenCreate = { showCreateIssueDialog = true },
                     onSelectIssue = viewModel::openIssueDetail
                 )
-                RepoDetailTab.PULL_REQUESTS -> PullRequestsTabContent(
+                RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
                     state = state,
                     onFilterChange = viewModel::setPrFilter,
                     onSelectPr = viewModel::openPrDetail
                 )
-                RepoDetailTab.ACTIONS -> ActionsTabContent(
+                RepoTabId.ACTIONS -> ActionsTabContent(
                     state = state,
                     onRefresh = viewModel::loadActions,
                     onDispatchWorkflow = viewModel::dispatchWorkflow,
                     onSelectRun = viewModel::openRunDetail
                 )
-                RepoDetailTab.RELEASES -> ReleasesTabContent(
+                RepoTabId.RELEASES -> ReleasesTabContent(
                     state = state
                 )
             }
         }
+    }
+
+    if (showCustomizationSheet) {
+        CustomizationSheet(
+            config = uiConfig,
+            onUpdateConfig = viewModel::updateUiConfig,
+            onReset = viewModel::resetUiConfig,
+            onDismiss = { showCustomizationSheet = false }
+        )
     }
 
     if (showCreateIssueDialog) {
@@ -298,11 +324,16 @@ fun RepoDetailScreen(
 @Composable
 private fun OverviewTabContent(
     repo: GitHubRepo,
+    uiConfig: UiCustomizationConfig,
     readmeText: String?,
     isLoading: Boolean,
     onOpenCode: () -> Unit,
-    onSelectTab: (RepoDetailTab) -> Unit
+    onSelectTab: (RepoTabId) -> Unit
 ) {
+    val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
+        uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -314,44 +345,64 @@ private fun OverviewTabContent(
             Text(text = repo.description, style = MaterialTheme.typography.bodyMedium)
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column {
-                OverviewMenuRow(icon = Icons.Default.Code, title = "浏览与编辑代码", subtitle = "查看目录树、代码高亮与在线提交", onClick = onOpenCode)
-                HorizontalDivider(thickness = 0.5.dp)
-                OverviewMenuRow(icon = Icons.Default.Commit, title = "提交历史 (Commits)", subtitle = "查看当前分支最近提交", onClick = { onSelectTab(RepoDetailTab.COMMITS) })
-                HorizontalDivider(thickness = 0.5.dp)
-                OverviewMenuRow(icon = Icons.Default.Error, title = "Issues", subtitle = "查看、新建与评论议题", onClick = { onSelectTab(RepoDetailTab.ISSUES) })
-                HorizontalDivider(thickness = 0.5.dp)
-                OverviewMenuRow(icon = Icons.Default.MergeType, title = "Pull Requests", subtitle = "查看变更统计与合并 PR", onClick = { onSelectTab(RepoDetailTab.PULL_REQUESTS) })
-                HorizontalDivider(thickness = 0.5.dp)
-                OverviewMenuRow(icon = Icons.Default.PlayArrow, title = "Actions (CI/CD)", subtitle = "查看运行状态、Jobs、重跑与手动触发", onClick = { onSelectTab(RepoDetailTab.ACTIONS) })
-                HorizontalDivider(thickness = 0.5.dp)
-                OverviewMenuRow(icon = Icons.Default.NewReleases, title = "Releases", subtitle = "查看发版日志与 APK/构建产物下载", onClick = { onSelectTab(RepoDetailTab.RELEASES) })
+        if (visibleItems.isNotEmpty()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    visibleItems.forEachIndexed { idx, item ->
+                        if (idx > 0) HorizontalDivider(thickness = 0.5.dp)
+                        OverviewMenuRow(
+                            icon = item.icon(),
+                            title = item.title,
+                            subtitle = item.subtitle,
+                            onClick = {
+                                when (item) {
+                                    OverviewItemId.CODE -> onOpenCode()
+                                    OverviewItemId.COMMITS -> onSelectTab(RepoTabId.COMMITS)
+                                    OverviewItemId.ISSUES -> onSelectTab(RepoTabId.ISSUES)
+                                    OverviewItemId.PULL_REQUESTS -> onSelectTab(RepoTabId.PULL_REQUESTS)
+                                    OverviewItemId.ACTIONS -> onSelectTab(RepoTabId.ACTIONS)
+                                    OverviewItemId.RELEASES -> onSelectTab(RepoTabId.RELEASES)
+                                }
+                            }
+                        )
+                    }
+                }
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("README.md", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                } else if (readmeText.isNullOrBlank()) {
-                    Text("该仓库暂无 README 文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    Text(
-                        text = readmeText,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace
-                    )
+        if (uiConfig.showReadmeInOverview) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("README.md", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                    } else if (readmeText.isNullOrBlank()) {
+                        Text("该仓库暂无 README 文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Text(
+                            text = readmeText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+private fun OverviewItemId.icon(): ImageVector = when (this) {
+    OverviewItemId.CODE -> Icons.Default.Code
+    OverviewItemId.COMMITS -> Icons.Default.Commit
+    OverviewItemId.ISSUES -> Icons.Default.Error
+    OverviewItemId.PULL_REQUESTS -> Icons.Default.MergeType
+    OverviewItemId.ACTIONS -> Icons.Default.PlayArrow
+    OverviewItemId.RELEASES -> Icons.Default.NewReleases
+}
+
 @Composable
 private fun OverviewMenuRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit

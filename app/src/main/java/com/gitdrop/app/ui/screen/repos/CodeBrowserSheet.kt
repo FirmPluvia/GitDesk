@@ -80,6 +80,9 @@ fun CodeBrowserSheet(
     viewModel: CodeBrowserViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
+    val codeSize = uiConfig.codeFontSizeSp.sp
+    val codeLineHeight = (uiConfig.codeFontSizeSp + 7).sp
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = LocalClipboardManager.current
     val isDark = isSystemInDarkTheme()
@@ -314,8 +317,8 @@ fun CodeBrowserSheet(
                                 onValueChange = viewModel::updateEditedContent,
                                 textStyle = TextStyle(
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp,
+                                    fontSize = codeSize,
+                                    lineHeight = codeLineHeight,
                                     color = MaterialTheme.colorScheme.onSurface
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),

@@ -22,7 +22,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gitdrop.app.data.local.UiPreferencesStorage
+import com.gitdrop.app.domain.model.BottomTabId
 import com.gitdrop.app.domain.model.GitHubAccount
+import com.gitdrop.app.domain.model.UiCustomizationConfig
 import com.gitdrop.app.domain.repository.AuthRepository
 import com.gitdrop.app.ui.screen.auth.LoginScreen
 import com.gitdrop.app.ui.screen.push.PushScreen
@@ -33,18 +36,20 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
-enum class MainTab(val label: String, val icon: ImageVector) {
-    REPOS("仓库", Icons.Default.Folder),
-    PUSH("推送", Icons.Default.CloudUpload),
-    TASKS("任务", Icons.Default.TaskAlt),
-    SETTINGS("设置", Icons.Default.Settings)
+private fun BottomTabId.icon(): ImageVector = when (this) {
+    BottomTabId.REPOS -> Icons.Default.Folder
+    BottomTabId.PUSH -> Icons.Default.CloudUpload
+    BottomTabId.TASKS -> Icons.Default.TaskAlt
+    BottomTabId.SETTINGS -> Icons.Default.Settings
 }
 
 @HiltViewModel
 class RootViewModel @Inject constructor(
-    authRepository: AuthRepository
+    authRepository: AuthRepository,
+    uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
     val activeAccount: StateFlow<GitHubAccount?> = authRepository.activeAccount
+    val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
 }
 
 @Composable
@@ -52,8 +57,9 @@ fun GitDropRoot(
     rootViewModel: RootViewModel = hiltViewModel()
 ) {
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
+    val uiConfig by rootViewModel.uiConfig.collectAsStateWithLifecycle()
     var showAddAccount by remember { mutableStateOf(false) }
-    var selectedTab by remember { mutableStateOf(MainTab.REPOS) }
+    var selectedTab by remember(uiConfig.startTab) { mutableStateOf(uiConfig.startTab) }
 
     if (activeAccount == null || showAddAccount) {
         LoginScreen(
@@ -66,11 +72,11 @@ fun GitDropRoot(
     Scaffold(
         bottomBar = {
             NavigationBar {
-                MainTab.entries.forEach { tab ->
+                uiConfig.bottomTabOrder.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        icon = { Icon(tab.icon(), contentDescription = tab.label) },
                         label = { Text(tab.label) }
                     )
                 }
@@ -79,10 +85,10 @@ fun GitDropRoot(
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
             when (selectedTab) {
-                MainTab.REPOS -> ReposScreen()
-                MainTab.PUSH -> PushScreen(onNavigateToTasks = { selectedTab = MainTab.TASKS })
-                MainTab.TASKS -> TasksScreen()
-                MainTab.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+                BottomTabId.REPOS -> ReposScreen()
+                BottomTabId.PUSH -> PushScreen(onNavigateToTasks = { selectedTab = BottomTabId.TASKS })
+                BottomTabId.TASKS -> TasksScreen()
+                BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
             }
         }
     }
