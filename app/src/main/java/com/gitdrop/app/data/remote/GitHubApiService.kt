@@ -21,6 +21,7 @@ import com.gitdrop.app.data.remote.dto.PutFileContentResponseDto
 import com.gitdrop.app.data.remote.dto.ReplaceTopicsRequestDto
 import com.gitdrop.app.data.remote.dto.ReplaceTopicsResponseDto
 import com.gitdrop.app.data.remote.dto.RepoCommitListItemDto
+import com.gitdrop.app.data.remote.dto.UpdateFileContentRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateRefRequestDto
 import com.gitdrop.app.data.remote.dto.UpdateRepoRequestDto
 import kotlinx.serialization.json.JsonElement
