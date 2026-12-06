@@ -1,6 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
@@ -178,7 +179,7 @@ fun GistsSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("我的 Gists (代码片段)", fontWeight = FontWeight.SemiBold) },
+                title = { Text(LocalStrings.current["settings.gists_title"], fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "关闭")

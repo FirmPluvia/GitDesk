@@ -15,6 +15,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -31,9 +32,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.data.remote.ReadmeAiMode
@@ -43,6 +46,7 @@ data class AiTaskUiState(
     val visible: Boolean = false,
     val title: String = "",
     val isLoading: Boolean = false,
+    val isStreaming: Boolean = false,
     val resultMarkdown: String = "",
     val errorMessage: String? = null
 )
@@ -54,49 +58,62 @@ class AiTaskViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(AiTaskUiState())
     val uiState: StateFlow<AiTaskUiState> = _uiState.asStateFlow()
+    private var activeJob: Job? = null
 
     fun diagnoseActionsLog(jobTitle: String, fullLog: String) {
-        runAiTask("AI 日志诊断 · $jobTitle") {
-            aiClient.diagnoseActionsLog(jobTitle, fullLog)
+        runAiStreamTask("AI 日志诊断 · $jobTitle") { onDelta ->
+            aiClient.diagnoseActionsLog(jobTitle, fullLog, onDelta = onDelta)
         }
     }
 
     fun processReadme(repoName: String, readmeText: String, mode: ReadmeAiMode) {
         val label = if (mode == ReadmeAiMode.SUMMARIZE) "AI 摘要" else "AI 翻译"
-        runAiTask("$label · $repoName") {
-            aiClient.processReadme(repoName, readmeText, mode)
+        runAiStreamTask("$label · $repoName") { onDelta ->
+            aiClient.processReadme(repoName, readmeText, mode, onDelta = onDelta)
         }
     }
 
     fun summarizePrDiff(prTitle: String, filesSummary: String) {
-        runAiTask("AI PR 总结 · $prTitle") {
-            aiClient.summarizePrDiff(prTitle, filesSummary)
+        runAiStreamTask("AI PR 总结 · $prTitle") { onDelta ->
+            aiClient.summarizePrDiff(prTitle, filesSummary, onDelta = onDelta)
         }
     }
 
     fun dismiss() {
+        activeJob?.cancel()
         _uiState.value = AiTaskUiState()
     }
 
-    private fun runAiTask(title: String, block: suspend () -> Result<String>) {
-        viewModelScope.launch {
-            _uiState.value = AiTaskUiState(visible = true, title = title, isLoading = true)
-            block().fold(
-                onSuccess = { md ->
-                    _uiState.value = AiTaskUiState(
-                        visible = true,
-                        title = title,
+    private fun runAiStreamTask(title: String, block: suspend ((String) -> Unit) -> Result<String>) {
+        activeJob?.cancel()
+        activeJob = viewModelScope.launch {
+            _uiState.value = AiTaskUiState(visible = true, title = title, isLoading = true, isStreaming = true)
+            block { chunk ->
+                _uiState.update { cur ->
+                    cur.copy(
                         isLoading = false,
-                        resultMarkdown = md
+                        isStreaming = true,
+                        resultMarkdown = cur.resultMarkdown + chunk
                     )
+                }
+            }.fold(
+                onSuccess = { fullMd ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            isLoading = false,
+                            isStreaming = false,
+                            resultMarkdown = cur.resultMarkdown.ifBlank { fullMd }
+                        )
+                    }
                 },
                 onFailure = { err ->
-                    _uiState.value = AiTaskUiState(
-                        visible = true,
-                        title = title,
-                        isLoading = false,
-                        errorMessage = err.message ?: "AI 请求失败"
-                    )
+                    _uiState.update { cur ->
+                        cur.copy(
+                            isLoading = false,
+                            isStreaming = false,
+                            errorMessage = err.message ?: "AI 请求失败"
+                        )
+                    }
                 }
             )
         }
@@ -141,6 +158,10 @@ fun AiResultSheet(
                     }
                 }
             )
+
+            if (state.isStreaming && !state.isLoading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
 
             when {
                 state.isLoading -> {

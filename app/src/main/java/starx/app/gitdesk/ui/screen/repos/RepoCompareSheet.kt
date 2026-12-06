@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -126,7 +126,7 @@ fun RepoCompareSheet(
                         }
                     }
                 }
-                Icon(Icons.Default.CompareArrows, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Box(modifier = Modifier.weight(1f)) {
                     OutlinedButton(onClick = { headExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Head: $headRef", maxLines = 1, overflow = TextOverflow.Ellipsis)

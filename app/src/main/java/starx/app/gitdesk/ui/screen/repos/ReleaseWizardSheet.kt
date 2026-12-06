@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material3.Button
@@ -27,8 +29,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -40,7 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,6 +65,7 @@ import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.DetectedProjectVersion
 import starx.app.gitdesk.data.local.VersionBumpHelper
+import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.domain.model.RepoReleaseAsset
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
@@ -75,12 +82,15 @@ data class ReleaseWizardUiState(
     val readyApkAsset: RepoReleaseAsset? = null,
     val isDownloadingApk: Boolean = false,
     val apkDownloadProgress: Float? = null,
-    val finished: Boolean = false
+    val finished: Boolean = false,
+    val isGeneratingNotes: Boolean = false,
+    val generatedReleaseNotes: String = ""
 )
 
 @HiltViewModel
 class ReleaseWizardViewModel @Inject constructor(
-    private val gitHubRepository: GitHubRepository
+    private val gitHubRepository: GitHubRepository,
+    private val aiAssistantClient: AiAssistantClient
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReleaseWizardUiState())
@@ -283,6 +293,44 @@ class ReleaseWizardViewModel @Inject constructor(
         }
     }
 
+    fun generateAiReleaseNotes(owner: String, repo: String, branch: String, versionName: String) {
+        val tagName = "v${versionName.trim().removePrefix("v").removePrefix("V")}"
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGeneratingNotes = true, generatedReleaseNotes = "", errorMessage = null) }
+            val commits = gitHubRepository.listCommits(owner, repo, branch, page = 1).getOrElse { err ->
+                _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = "获取提交记录失败：${err.message}") }
+                return@launch
+            }
+            val summary = commits.take(25).joinToString("\n") { c ->
+                "- ${c.sha.take(7)} ${c.message.lines().firstOrNull().orEmpty()}"
+            }
+            if (summary.isBlank()) {
+                _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = "暂无可用于生成更新日志的提交记录") }
+                return@launch
+            }
+            aiAssistantClient.generateReleaseNotes(
+                repoName = "$owner/$repo",
+                tagName = tagName,
+                commitsText = summary,
+                onDelta = { chunk ->
+                    _uiState.update { s -> s.copy(generatedReleaseNotes = s.generatedReleaseNotes + chunk) }
+                }
+            ).fold(
+                onSuccess = { full ->
+                    _uiState.update { s ->
+                        s.copy(
+                            isGeneratingNotes = false,
+                            generatedReleaseNotes = s.generatedReleaseNotes.ifBlank { full }
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = err.message ?: "AI 生成更新日志失败") }
+                }
+            )
+        }
+    }
+
     fun cancelAndReset() {
         wizardJob?.cancel()
         _uiState.value = ReleaseWizardUiState()
@@ -301,6 +349,7 @@ fun ReleaseWizardSheet(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
 
     LaunchedEffect(owner, repoName, branch) {
         viewModel.detectProjectVersion(owner, repoName, branch)
@@ -401,6 +450,47 @@ fun ReleaseWizardSheet(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = trackActions, onCheckedChange = { trackActions = it }, enabled = !state.isRunning)
                         Text("打标签后自动追踪 Actions 构建并准备 APK 直装", style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    OutlinedButton(
+                        onClick = { viewModel.generateAiReleaseNotes(owner, repoName, branch, versionName) },
+                        enabled = !state.isGeneratingNotes && versionName.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (state.isGeneratingNotes) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("AI 正在整理 Release Notes…")
+                        } else {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("AI 自动生成 Release Notes")
+                        }
+                    }
+
+                    if (state.generatedReleaseNotes.isNotBlank()) {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("AI 生成的更新日志", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    TextButton(
+                                        onClick = { clipboard.setText(AnnotatedString(state.generatedReleaseNotes)) }
+                                    ) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("复制", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Text(
+                                    text = state.generatedReleaseNotes,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                     }
 
                     Button(

@@ -56,6 +56,7 @@ import starx.app.gitdesk.domain.model.RepoDiscussionComment
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import starx.app.gitdesk.ui.components.MarkdownText
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import javax.inject.Inject
 
 data class RepoDiscussionsUiState(
@@ -134,8 +135,9 @@ fun RepoDiscussionsSheet(
                 scrolledContainerColor = Color.Transparent
             ),
             title = {
+                val discLabel = LocalStrings.current["term.discussions"]
                 Text(
-                    text = state.selectedDiscussion?.let { "Discussion #${it.number}" } ?: "Discussions (${state.discussions.size})",
+                    text = state.selectedDiscussion?.let { "$discLabel #${it.number}" } ?: "$discLabel (${state.discussions.size})",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )

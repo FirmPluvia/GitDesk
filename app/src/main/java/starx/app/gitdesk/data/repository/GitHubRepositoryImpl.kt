@@ -62,6 +62,8 @@ import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
+import starx.app.gitdesk.domain.model.RepoLanguageStat
+import starx.app.gitdesk.domain.model.RepoWeeklyCommitStat
 import starx.app.gitdesk.domain.model.RepoComment
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoCheckAnnotation
@@ -437,6 +439,35 @@ class GitHubRepositoryImpl @Inject constructor(
                 body = c.body,
                 createdAt = c.createdAt
             )
+        }
+    }
+
+    override suspend fun getRepoLanguages(owner: String, repo: String): Result<List<RepoLanguageStat>> {
+        return runCatching {
+            val resp = apiService.getRepoLanguages(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException("获取语言占比失败: HTTP ${resp.code()}")
+            val map = resp.body().orEmpty()
+            val total = map.values.sum().coerceAtLeast(1L)
+            map.entries
+                .sortedByDescending { it.value }
+                .map { (name, bytes) ->
+                    RepoLanguageStat(
+                        name = name,
+                        bytes = bytes,
+                        percentage = (bytes.toFloat() / total.toFloat()) * 100f
+                    )
+                }
+        }
+    }
+
+    override suspend fun getRepoCommitActivity(owner: String, repo: String): Result<List<RepoWeeklyCommitStat>> {
+        return runCatching {
+            val resp = apiService.getRepoCommitActivity(owner, repo)
+            if (resp.code() == 202) return@runCatching emptyList()
+            if (!resp.isSuccessful) throw IllegalStateException("获取提交趋势失败: HTTP ${resp.code()}")
+            resp.body().orEmpty().map { w ->
+                RepoWeeklyCommitStat(weekEpochSec = w.week, total = w.total)
+            }
         }
     }
 

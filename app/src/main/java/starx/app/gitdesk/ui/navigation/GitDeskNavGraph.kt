@@ -1,24 +1,34 @@
 package starx.app.gitdesk.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +49,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import starx.app.gitdesk.data.local.ApkInstallerHelper
+import starx.app.gitdesk.data.local.AppLockManager
 import starx.app.gitdesk.data.local.GitHubDeepLinkTarget
 import starx.app.gitdesk.data.local.IncomingIntentAction
 import starx.app.gitdesk.data.local.IncomingIntentBus
@@ -94,6 +105,7 @@ private fun BottomTabId.icon(): ImageVector = when (this) {
 class RootViewModel @Inject constructor(
     authRepository: AuthRepository,
     uiPreferencesStorage: UiPreferencesStorage,
+    val appLockManager: AppLockManager,
     private val appUpdateChecker: AppUpdateChecker,
     private val incomingIntentBus: IncomingIntentBus,
     private val gitHubRepository: GitHubRepository
@@ -267,6 +279,8 @@ fun GitDeskRoot(
     rootViewModel: RootViewModel = hiltViewModel()
 ) {
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
+    val isAppLockEnabled by rootViewModel.appLockManager.isEnabled.collectAsStateWithLifecycle()
+    val isAppUnlocked by rootViewModel.appLockManager.isUnlocked.collectAsStateWithLifecycle()
     val uiConfig by rootViewModel.uiConfig.collectAsStateWithLifecycle()
     val startupUpdate by rootViewModel.startupUpdate.collectAsStateWithLifecycle()
     val isDownloadingUpdate by rootViewModel.isDownloadingUpdate.collectAsStateWithLifecycle()
@@ -288,6 +302,61 @@ fun GitDeskRoot(
     val isMiuix = LocalIsMiuixStyle.current
     val strings = LocalStrings.current
     var showAddAccount by remember { mutableStateOf(false) }
+
+    if (isAppLockEnabled && !isAppUnlocked) {
+        var lockError by remember { mutableStateOf<String?>(null) }
+        val triggerUnlock = {
+            lockError = null
+            rootViewModel.appLockManager.authenticate(
+                context = rootContext,
+                onSuccess = { lockError = null },
+                onError = { msg -> lockError = msg }
+            )
+        }
+        LaunchedEffect(Unit) { triggerUnlock() }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Fingerprint,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(64.dp)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("GitDesk 已锁定", style = MaterialTheme.typography.headlineSmall)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "请使用指纹、面容或设备密码解锁",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!lockError.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = lockError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                Button(onClick = triggerUnlock) {
+                    Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("立即验证解锁")
+                }
+            }
+        }
+        return
+    }
 
     if (activeAccount == null || showAddAccount) {
         if (activeAccount != null && showAddAccount) {

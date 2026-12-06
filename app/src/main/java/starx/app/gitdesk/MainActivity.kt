@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -86,6 +87,9 @@ class MainActivity : ComponentActivity() {
                     LocalStrings provides appStrings,
                     LocalAllowSheetSwipeDismiss provides uiConfig.allowSheetSwipeToDismiss
                 ) {
+                    BackHandler(enabled = !uiConfig.enablePredictiveBack) {
+                        finish()
+                    }
                     GitDeskRoot()
                 }
             }

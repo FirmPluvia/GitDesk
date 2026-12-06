@@ -39,14 +39,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -54,9 +55,10 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -161,7 +163,9 @@ internal fun OverviewTabContent(
     isDownloadingSourceZip: Boolean,
     onDownloadSourceZip: () -> Unit,
     onOpenDiscussions: () -> Unit,
-    onAiReadme: (ReadmeAiMode) -> Unit = {}
+    onAiReadme: (ReadmeAiMode) -> Unit = {},
+    onOpenAskRepo: () -> Unit = {},
+    onOpenInsights: () -> Unit = {}
 ) {
     val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
         uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
@@ -230,6 +234,16 @@ internal fun OverviewTabContent(
                     onClick = onOpenDiscussions,
                     leadingIcon = { Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     label = { Text(LocalStrings.current["term.discussions"]) }
+                )
+                AssistChip(
+                    onClick = onOpenAskRepo,
+                    leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("Ask AI") }
+                )
+                AssistChip(
+                    onClick = onOpenInsights,
+                    leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text("洞察") }
                 )
             }
         }
@@ -332,7 +346,7 @@ private fun OverviewItemId.icon(): ImageVector = when (this) {
     OverviewItemId.CODE -> Icons.Default.Code
     OverviewItemId.COMMITS -> Icons.Default.Commit
     OverviewItemId.ISSUES -> Icons.Default.Error
-    OverviewItemId.PULL_REQUESTS -> Icons.Default.MergeType
+    OverviewItemId.PULL_REQUESTS -> Icons.AutoMirrored.Filled.MergeType
     OverviewItemId.ACTIONS -> Icons.Default.PlayArrow
     OverviewItemId.RELEASES -> Icons.Default.NewReleases
 }

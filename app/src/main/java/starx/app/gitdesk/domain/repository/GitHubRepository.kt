@@ -14,6 +14,8 @@ import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
+import starx.app.gitdesk.domain.model.RepoLanguageStat
+import starx.app.gitdesk.domain.model.RepoWeeklyCommitStat
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoComment
 import starx.app.gitdesk.domain.model.RepoCommitDetail
@@ -65,6 +67,8 @@ interface GitHubRepository {
     suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>>
     suspend fun listPullRequestReviewComments(owner: String, repo: String, pullNumber: Int): Result<List<PrReviewInlineComment>>
     suspend fun createPullRequestReviewComment(owner: String, repo: String, pullNumber: Int, path: String, line: Int, body: String): Result<PrReviewInlineComment>
+    suspend fun getRepoLanguages(owner: String, repo: String): Result<List<RepoLanguageStat>>
+    suspend fun getRepoCommitActivity(owner: String, repo: String): Result<List<RepoWeeklyCommitStat>>
     suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?, mergeMethod: String = "merge"): Result<Unit>
 
     // Actions & Releases

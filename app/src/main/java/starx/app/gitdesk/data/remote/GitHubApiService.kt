@@ -23,6 +23,7 @@ import starx.app.gitdesk.data.remote.dto.CreateCommitRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommitResponseDto
 import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
 import starx.app.gitdesk.data.remote.dto.CreatePullRequestDto
+import starx.app.gitdesk.data.remote.dto.CommitActivityWeekDto
 import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewCommentDto
 import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewDto
 import starx.app.gitdesk.data.remote.dto.PullRequestReviewCommentDto
@@ -704,6 +705,18 @@ interface GitHubApiService {
         @Path("pull_number") pullNumber: Int,
         @Body body: CreatePullRequestReviewCommentDto
     ): Response<PullRequestReviewCommentDto>
+
+    @GET("repos/{owner}/{repo}/languages")
+    suspend fun getRepoLanguages(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<Map<String, Long>>
+
+    @GET("repos/{owner}/{repo}/stats/commit_activity")
+    suspend fun getRepoCommitActivity(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<List<CommitActivityWeekDto>>
 
     @GET("repos/{owner}/{repo}/labels")
     suspend fun listRepoLabels(

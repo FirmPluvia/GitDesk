@@ -134,3 +134,14 @@ data class PrReviewInlineComment(
     val body: String,
     val createdAt: String
 )
+
+data class RepoLanguageStat(
+    val name: String,
+    val bytes: Long,
+    val percentage: Float
+)
+
+data class RepoWeeklyCommitStat(
+    val weekEpochSec: Long,
+    val total: Int
+)

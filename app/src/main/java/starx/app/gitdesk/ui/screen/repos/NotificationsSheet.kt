@@ -22,7 +22,7 @@ import androidx.compose.material.icons.filled.Commit
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.MarkEmailRead
-import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Refresh
@@ -163,7 +163,7 @@ private fun NotificationCard(
     onMarkRead: () -> Unit
 ) {
     val icon = when (item.subjectType) {
-        "PullRequest" -> Icons.Default.MergeType
+        "PullRequest" -> Icons.AutoMirrored.Filled.MergeType
         "Release" -> Icons.Default.NewReleases
         "Commit" -> Icons.Default.Commit
         else -> Icons.Default.ErrorOutline

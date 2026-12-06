@@ -122,7 +122,7 @@ object I18nCatalog {
         "term.contributors" to "贡献者",
         "term.overview" to "概览",
         "term.compare" to "Compare",
-        "term.discussions" to "Discussions",
+        "term.discussions" to "讨论区",
         "term.webhooks" to "Webhooks",
         "term.diff" to "Diff",
 
@@ -163,7 +163,7 @@ object I18nCatalog {
 
         // Explore
         "explore.title" to "探索 GitHub",
-        "explore.search_repos_hint" to "搜索公开仓库（留空展示热门项目）…",
+        "explore.search_repos_hint" to "搜索公开仓库…",
         "explore.search_users_hint" to "搜索 GitHub 用户或组织…",
         "explore.search_code_hint" to "搜索在线公开代码片段…",
         "explore.type_repos" to "仓库",

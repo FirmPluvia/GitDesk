@@ -40,14 +40,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -57,7 +57,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.automirrored.filled.MergeType
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -145,6 +145,7 @@ import starx.app.gitdesk.ui.components.MdBlock
 import starx.app.gitdesk.ui.components.markdownReadmeItems
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
 import starx.app.gitdesk.ui.screen.explore.UserProfileViewModel
@@ -173,6 +174,8 @@ fun RepoDetailScreen(
     var showCustomizationSheet by remember { mutableStateOf(false) }
     var showCreateReleaseDialog by remember { mutableStateOf(false) }
     var showReleaseWizard by remember { mutableStateOf(false) }
+    var showAskRepoSheet by remember { mutableStateOf(false) }
+    var showInsightsSheet by remember { mutableStateOf(false) }
     var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
     var showBranchTagManager by remember { mutableStateOf(false) }
     var showCompareSheet by remember { mutableStateOf(false) }
@@ -271,7 +274,7 @@ fun RepoDetailScreen(
                             if (state.isForking) {
                                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             } else {
-                                Icon(Icons.Default.CallSplit, contentDescription = "Fork", modifier = Modifier.size(23.dp))
+                                Icon(Icons.AutoMirrored.Filled.CallSplit, contentDescription = "Fork", modifier = Modifier.size(23.dp))
                             }
                         }
                         if (state.isOwner) {
@@ -333,7 +336,7 @@ fun RepoDetailScreen(
                     )
                     CompactRepoActionChip(
                         label = strings["term.compare"],
-                        leadingIcon = Icons.Default.CompareArrows,
+                        leadingIcon = Icons.AutoMirrored.Filled.CompareArrows,
                         onClick = {
                             viewModel.loadBranchesAndTags()
                             showCompareSheet = true
@@ -510,7 +513,9 @@ fun RepoDetailScreen(
                             state.readmeText?.takeIf { it.isNotBlank() }?.let { md ->
                                 aiTaskViewModel.processReadme(repo.fullName, md, mode)
                             }
-                        }
+                        },
+                        onOpenAskRepo = { showAskRepoSheet = true },
+                        onOpenInsights = { showInsightsSheet = true }
                     )
                     RepoTabId.COMMITS -> CommitsTabContent(
                         commits = state.commits,
@@ -592,7 +597,9 @@ fun RepoDetailScreen(
                                 state.readmeText?.takeIf { it.isNotBlank() }?.let { md ->
                                     aiTaskViewModel.processReadme(repo.fullName, md, mode)
                                 }
-                            }
+                            },
+                            onOpenAskRepo = { showAskRepoSheet = true },
+                            onOpenInsights = { showInsightsSheet = true }
                         )
                         RepoTabId.COMMITS -> CommitsTabContent(
                             commits = state.commits,
@@ -1090,6 +1097,24 @@ fun RepoDetailScreen(
             onDismiss = { showReleaseWizard = false }
         )
     }
+
+    if (showAskRepoSheet) {
+        AskRepoSheet(
+            repoFullName = repo.fullName,
+            branch = state.activeBranch,
+            description = repo.description,
+            readmeText = state.readmeText,
+            onDismiss = { showAskRepoSheet = false }
+        )
+    }
+
+    if (showInsightsSheet) {
+        RepoInsightsSheet(
+            owner = repo.ownerLogin,
+            repoName = repo.name,
+            onDismiss = { showInsightsSheet = false }
+        )
+    }
 }
 
 
@@ -1276,24 +1301,67 @@ private fun ChangedFileDiffCard(
                         .horizontalScroll(rememberScrollState())
                         .padding(8.dp)
                 ) {
+                    val isDarkTheme = LocalIsDarkTheme.current
                     Column {
                         parsedPatchLines.forEach { (line, newLineNo) ->
+                            val isAdded = line.startsWith("+") && !line.startsWith("+++")
+                            val isRemoved = line.startsWith("-") && !line.startsWith("---")
+                            val isHunk = line.startsWith("@@")
                             val bg = when {
-                                line.startsWith("+") && !line.startsWith("+++") -> Color(0xFF2EA043).copy(alpha = 0.2f)
-                                line.startsWith("-") && !line.startsWith("---") -> Color(0xFFF85149).copy(alpha = 0.2f)
+                                isAdded -> Color(0xFF2EA043).copy(alpha = 0.2f)
+                                isRemoved -> Color(0xFFF85149).copy(alpha = 0.2f)
+                                isHunk -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
                                 else -> Color.Transparent
                             }
                             val rowClickMod = if (onClickDiffLine != null && newLineNo != null && newLineNo > 0) {
                                 Modifier.clickable { onClickDiffLine(file.filename, newLineNo, line) }
                             } else Modifier
-                            Text(
-                                text = if (newLineNo != null && newLineNo > 0) "${newLineNo.toString().padStart(4, ' ')} $line" else "     $line",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
+                            val prefixText = if (newLineNo != null && newLineNo > 0) "${newLineNo.toString().padStart(4, ' ')} " else "     "
+                            val markerChar = if (isAdded || isRemoved || line.startsWith(" ")) line.take(1) else ""
+                            val codeBody = if (markerChar.isNotEmpty() && !isHunk) line.drop(1) else line
+                            val highlightedCode = remember(codeBody, file.filename, isDarkTheme, isHunk) {
+                                if (isHunk) AnnotatedString(codeBody)
+                                else CodeHighlighter.highlight(codeBody, isDarkTheme, file.filename)
+                            }
+                            Row(
                                 modifier = Modifier
                                     .background(bg)
                                     .then(rowClickMod)
-                                    .padding(vertical = 1.dp)
-                            )
+                                    .padding(vertical = 1.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = prefixText,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                    )
+                                )
+                                if (markerChar.isNotEmpty() && !isHunk) {
+                                    Text(
+                                        text = markerChar,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = when {
+                                                isAdded -> Color(0xFF2EA043)
+                                                isRemoved -> Color(0xFFF85149)
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    )
+                                }
+                                Text(
+                                    text = highlightedCode,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        color = if (isHunk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                            }
                             if (newLineNo != null) {
                                 commentsByLine[newLineNo].orEmpty().forEach { ic ->
                                     Column(
@@ -1654,7 +1722,7 @@ private fun PullRequestDetailSheet(
                     }
                 }
                 Button(onClick = { onMerge(mergeMethod) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("合并 Pull Request ($mergeMethod)")
                 }

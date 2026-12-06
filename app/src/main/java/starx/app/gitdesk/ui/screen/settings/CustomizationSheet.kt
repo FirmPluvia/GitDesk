@@ -47,6 +47,7 @@ import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.domain.model.ThemeStyle
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
+import starx.app.gitdesk.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,7 +95,7 @@ fun CustomizationSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${idx + 1}. ${tab.label}",
+                                    text = "${idx + 1}. ${LocalStrings.current.bottomTabLabel(tab)}",
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -120,7 +121,7 @@ fun CustomizationSheet(
                                 FilterChip(
                                     selected = config.startTab == tab,
                                     onClick = { onUpdateConfig { it.copy(startTab = tab) } },
-                                    label = { Text(tab.label) }
+                                    label = { Text(LocalStrings.current.bottomTabLabel(tab)) }
                                 )
                             }
                         }
@@ -150,7 +151,7 @@ fun CustomizationSheet(
                                     }
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(tab.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(LocalStrings.current.repoTabLabel(tab), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 IconButton(
                                     onClick = {
                                         onUpdateConfig { it.copy(repoTabOrder = moveItem(it.repoTabOrder, idx, idx - 1)) }
@@ -188,7 +189,7 @@ fun CustomizationSheet(
                                     }
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(item.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                Text(LocalStrings.current.overviewItemTitle(item), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                 IconButton(
                                     onClick = {
                                         onUpdateConfig { it.copy(overviewItemOrder = moveItem(it.overviewItemOrder, idx, idx - 1)) }
@@ -284,6 +285,27 @@ fun CustomizationSheet(
                                 checked = config.allowSheetSwipeToDismiss,
                                 onCheckedChange = { checked ->
                                     onUpdateConfig { it.copy(allowSheetSwipeToDismiss = checked) }
+                                }
+                            )
+                        }
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("启用预测性返回手势 (Android 14+)", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "开启后支持系统预测性返回手势预览；关闭后使用传统即时返回退出",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = config.enablePredictiveBack,
+                                onCheckedChange = { checked ->
+                                    onUpdateConfig { it.copy(enablePredictiveBack = checked) }
                                 }
                             )
                         }

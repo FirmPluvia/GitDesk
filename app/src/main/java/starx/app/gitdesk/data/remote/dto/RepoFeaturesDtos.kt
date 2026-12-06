@@ -82,6 +82,12 @@ data class CreatePullRequestReviewCommentDto(
 )
 
 @Serializable
+data class CommitActivityWeekDto(
+    val total: Int = 0,
+    val week: Long = 0L
+)
+
+@Serializable
 data class CreateCommentRequestDto(
     val body: String
 )

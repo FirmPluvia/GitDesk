@@ -27,6 +27,11 @@ enum class ReadmeAiMode {
     TRANSLATE_ZH
 }
 
+data class AiChatMessage(
+    val role: String, // "system" | "user" | "assistant"
+    val content: String
+)
+
 @Singleton
 class AiAssistantClient @Inject constructor(
     private val storage: AiAssistantStorage,
@@ -49,14 +54,23 @@ class AiAssistantClient @Inject constructor(
         )
     }
 
-    suspend fun diagnoseActionsLog(jobTitle: String, fullLog: String): Result<String> {
+    suspend fun diagnoseActionsLog(
+        jobTitle: String,
+        fullLog: String,
+        onDelta: ((String) -> Unit)? = null
+    ): Result<String> {
         val snippet = extractErrorFocusedLog(fullLog, maxChars = 10_000)
         val systemPrompt = "你是资深 Android / CI/CD 工程师。请基于给定的 GitHub Actions 日志，用简洁的中文 Markdown 输出：\n1. **核心报错原因**\n2. **定位位置**\n3. **具体修复建议**"
         val userPrompt = "Job: $jobTitle\n\n日志片段:\n```\n$snippet\n```"
-        return chatCompletion(storage.config.value, systemPrompt, userPrompt, maxTokens = 900)
+        return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 900, onDelta = onDelta)
     }
 
-    suspend fun processReadme(repoName: String, readmeText: String, mode: ReadmeAiMode): Result<String> {
+    suspend fun processReadme(
+        repoName: String,
+        readmeText: String,
+        mode: ReadmeAiMode,
+        onDelta: ((String) -> Unit)? = null
+    ): Result<String> {
         val trimmed = readmeText.take(12_000)
         val (systemPrompt, userPrompt) = when (mode) {
             ReadmeAiMode.SUMMARIZE -> (
@@ -68,7 +82,7 @@ class AiAssistantClient @Inject constructor(
                     trimmed
                 )
         }
-        return chatCompletion(storage.config.value, systemPrompt, userPrompt, maxTokens = 1400)
+        return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 1400, onDelta = onDelta)
     }
 
     suspend fun generateCommitMessage(filePath: String, oldContent: String, newContent: String): Result<String> {
@@ -80,11 +94,157 @@ class AiAssistantClient @Inject constructor(
         }
     }
 
-    suspend fun summarizePrDiff(prTitle: String, filesSummary: String): Result<String> {
+    suspend fun summarizePrDiff(
+        prTitle: String,
+        filesSummary: String,
+        onDelta: ((String) -> Unit)? = null
+    ): Result<String> {
         val clipped = filesSummary.take(10_000)
         val systemPrompt = "你是资深代码审查专家。请用中文 Markdown 总结该 Pull Request 的改动内容，包含：\n1. **主要变更**\n2. **潜在风险与关注点**\n3. **简短审查建议**"
         val userPrompt = "PR 标题：$prTitle\n\n变更文件与 Patch：\n$clipped"
-        return chatCompletion(storage.config.value, systemPrompt, userPrompt, maxTokens = 900)
+        return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 900, onDelta = onDelta)
+    }
+
+    suspend fun generateReleaseNotes(
+        repoName: String,
+        tagName: String,
+        commitsText: String,
+        onDelta: ((String) -> Unit)? = null
+    ): Result<String> {
+        val clipped = commitsText.take(8_000)
+        val systemPrompt = "你是开源项目发布经理。请根据最近的 Git Commits，用简洁清晰的中文 Markdown 生成 Release Notes，按「### ✨ 新特性」「### 🐛 问题修复」「### ⚡ 体验与性能优化」分类（无内容的分类省略），条目精炼。"
+        val userPrompt = "仓库：$repoName\n版本：$tagName\n\n最近提交记录：\n$clipped"
+        return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 1000, onDelta = onDelta)
+    }
+
+    suspend fun askRepoStream(
+        repoContext: String,
+        conversation: List<AiChatMessage>,
+        onDelta: (String) -> Unit
+    ): Result<String> {
+        val sys = AiChatMessage(
+            role = "system",
+            content = "你是该 GitHub 仓库的专属技术顾问。请结合以下仓库上下文用简洁准确的中文 Markdown 回答用户问题；如上下文未涵盖某细节请坦诚说明。\n\n$repoContext"
+        )
+        val messages = listOf(sys) + conversation.takeLast(12)
+        return chatCompletionStream(storage.config.value, messages, maxTokens = 1200, onDelta = onDelta)
+    }
+
+    private suspend fun runPrompt(
+        config: AiAssistantConfig,
+        systemPrompt: String,
+        userPrompt: String,
+        maxTokens: Int,
+        onDelta: ((String) -> Unit)?
+    ): Result<String> {
+        return if (onDelta != null) {
+            chatCompletionStream(
+                config = config,
+                messages = listOf(
+                    AiChatMessage("system", systemPrompt),
+                    AiChatMessage("user", userPrompt)
+                ),
+                maxTokens = maxTokens,
+                onDelta = onDelta
+            )
+        } else {
+            chatCompletion(config, systemPrompt, userPrompt, maxTokens)
+        }
+    }
+
+    private suspend fun chatCompletionStream(
+        config: AiAssistantConfig,
+        messages: List<AiChatMessage>,
+        maxTokens: Int,
+        onDelta: (String) -> Unit
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!config.enabled) error("请先在「设置 → AI 辅助设置」中启用并配置 API Key")
+            if (config.baseUrl.isBlank() || config.apiKey.isBlank() || config.model.isBlank()) {
+                error("AI 配置不完整，请检查 Base URL、API Key 与 Model")
+            }
+
+            val endpoint = resolveChatCompletionsUrl(config.baseUrl)
+            val payload = buildJsonObject {
+                put("model", JsonPrimitive(config.model))
+                put("temperature", JsonPrimitive(0.2))
+                put("max_tokens", JsonPrimitive(maxTokens))
+                put("stream", JsonPrimitive(true))
+                put("messages", buildJsonArray {
+                    messages.forEach { m ->
+                        add(buildJsonObject {
+                            put("role", JsonPrimitive(m.role))
+                            put("content", JsonPrimitive(m.content))
+                        })
+                    }
+                })
+            }.toString()
+
+            val request = Request.Builder()
+                .url(endpoint)
+                .header("Authorization", "Bearer ${config.apiKey}")
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream")
+                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+
+            httpClient.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    val bodyStr = resp.body?.string().orEmpty()
+                    val errDetail = runCatching {
+                        val root = json.parseToJsonElement(bodyStr).jsonObject
+                        root["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    error("AI 请求失败 (${resp.code})${if (!errDetail.isNullOrBlank()) ": $errDetail" else ""}")
+                }
+
+                val contentType = resp.header("Content-Type").orEmpty()
+                val body = resp.body ?: error("AI 响应体为空")
+
+                // Fallback for non-SSE servers that return standard JSON even when stream=true
+                if (contentType.contains("application/json", ignoreCase = true) &&
+                    !contentType.contains("event-stream", ignoreCase = true)
+                ) {
+                    val bodyStr = body.string()
+                    val root = json.parseToJsonElement(bodyStr).jsonObject
+                    val choices = root["choices"] as? JsonArray ?: error("AI 返回格式异常：缺少 choices")
+                    val first = choices.firstOrNull() as? JsonObject ?: error("AI 未返回有效内容")
+                    val full = first["message"]?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
+                        ?: error("AI 返回内容为空")
+                    onDelta(full)
+                    return@runCatching full.trim()
+                }
+
+                val accumulated = StringBuilder()
+                val reader = body.charStream().buffered()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    val trimmed = line.trim()
+                    if (trimmed.isEmpty() || !trimmed.startsWith("data:")) continue
+                    val data = trimmed.removePrefix("data:").trim()
+                    if (data == "[DONE]") break
+                    val delta = parseSseDelta(data)
+                    if (!delta.isNullOrEmpty()) {
+                        accumulated.append(delta)
+                        onDelta(delta)
+                    }
+                }
+                val result = accumulated.toString().trim()
+                if (result.isEmpty()) error("AI 未返回流式内容")
+                result
+            }
+        }
+    }
+
+    private fun parseSseDelta(dataJson: String): String? {
+        return runCatching {
+            val root = json.parseToJsonElement(dataJson).jsonObject
+            val choices = root["choices"] as? JsonArray ?: return null
+            val first = choices.firstOrNull() as? JsonObject ?: return null
+            val deltaObj = first["delta"] as? JsonObject
+            deltaObj?.get("content")?.jsonPrimitive?.contentOrNull
+                ?: first["message"]?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
     }
 
     private suspend fun chatCompletion(

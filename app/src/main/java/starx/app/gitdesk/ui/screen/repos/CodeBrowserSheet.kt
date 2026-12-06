@@ -43,26 +43,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.KeyboardTab
+import androidx.compose.material.icons.automirrored.filled.KeyboardTab
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.automirrored.filled.WrapText
-import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.History
@@ -301,7 +301,7 @@ fun CodeBrowserSheet(
                                         modifier = Modifier.size(38.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (isMarkdownPreview) Icons.Default.Code else Icons.Default.Article,
+                                            imageVector = if (isMarkdownPreview) Icons.Default.Code else Icons.AutoMirrored.Filled.Article,
                                             contentDescription = if (isMarkdownPreview) "查看源码" else "Markdown 渲染预览",
                                             tint = if (isMarkdownPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(22.dp)
@@ -407,7 +407,7 @@ fun CodeBrowserSheet(
                                     }
                                     DropdownMenuItem(
                                         text = { Text(strings["code.rename_move"]) },
-                                        leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
                                         onClick = {
                                             fileMoreMenuExpanded = false
                                             showRenameDialog = true
@@ -677,20 +677,20 @@ fun CodeBrowserSheet(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = viewModel::undo, enabled = state.canUndo, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.Default.Undo, contentDescription = "撤销", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "撤销", modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = viewModel::redo, enabled = state.canRedo, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.Default.Redo, contentDescription = "重做", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "重做", modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = viewModel::appendIndent, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.Default.KeyboardTab, contentDescription = "插入缩进", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardTab, contentDescription = "插入缩进", modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(
                                     onClick = { showDiffPreviewDialog = true },
                                     enabled = state.hasUnsavedChanges,
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Default.CompareArrows, contentDescription = "预览 Diff", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = "预览 Diff", modifier = Modifier.size(18.dp))
                                 }
                             }
                             Button(

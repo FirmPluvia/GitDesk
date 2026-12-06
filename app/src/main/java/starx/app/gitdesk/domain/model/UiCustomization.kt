@@ -69,6 +69,7 @@ data class UiCustomizationConfig(
     val enableBottomBarSwipe: Boolean = true,
     val enableRepoTopBarSwipe: Boolean = true,
     val allowSheetSwipeToDismiss: Boolean = false,
+    val enablePredictiveBack: Boolean = true,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val fullChineseTerms: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
