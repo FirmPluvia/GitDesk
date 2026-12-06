@@ -58,7 +58,7 @@ class GitDeskWidgetProvider : AppWidgetProvider() {
                 EntryPointAccessors.fromApplication(context.applicationContext, WidgetEntryPoint::class.java)
             }.getOrNull()
             val account = entry?.tokenStorage()?.getActiveAccountSync()
-            val cachedReposCount = entry?.offlineCacheStorage()?.loadRepos()?.size ?: 0
+            val cachedReposCount = account?.let { entry?.offlineCacheStorage()?.loadRepos("my_${it.id}")?.size } ?: 0
             val unreadCount = context
                 .getSharedPreferences(BackgroundMonitorWorker.PREFS_NAME, Context.MODE_PRIVATE)
                 .getInt(BackgroundMonitorWorker.KEY_UNREAD_COUNT, 0)
