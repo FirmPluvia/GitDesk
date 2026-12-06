@@ -50,6 +50,7 @@ import coil.compose.AsyncImage
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.RepoContributor
+import starx.app.gitdesk.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,6 +60,9 @@ fun RepoCommunitySheet(
     contributors: List<RepoContributor>,
     stargazers: List<ExploreUserItem>,
     forks: List<GitHubRepo>,
+    contributorsError: String? = null,
+    stargazersError: String? = null,
+    forksError: String? = null,
     isLoading: Boolean,
     onSelectUser: (String) -> Unit,
     onSelectForkRepo: (GitHubRepo) -> Unit,
@@ -66,6 +70,7 @@ fun RepoCommunitySheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    val strings = LocalStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -101,9 +106,9 @@ fun RepoCommunitySheet(
                     .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
                 listOf(
-                    "贡献者 (${contributors.size})",
-                    "Star (${stargazers.size})",
-                    "Forks (${forks.size})"
+                    "${strings.termContributors} (${contributors.size})",
+                    "${strings.termStar} (${stargazers.size})",
+                    "${strings.termForks} (${forks.size})"
                 ).forEachIndexed { idx, label ->
                     SegmentedButton(
                         selected = selectedTab == idx,
@@ -127,7 +132,9 @@ fun RepoCommunitySheet(
                 ) {
                     when (selectedTab) {
                         0 -> {
-                            if (contributors.isEmpty()) {
+                            if (contributorsError != null) {
+                                item { Text(contributorsError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                            } else if (contributors.isEmpty()) {
                                 item { Text("暂无贡献者记录", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             } else {
                                 items(contributors, key = { it.id }) { c ->
@@ -161,7 +168,9 @@ fun RepoCommunitySheet(
                             }
                         }
                         1 -> {
-                            if (stargazers.isEmpty()) {
+                            if (stargazersError != null) {
+                                item { Text(stargazersError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                            } else if (stargazers.isEmpty()) {
                                 item { Text("暂无 Star 用户", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             } else {
                                 items(stargazers, key = { it.id }) { u ->
@@ -192,7 +201,9 @@ fun RepoCommunitySheet(
                             }
                         }
                         else -> {
-                            if (forks.isEmpty()) {
+                            if (forksError != null) {
+                                item { Text(forksError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                            } else if (forks.isEmpty()) {
                                 item { Text("暂无 Fork 仓库", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             } else {
                                 items(forks, key = { it.id }) { f ->

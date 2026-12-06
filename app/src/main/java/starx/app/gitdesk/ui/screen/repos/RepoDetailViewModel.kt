@@ -53,6 +53,9 @@ data class RepoDetailUiState(
     val stargazers: List<ExploreUserItem> = emptyList(),
     val forks: List<GitHubRepo> = emptyList(),
     val isLoadingCommunity: Boolean = false,
+    val contributorsError: String? = null,
+    val stargazersError: String? = null,
+    val forksError: String? = null,
     // Commits
     val commits: List<RepoCommitSummary> = emptyList(),
     val isLoadingCommits: Boolean = false,
@@ -782,15 +785,35 @@ class RepoDetailViewModel @Inject constructor(
     fun loadCommunity() {
         val repo = _uiState.value.repo ?: return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingCommunity = true) }
-            val contributors = gitHubRepository.listRepoContributors(repo.ownerLogin, repo.name).getOrDefault(emptyList())
-            val stargazers = gitHubRepository.listRepoStargazers(repo.ownerLogin, repo.name).getOrDefault(emptyList())
-            val forks = gitHubRepository.listRepoForks(repo.ownerLogin, repo.name).getOrDefault(emptyList())
             _uiState.update {
                 it.copy(
-                    contributors = contributors,
-                    stargazers = stargazers,
-                    forks = forks,
+                    isLoadingCommunity = true,
+                    contributorsError = null,
+                    stargazersError = null,
+                    forksError = null
+                )
+            }
+            val contribRes = gitHubRepository.listRepoContributors(repo.ownerLogin, repo.name)
+            val starRes = gitHubRepository.listRepoStargazers(repo.ownerLogin, repo.name)
+            val forkRes = gitHubRepository.listRepoForks(repo.ownerLogin, repo.name)
+
+            fun formatErr(e: Throwable?, target: String): String? {
+                val msg = e?.message ?: return null
+                return if (msg.contains("403") || msg.contains("Resource not accessible", ignoreCase = true)) {
+                    "当前 Token 权限受限（HTTP 403），无法读取该仓库的$target。改用 Classic PAT / OAuth 登录，或在 Fine-grained PAT 中开启 Public Repositories 只读权限即可查看。"
+                } else {
+                    msg
+                }
+            }
+
+            _uiState.update {
+                it.copy(
+                    contributors = contribRes.getOrDefault(emptyList()),
+                    stargazers = starRes.getOrDefault(emptyList()),
+                    forks = forkRes.getOrDefault(emptyList()),
+                    contributorsError = formatErr(contribRes.exceptionOrNull(), "贡献者列表"),
+                    stargazersError = formatErr(starRes.exceptionOrNull(), "Star 用户列表"),
+                    forksError = formatErr(forkRes.exceptionOrNull(), "Forks 列表"),
                     isLoadingCommunity = false
                 )
             }

@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.MergeType
@@ -505,6 +506,9 @@ fun RepoDetailScreen(
             contributors = state.contributors,
             stargazers = state.stargazers,
             forks = state.forks,
+            contributorsError = state.contributorsError,
+            stargazersError = state.stargazersError,
+            forksError = state.forksError,
             isLoading = state.isLoadingCommunity,
             onSelectUser = { username ->
                 userProfileViewModel.loadUser(username)
@@ -834,9 +838,11 @@ private fun OverviewTabContent(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AssistChip(onClick = { onOpenCommunity(0) }, label = { Text(LocalStrings.current.termContributors) })
-            AssistChip(onClick = { onOpenCommunity(1) }, label = { Text(LocalStrings.current.termStargazers) })
-            AssistChip(onClick = { onOpenCommunity(2) }, label = { Text(LocalStrings.current.termForks) })
+            AssistChip(
+                onClick = { onOpenCommunity(0) },
+                leadingIcon = { Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text(LocalStrings.current["repo.community"]) }
+            )
             AssistChip(
                 onClick = onDownloadSourceZip,
                 enabled = !isDownloadingSourceZip,
