@@ -758,7 +758,7 @@ class GitHubRepositoryImpl @Inject constructor(
             if (!resp.isSuccessful) {
                 throw IllegalStateException(parseError(resp, "上传文件失败"))
             }
-            resp.body()?.content?.sha.orEmpty()
+            resp.body()?.commit?.sha.orEmpty()
         }
     }
 
@@ -801,7 +801,7 @@ class GitHubRepositoryImpl @Inject constructor(
             if (!putResp.isSuccessful) {
                 throw IllegalStateException(parseError(putResp, "写入新路径失败"))
             }
-            val newSha = putResp.body()?.content?.sha.orEmpty()
+            val newSha = putResp.body()?.commit?.sha.orEmpty()
             val delResp = apiService.deleteFileContent(
                 owner = owner,
                 repo = repo,
