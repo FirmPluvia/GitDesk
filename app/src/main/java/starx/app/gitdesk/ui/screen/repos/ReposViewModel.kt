@@ -35,6 +35,11 @@ data class ReposUiState(
     val isLoadingNotifications: Boolean = false,
     val notificationsError: String? = null,
     val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val myReposPage: Int = 1,
+    val hasMoreMyRepos: Boolean = true,
+    val starredPage: Int = 1,
+    val hasMoreStarred: Boolean = true,
     val errorMessage: String? = null,
     val selectedRepo: GitHubRepo? = null,
     val selectedRepoBranches: List<RepoBranch> = emptyList(),
@@ -95,6 +100,55 @@ class ReposViewModel @Inject constructor(
         }
     }
 
+
+    fun loadMoreCurrentScope() {
+        val s = _uiState.value
+        if (s.isLoading || s.isLoadingMore) return
+        if (s.listScope == RepoListScope.MY_REPOS) {
+            if (!s.hasMoreMyRepos) return
+            val nextPage = s.myReposPage + 1
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoadingMore = true) }
+                gitHubRepository.listRepositories(page = nextPage, perPage = 100).fold(
+                    onSuccess = { more ->
+                        _uiState.update { st ->
+                            val merged = (st.repos + more).distinctBy { it.id }
+                            st.copy(
+                                repos = merged,
+                                myReposPage = nextPage,
+                                hasMoreMyRepos = more.size >= 100,
+                                filteredRepos = applyFilters(merged, st.searchQuery, st.selectedFilter),
+                                isLoadingMore = false
+                            )
+                        }
+                    },
+                    onFailure = { _uiState.update { it.copy(isLoadingMore = false) } }
+                )
+            }
+        } else {
+            if (!s.hasMoreStarred) return
+            val nextPage = s.starredPage + 1
+            viewModelScope.launch {
+                _uiState.update { it.copy(isLoadingMore = true) }
+                gitHubRepository.listStarredRepositories(page = nextPage, perPage = 100).fold(
+                    onSuccess = { more ->
+                        _uiState.update { st ->
+                            val merged = (st.starredRepos + more).distinctBy { it.id }
+                            st.copy(
+                                starredRepos = merged,
+                                starredPage = nextPage,
+                                hasMoreStarred = more.size >= 100,
+                                filteredRepos = applyFilters(merged, st.searchQuery, st.selectedFilter),
+                                isLoadingMore = false
+                            )
+                        }
+                    },
+                    onFailure = { _uiState.update { it.copy(isLoadingMore = false) } }
+                )
+            }
+        }
+    }
+
     fun loadRepos() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -104,6 +158,8 @@ class ReposViewModel @Inject constructor(
                         val activeList = if (state.listScope == RepoListScope.MY_REPOS) list else state.starredRepos
                         state.copy(
                             repos = list,
+                            myReposPage = 1,
+                            hasMoreMyRepos = list.size >= 100,
                             filteredRepos = applyFilters(activeList, state.searchQuery, state.selectedFilter),
                             isLoading = false
                         )
@@ -127,6 +183,8 @@ class ReposViewModel @Inject constructor(
                         val activeList = if (state.listScope == RepoListScope.STARRED) list else state.repos
                         state.copy(
                             starredRepos = list,
+                            starredPage = 1,
+                            hasMoreStarred = list.size >= 100,
                             filteredRepos = applyFilters(activeList, state.searchQuery, state.selectedFilter),
                             isLoading = false
                         )

@@ -28,6 +28,9 @@ data class ExploreUiState(
     val selectedUserRepos: List<GitHubRepo> = emptyList(),
     val isLoadingUserRepos: Boolean = false,
     val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val currentPage: Int = 1,
+    val hasMore: Boolean = true,
     val forkingRepoFullName: String? = null,
     val forkedRepo: GitHubRepo? = null,
     val starredRepoNames: Set<String> = emptySet(),
@@ -94,7 +97,7 @@ class ExploreViewModel @Inject constructor(
                     _uiState.update { it.copy(isLoading = true, errorMessage = null) }
                     gitHubRepository.searchRepositories(finalQuery, s.sortOrder.apiSort)
                         .onSuccess { list ->
-                            _uiState.update { it.copy(repos = list, isLoading = false) }
+                            _uiState.update { it.copy(repos = list, currentPage = 1, hasMore = list.size >= 30, isLoading = false) }
                         }
                         .onFailure { e ->
                             _uiState.update {
@@ -109,7 +112,7 @@ class ExploreViewModel @Inject constructor(
                     _uiState.update { it.copy(isLoading = true, errorMessage = null) }
                     gitHubRepository.searchUsers(finalQuery)
                         .onSuccess { list ->
-                            _uiState.update { it.copy(users = list, isLoading = false) }
+                            _uiState.update { it.copy(users = list, currentPage = 1, hasMore = list.size >= 30, isLoading = false) }
                         }
                         .onFailure { e ->
                             _uiState.update {
@@ -133,13 +136,78 @@ class ExploreViewModel @Inject constructor(
                     _uiState.update { it.copy(isLoading = true, errorMessage = null) }
                     gitHubRepository.searchCode(rawQuery)
                         .onSuccess { list ->
-                            _uiState.update { it.copy(codeResults = list, isLoading = false) }
+                            _uiState.update { it.copy(codeResults = list, currentPage = 1, hasMore = list.size >= 30, isLoading = false) }
                         }
                         .onFailure { e ->
                             _uiState.update {
                                 it.copy(isLoading = false, errorMessage = e.message ?: "搜索代码失败")
                             }
                         }
+                }
+            }
+        }
+    }
+
+
+    fun loadMore() {
+        val s = _uiState.value
+        if (s.isLoading || s.isLoadingMore || !s.hasMore) return
+        val nextPage = s.currentPage + 1
+        val rawQuery = s.searchQuery.trim()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMore = true) }
+            when (s.searchType) {
+                ExploreSearchType.REPOS -> {
+                    val base = if (rawQuery.isBlank()) "stars:>500" else rawQuery
+                    val langClause = if (s.selectedLanguage != "全部") " language:${s.selectedLanguage}" else ""
+                    gitHubRepository.searchRepositories("$base$langClause".trim(), s.sortOrder.apiSort, page = nextPage).fold(
+                        onSuccess = { more ->
+                            _uiState.update { st ->
+                                st.copy(
+                                    repos = (st.repos + more).distinctBy { it.id },
+                                    currentPage = nextPage,
+                                    hasMore = more.size >= 30,
+                                    isLoadingMore = false
+                                )
+                            }
+                        },
+                        onFailure = { _uiState.update { it.copy(isLoadingMore = false) } }
+                    )
+                }
+                ExploreSearchType.USERS -> {
+                    val finalQuery = if (rawQuery.isBlank()) "followers:>1000" else rawQuery
+                    gitHubRepository.searchUsers(finalQuery, page = nextPage).fold(
+                        onSuccess = { more ->
+                            _uiState.update { st ->
+                                st.copy(
+                                    users = (st.users + more).distinctBy { it.id },
+                                    currentPage = nextPage,
+                                    hasMore = more.size >= 30,
+                                    isLoadingMore = false
+                                )
+                            }
+                        },
+                        onFailure = { _uiState.update { it.copy(isLoadingMore = false) } }
+                    )
+                }
+                ExploreSearchType.CODE -> {
+                    if (rawQuery.isBlank()) {
+                        _uiState.update { it.copy(isLoadingMore = false) }
+                        return@launch
+                    }
+                    gitHubRepository.searchCode(rawQuery, page = nextPage).fold(
+                        onSuccess = { more ->
+                            _uiState.update { st ->
+                                st.copy(
+                                    codeResults = (st.codeResults + more).distinctBy { "${it.repo.fullName}/${it.path}/${it.sha}" },
+                                    currentPage = nextPage,
+                                    hasMore = more.size >= 30,
+                                    isLoadingMore = false
+                                )
+                            }
+                        },
+                        onFailure = { _uiState.update { it.copy(isLoadingMore = false) } }
+                    )
                 }
             }
         }

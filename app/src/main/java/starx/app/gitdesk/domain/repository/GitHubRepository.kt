@@ -32,7 +32,7 @@ import starx.app.gitdesk.domain.model.UpdateRepoParams
 interface GitHubRepository {
     suspend fun listRepositories(page: Int = 1, perPage: Int = 50): Result<List<GitHubRepo>>
     suspend fun listBranches(owner: String, repo: String): Result<List<RepoBranch>>
-    suspend fun listCommits(owner: String, repo: String, branch: String): Result<List<RepoCommitSummary>>
+    suspend fun listCommits(owner: String, repo: String, branch: String, page: Int = 1): Result<List<RepoCommitSummary>>
     suspend fun getCommitDetail(owner: String, repo: String, sha: String): Result<RepoCommitDetail>
     suspend fun createRepository(params: CreateRepoParams): Result<GitHubRepo>
     suspend fun getRepositoryDetail(owner: String, repo: String): Result<GitHubRepoDetail>
@@ -45,12 +45,12 @@ interface GitHubRepository {
     suspend fun getReadmeText(owner: String, repo: String, branch: String): Result<String?>
 
     // Issues & PRs
-    suspend fun listIssues(owner: String, repo: String, state: String): Result<List<RepoIssue>>
+    suspend fun listIssues(owner: String, repo: String, state: String, page: Int = 1): Result<List<RepoIssue>>
     suspend fun createIssue(owner: String, repo: String, title: String, body: String): Result<RepoIssue>
     suspend fun updateIssue(owner: String, repo: String, issueNumber: Int, title: String?, body: String?, state: String?): Result<RepoIssue>
     suspend fun listIssueComments(owner: String, repo: String, issueNumber: Int): Result<List<RepoComment>>
     suspend fun addIssueComment(owner: String, repo: String, issueNumber: Int, body: String): Result<RepoComment>
-    suspend fun listPullRequests(owner: String, repo: String, state: String): Result<List<RepoPullRequest>>
+    suspend fun listPullRequests(owner: String, repo: String, state: String, page: Int = 1): Result<List<RepoPullRequest>>
     suspend fun getPullRequestDetail(owner: String, repo: String, pullNumber: Int): Result<RepoPullRequest>
     suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>>
     suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?, mergeMethod: String = "merge"): Result<Unit>

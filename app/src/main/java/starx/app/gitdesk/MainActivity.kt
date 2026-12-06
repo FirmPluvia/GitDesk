@@ -1,5 +1,6 @@
 package starx.app.gitdesk
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -10,6 +11,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import starx.app.gitdesk.data.local.IncomingIntentBus
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.ui.navigation.GitDeskRoot
@@ -23,9 +25,13 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var uiPreferencesStorage: UiPreferencesStorage
 
+    @Inject
+    lateinit var incomingIntentBus: IncomingIntentBus
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        incomingIntentBus.handleIntent(intent)
         setContent {
             val uiConfig by uiPreferencesStorage.config.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
@@ -59,5 +65,11 @@ class MainActivity : ComponentActivity() {
                 GitDeskRoot()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incomingIntentBus.handleIntent(intent)
     }
 }

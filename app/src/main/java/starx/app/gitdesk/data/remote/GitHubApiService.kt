@@ -143,7 +143,8 @@ interface GitHubApiService {
         @Path("owner") owner: String,
         @Path("repo") repo: String,
         @Query("sha") branch: String,
-        @Query("per_page") perPage: Int = 20
+        @Query("per_page") perPage: Int = 25,
+        @Query("page") page: Int = 1
     ): List<RepoCommitListItemDto>
 
     @GET("repos/{owner}/{repo}/commits/{ref}")
@@ -159,7 +160,8 @@ interface GitHubApiService {
         @Path("owner") owner: String,
         @Path("repo") repo: String,
         @Query("state") state: String = "open",
-        @Query("per_page") perPage: Int = 30
+        @Query("per_page") perPage: Int = 30,
+        @Query("page") page: Int = 1
     ): List<IssueDto>
 
     @POST("repos/{owner}/{repo}/issues")
@@ -197,7 +199,8 @@ interface GitHubApiService {
         @Path("owner") owner: String,
         @Path("repo") repo: String,
         @Query("state") state: String = "open",
-        @Query("per_page") perPage: Int = 30
+        @Query("per_page") perPage: Int = 30,
+        @Query("page") page: Int = 1
     ): List<PullRequestDto>
 
     @GET("repos/{owner}/{repo}/pulls/{pull_number}")

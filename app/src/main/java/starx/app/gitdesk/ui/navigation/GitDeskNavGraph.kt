@@ -34,7 +34,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.net.Uri
+import starx.app.gitdesk.data.local.IncomingIntentAction
+import starx.app.gitdesk.data.local.IncomingIntentBus
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.data.remote.AppUpdateChecker
 import starx.app.gitdesk.data.remote.AppUpdateInfo
 import starx.app.gitdesk.domain.model.BottomTabId
@@ -44,7 +49,13 @@ import starx.app.gitdesk.domain.repository.AuthRepository
 import starx.app.gitdesk.ui.screen.auth.LoginScreen
 import starx.app.gitdesk.ui.screen.explore.ExploreScreen
 import starx.app.gitdesk.ui.screen.push.PushScreen
+import starx.app.gitdesk.ui.screen.repos.CodeBrowserSheet
+import starx.app.gitdesk.ui.screen.repos.CodeBrowserViewModel
+import starx.app.gitdesk.ui.screen.repos.RepoDetailScreen
+import starx.app.gitdesk.ui.screen.repos.RepoDetailViewModel
+import starx.app.gitdesk.ui.screen.repos.RepoSecretsSheet
 import starx.app.gitdesk.ui.screen.repos.ReposScreen
+import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
 import starx.app.gitdesk.ui.screen.tasks.TasksScreen
@@ -68,8 +79,75 @@ private fun BottomTabId.icon(): ImageVector = when (this) {
 class RootViewModel @Inject constructor(
     authRepository: AuthRepository,
     uiPreferencesStorage: UiPreferencesStorage,
-    private val appUpdateChecker: AppUpdateChecker
+    private val appUpdateChecker: AppUpdateChecker,
+    private val incomingIntentBus: IncomingIntentBus,
+    private val gitHubRepository: GitHubRepository
 ) : ViewModel() {
+    val pendingIntentAction: StateFlow<IncomingIntentAction?> = incomingIntentBus.pendingAction
+
+    private val _deepLinkRepo = MutableStateFlow<GitHubRepo?>(null)
+    val deepLinkRepo: StateFlow<GitHubRepo?> = _deepLinkRepo.asStateFlow()
+
+    private val _pendingSharedFileUri = MutableStateFlow<Uri?>(null)
+    val pendingSharedFileUri: StateFlow<Uri?> = _pendingSharedFileUri.asStateFlow()
+
+    fun handleIncomingAction(action: IncomingIntentAction, onSwitchToPush: () -> Unit) {
+        incomingIntentBus.consume()
+        when (action) {
+            is IncomingIntentAction.OpenGitHubRepo -> {
+                viewModelScope.launch {
+                    val detail = gitHubRepository.getRepositoryDetail(action.owner, action.repo).getOrNull()
+                    val repo = if (detail != null) {
+                        GitHubRepo(
+                            id = detail.id,
+                            name = detail.name,
+                            fullName = detail.fullName,
+                            ownerLogin = detail.ownerLogin,
+                            description = detail.description,
+                            isPrivate = detail.isPrivate,
+                            isFork = false,
+                            isArchived = detail.isArchived,
+                            defaultBranch = detail.defaultBranch,
+                            language = null,
+                            stargazersCount = 0,
+                            updatedAt = "",
+                            htmlUrl = "https://github.com/${detail.fullName}"
+                        )
+                    } else {
+                        GitHubRepo(
+                            id = "${action.owner}/${action.repo}".hashCode().toLong(),
+                            name = action.repo,
+                            fullName = "${action.owner}/${action.repo}",
+                            ownerLogin = action.owner,
+                            description = null,
+                            isPrivate = false,
+                            isFork = false,
+                            isArchived = false,
+                            defaultBranch = "main",
+                            language = null,
+                            stargazersCount = 0,
+                            updatedAt = "",
+                            htmlUrl = "https://github.com/${action.owner}/${action.repo}"
+                        )
+                    }
+                    _deepLinkRepo.value = repo
+                }
+            }
+            is IncomingIntentAction.ImportSharedFile -> {
+                _pendingSharedFileUri.value = action.uri
+                onSwitchToPush()
+            }
+        }
+    }
+
+    fun closeDeepLinkRepo() {
+        _deepLinkRepo.value = null
+    }
+
+    fun consumeSharedFileUri() {
+        _pendingSharedFileUri.value = null
+    }
+
     val activeAccount: StateFlow<GitHubAccount?> = authRepository.activeAccount
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
 
@@ -102,6 +180,14 @@ fun GitDeskRoot(
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
     val uiConfig by rootViewModel.uiConfig.collectAsStateWithLifecycle()
     val startupUpdate by rootViewModel.startupUpdate.collectAsStateWithLifecycle()
+    val pendingIntentAction by rootViewModel.pendingIntentAction.collectAsStateWithLifecycle()
+    val deepLinkRepo by rootViewModel.deepLinkRepo.collectAsStateWithLifecycle()
+    val pendingSharedFileUri by rootViewModel.pendingSharedFileUri.collectAsStateWithLifecycle()
+    val deepLinkDetailVm: RepoDetailViewModel = hiltViewModel()
+    val deepLinkCodeVm: CodeBrowserViewModel = hiltViewModel()
+    val deepLinkSecretsVm: SecretsViewModel = hiltViewModel()
+    var showDeepLinkCode by remember { mutableStateOf(false) }
+    var showDeepLinkSecrets by remember { mutableStateOf(false) }
     val isMiuix = LocalIsMiuixStyle.current
     var showAddAccount by remember { mutableStateOf(false) }
 
@@ -131,6 +217,20 @@ fun GitDeskRoot(
         if (activeAccount != null) {
             rootViewModel.checkUpdateOnStartup()
         }
+    }
+
+    LaunchedEffect(pendingIntentAction, activeAccount?.id) {
+        val action = pendingIntentAction
+        if (action != null && activeAccount != null) {
+            rootViewModel.handleIncomingAction(action) {
+                val pushIdx = tabs.indexOf(BottomTabId.PUSH)
+                if (pushIdx >= 0) scope.launch { pagerState.animateScrollToPage(pushIdx) }
+            }
+        }
+    }
+
+    LaunchedEffect(deepLinkRepo) {
+        deepLinkRepo?.let { deepLinkDetailVm.openRepo(it) }
     }
 
     LaunchedEffect(uiConfig.startTab) {
@@ -180,6 +280,8 @@ fun GitDeskRoot(
                     BottomTabId.REPOS -> ReposScreen()
                     BottomTabId.EXPLORE -> ExploreScreen()
                     BottomTabId.PUSH -> PushScreen(
+                        incomingFileUri = pendingSharedFileUri,
+                        onIncomingFileConsumed = rootViewModel::consumeSharedFileUri,
                         onNavigateToTasks = {
                             val tasksIdx = tabs.indexOf(BottomTabId.TASKS)
                             if (tasksIdx >= 0) scope.launch { pagerState.animateScrollToPage(tasksIdx) }
@@ -190,6 +292,30 @@ fun GitDeskRoot(
                 }
             }
         }
+    }
+
+    if (deepLinkRepo != null) {
+        RepoDetailScreen(
+            onBack = rootViewModel::closeDeepLinkRepo,
+            onOpenCodeBrowser = { repo, branch, branches ->
+                deepLinkCodeVm.openRepository(repo.ownerLogin, repo.name, branch, branches)
+                showDeepLinkCode = true
+            },
+            onOpenSettings = {},
+            onOpenSecrets = { repo ->
+                deepLinkSecretsVm.openRepo(repo.ownerLogin, repo.name)
+                showDeepLinkSecrets = true
+            },
+            viewModel = deepLinkDetailVm
+        )
+    }
+
+    if (showDeepLinkCode) {
+        CodeBrowserSheet(onDismiss = { showDeepLinkCode = false }, viewModel = deepLinkCodeVm)
+    }
+
+    if (showDeepLinkSecrets) {
+        RepoSecretsSheet(viewModel = deepLinkSecretsVm, onDismiss = { showDeepLinkSecrets = false })
     }
 
     startupUpdate?.let { info ->

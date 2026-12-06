@@ -46,18 +46,27 @@ data class RepoDetailUiState(
     // Commits
     val commits: List<RepoCommitSummary> = emptyList(),
     val isLoadingCommits: Boolean = false,
+    val commitsPage: Int = 1,
+    val hasMoreCommits: Boolean = true,
+    val isLoadingMoreCommits: Boolean = false,
     val selectedCommitDetail: RepoCommitDetail? = null,
     val isLoadingCommitDetail: Boolean = false,
     // Issues
     val issueFilterState: String = "open",
     val issues: List<RepoIssue> = emptyList(),
     val isLoadingIssues: Boolean = false,
+    val issuesPage: Int = 1,
+    val hasMoreIssues: Boolean = true,
+    val isLoadingMoreIssues: Boolean = false,
     val selectedIssue: RepoIssue? = null,
     val issueComments: List<RepoComment> = emptyList(),
     // Pull Requests
     val prFilterState: String = "open",
     val pullRequests: List<RepoPullRequest> = emptyList(),
     val isLoadingPrs: Boolean = false,
+    val prsPage: Int = 1,
+    val hasMorePrs: Boolean = true,
+    val isLoadingMorePrs: Boolean = false,
     val selectedPr: RepoPullRequest? = null,
     val prComments: List<RepoComment> = emptyList(),
     val prFiles: List<RepoChangedFile> = emptyList(),
@@ -220,7 +229,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingIssues = true, errorMessage = null) }
             gitHubRepository.listIssues(repo.ownerLogin, repo.name, filter).fold(
-                onSuccess = { list -> _uiState.update { it.copy(issues = list, isLoadingIssues = false) } },
+                onSuccess = { list -> _uiState.update { it.copy(issues = list, issuesPage = 1, hasMoreIssues = list.size >= 30, isLoadingIssues = false) } },
                 onFailure = { e -> _uiState.update { it.copy(isLoadingIssues = false, errorMessage = e.message) } }
             )
         }
@@ -303,7 +312,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingPrs = true, errorMessage = null) }
             gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, filter).fold(
-                onSuccess = { list -> _uiState.update { it.copy(pullRequests = list, isLoadingPrs = false) } },
+                onSuccess = { list -> _uiState.update { it.copy(pullRequests = list, prsPage = 1, hasMorePrs = list.size >= 30, isLoadingPrs = false) } },
                 onFailure = { e -> _uiState.update { it.copy(isLoadingPrs = false, errorMessage = e.message) } }
             )
         }
@@ -669,6 +678,75 @@ class RepoDetailViewModel @Inject constructor(
                     }
                 )
             }
+        }
+    }
+
+    fun loadMoreCommits() {
+        val s = _uiState.value
+        val repo = s.repo ?: return
+        if (s.isLoadingCommits || s.isLoadingMoreCommits || !s.hasMoreCommits) return
+        val nextPage = s.commitsPage + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMoreCommits = true) }
+            gitHubRepository.listCommits(repo.ownerLogin, repo.name, s.activeBranch, page = nextPage).fold(
+                onSuccess = { more ->
+                    _uiState.update { st ->
+                        st.copy(
+                            commits = (st.commits + more).distinctBy { it.sha },
+                            commitsPage = nextPage,
+                            hasMoreCommits = more.size >= 25,
+                            isLoadingMoreCommits = false
+                        )
+                    }
+                },
+                onFailure = { _uiState.update { it.copy(isLoadingMoreCommits = false) } }
+            )
+        }
+    }
+
+    fun loadMoreIssues() {
+        val s = _uiState.value
+        val repo = s.repo ?: return
+        if (s.isLoadingIssues || s.isLoadingMoreIssues || !s.hasMoreIssues) return
+        val nextPage = s.issuesPage + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMoreIssues = true) }
+            gitHubRepository.listIssues(repo.ownerLogin, repo.name, s.issueFilterState, page = nextPage).fold(
+                onSuccess = { more ->
+                    _uiState.update { st ->
+                        st.copy(
+                            issues = (st.issues + more).distinctBy { it.id },
+                            issuesPage = nextPage,
+                            hasMoreIssues = more.size >= 30,
+                            isLoadingMoreIssues = false
+                        )
+                    }
+                },
+                onFailure = { _uiState.update { it.copy(isLoadingMoreIssues = false) } }
+            )
+        }
+    }
+
+    fun loadMorePrs() {
+        val s = _uiState.value
+        val repo = s.repo ?: return
+        if (s.isLoadingPrs || s.isLoadingMorePrs || !s.hasMorePrs) return
+        val nextPage = s.prsPage + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMorePrs = true) }
+            gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, s.prFilterState, page = nextPage).fold(
+                onSuccess = { more ->
+                    _uiState.update { st ->
+                        st.copy(
+                            pullRequests = (st.pullRequests + more).distinctBy { it.id },
+                            prsPage = nextPage,
+                            hasMorePrs = more.size >= 30,
+                            isLoadingMorePrs = false
+                        )
+                    }
+                },
+                onFailure = { _uiState.update { it.copy(isLoadingMorePrs = false) } }
+            )
         }
     }
 }

@@ -340,18 +340,23 @@ fun RepoDetailScreen(
                     RepoTabId.COMMITS -> CommitsTabContent(
                         commits = state.commits,
                         isLoading = state.isLoadingCommits,
+                        hasMore = state.hasMoreCommits,
+                        isLoadingMore = state.isLoadingMoreCommits,
+                        onLoadMore = viewModel::loadMoreCommits,
                         onClickCommit = { viewModel.openCommitDetail(it.sha) }
                     )
                     RepoTabId.ISSUES -> IssuesTabContent(
                         state = state,
                         onFilterChange = viewModel::setIssueFilter,
                         onOpenCreate = { showCreateIssueDialog = true },
-                        onSelectIssue = viewModel::openIssueDetail
+                        onSelectIssue = viewModel::openIssueDetail,
+                        onLoadMore = viewModel::loadMoreIssues
                     )
                     RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
                         state = state,
                         onFilterChange = viewModel::setPrFilter,
-                        onSelectPr = viewModel::openPrDetail
+                        onSelectPr = viewModel::openPrDetail,
+                        onLoadMore = viewModel::loadMorePrs
                     )
                     RepoTabId.ACTIONS -> ActionsTabContent(
                         state = state,
@@ -403,18 +408,23 @@ fun RepoDetailScreen(
                         RepoTabId.COMMITS -> CommitsTabContent(
                             commits = state.commits,
                             isLoading = state.isLoadingCommits,
+                            hasMore = state.hasMoreCommits,
+                            isLoadingMore = state.isLoadingMoreCommits,
+                            onLoadMore = viewModel::loadMoreCommits,
                             onClickCommit = { viewModel.openCommitDetail(it.sha) }
                         )
                         RepoTabId.ISSUES -> IssuesTabContent(
                             state = state,
                             onFilterChange = viewModel::setIssueFilter,
                             onOpenCreate = { showCreateIssueDialog = true },
-                            onSelectIssue = viewModel::openIssueDetail
+                            onSelectIssue = viewModel::openIssueDetail,
+                            onLoadMore = viewModel::loadMoreIssues
                         )
                         RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
                             state = state,
                             onFilterChange = viewModel::setPrFilter,
-                            onSelectPr = viewModel::openPrDetail
+                            onSelectPr = viewModel::openPrDetail,
+                            onLoadMore = viewModel::loadMorePrs
                         )
                         RepoTabId.ACTIONS -> ActionsTabContent(
                             state = state,
@@ -668,6 +678,9 @@ private fun OverviewMenuRow(
 private fun CommitsTabContent(
     commits: List<starx.app.gitdesk.domain.model.RepoCommitSummary>,
     isLoading: Boolean,
+    hasMore: Boolean,
+    isLoadingMore: Boolean,
+    onLoadMore: () -> Unit,
     onClickCommit: (starx.app.gitdesk.domain.model.RepoCommitSummary) -> Unit
 ) {
     if (isLoading) {
@@ -685,6 +698,17 @@ private fun CommitsTabContent(
                     Text(c.message.lines().firstOrNull().orEmpty(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("${c.sha.take(7)} • ${c.authorName} • ${c.date.take(10)}", style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        if (hasMore) {
+            item {
+                OutlinedButton(
+                    onClick = onLoadMore,
+                    enabled = !isLoadingMore,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (isLoadingMore) "正在加载更多…" else "加载更多提交")
                 }
             }
         }
@@ -809,7 +833,8 @@ private fun IssuesTabContent(
     state: RepoDetailUiState,
     onFilterChange: (String) -> Unit,
     onOpenCreate: () -> Unit,
-    onSelectIssue: (RepoIssue) -> Unit
+    onSelectIssue: (RepoIssue) -> Unit,
+    onLoadMore: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -850,6 +875,17 @@ private fun IssuesTabContent(
                         }
                     }
                 }
+                if (state.hasMoreIssues) {
+                    item {
+                        OutlinedButton(
+                            onClick = onLoadMore,
+                            enabled = !state.isLoadingMoreIssues,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (state.isLoadingMoreIssues) "正在加载更多…" else "加载更多 Issues")
+                        }
+                    }
+                }
             }
         }
     }
@@ -859,7 +895,8 @@ private fun IssuesTabContent(
 private fun PullRequestsTabContent(
     state: RepoDetailUiState,
     onFilterChange: (String) -> Unit,
-    onSelectPr: (RepoPullRequest) -> Unit
+    onSelectPr: (RepoPullRequest) -> Unit,
+    onLoadMore: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -883,6 +920,17 @@ private fun PullRequestsTabContent(
                             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text("${pr.headBranch} → ${pr.baseBranch} • ${pr.authorLogin} • ${pr.createdAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                if (state.hasMorePrs) {
+                    item {
+                        OutlinedButton(
+                            onClick = onLoadMore,
+                            enabled = !state.isLoadingMorePrs,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (state.isLoadingMorePrs) "正在加载更多…" else "加载更多 PR")
                         }
                     }
                 }

@@ -45,6 +45,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -372,6 +373,17 @@ fun ExploreScreen(
                                             }
                                         }
                                     )
+                                }
+                                if (state.hasMore) {
+                                    item {
+                                        OutlinedButton(
+                                            onClick = viewModel::loadMore,
+                                            enabled = !state.isLoadingMore,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(if (state.isLoadingMore) "正在加载更多…" else "加载更多结果")
+                                        }
+                                    }
                                 }
                             }
                         }

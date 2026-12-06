@@ -102,9 +102,9 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun listCommits(owner: String, repo: String, branch: String): Result<List<RepoCommitSummary>> {
+    override suspend fun listCommits(owner: String, repo: String, branch: String, page: Int): Result<List<RepoCommitSummary>> {
         return runCatching {
-            apiService.listCommits(owner, repo, branch).map { dto ->
+            apiService.listCommits(owner, repo, branch, page = page).map { dto ->
                 RepoCommitSummary(
                     sha = dto.sha,
                     message = dto.commit.message,
@@ -235,9 +235,9 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun listIssues(owner: String, repo: String, state: String): Result<List<RepoIssue>> {
+    override suspend fun listIssues(owner: String, repo: String, state: String, page: Int): Result<List<RepoIssue>> {
         return runCatching {
-            apiService.listIssues(owner, repo, state)
+            apiService.listIssues(owner, repo, state, page = page)
                 .filter { it.pullRequestRef == null }
                 .map { dto ->
                     RepoIssue(
@@ -296,9 +296,9 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun listPullRequests(owner: String, repo: String, state: String): Result<List<RepoPullRequest>> {
+    override suspend fun listPullRequests(owner: String, repo: String, state: String, page: Int): Result<List<RepoPullRequest>> {
         return runCatching {
-            apiService.listPullRequests(owner, repo, state).map { dto ->
+            apiService.listPullRequests(owner, repo, state, page = page).map { dto ->
                 RepoPullRequest(
                     id = dto.id,
                     number = dto.number,

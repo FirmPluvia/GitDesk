@@ -50,7 +50,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,12 +72,21 @@ import starx.app.gitdesk.ui.screen.repos.CreateRepositoryDialog
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PushScreen(
+    incomingFileUri: Uri? = null,
+    onIncomingFileConsumed: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
     viewModel: PushViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val recentSources by viewModel.recentSources.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    LaunchedEffect(incomingFileUri) {
+        if (incomingFileUri != null) {
+            viewModel.onSafArchiveSelected(incomingFileUri)
+            onIncomingFileConsumed()
+        }
+    }
 
     val safFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()

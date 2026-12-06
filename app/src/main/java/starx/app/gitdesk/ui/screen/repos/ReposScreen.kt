@@ -222,6 +222,18 @@ fun ReposScreen(
                                     }
                                 )
                             }
+                            val hasMore = if (state.listScope == RepoListScope.MY_REPOS) state.hasMoreMyRepos else state.hasMoreStarred
+                            if (hasMore && state.searchQuery.isBlank()) {
+                                item {
+                                    OutlinedButton(
+                                        onClick = viewModel::loadMoreCurrentScope,
+                                        enabled = !state.isLoadingMore,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(if (state.isLoadingMore) "正在加载更多…" else "加载更多仓库")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
