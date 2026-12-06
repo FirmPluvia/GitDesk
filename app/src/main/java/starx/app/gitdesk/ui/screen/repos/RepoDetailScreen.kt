@@ -209,37 +209,37 @@ fun RepoDetailScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "返回",
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 },
                 actions = {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(end = 4.dp)
                     ) {
-                        IconButton(onClick = viewModel::toggleStar, modifier = Modifier.size(34.dp)) {
+                        IconButton(onClick = viewModel::toggleStar, modifier = Modifier.size(38.dp)) {
                             Icon(
                                 imageVector = if (state.isStarred) Icons.Default.Star else Icons.Default.StarBorder,
                                 contentDescription = "Star",
                                 tint = if (state.isStarred) Color(0xFFE3B341) else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(23.dp)
                             )
                         }
-                        IconButton(onClick = viewModel::forkRepository, enabled = !state.isForking, modifier = Modifier.size(34.dp)) {
+                        IconButton(onClick = viewModel::forkRepository, enabled = !state.isForking, modifier = Modifier.size(38.dp)) {
                             if (state.isForking) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             } else {
-                                Icon(Icons.Default.CallSplit, contentDescription = "Fork", modifier = Modifier.size(20.dp))
+                                Icon(Icons.Default.CallSplit, contentDescription = "Fork", modifier = Modifier.size(23.dp))
                             }
                         }
                         if (state.isOwner) {
-                            IconButton(onClick = { onOpenSecrets(repo) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.Key, contentDescription = "Secrets & Variables", modifier = Modifier.size(20.dp))
+                            IconButton(onClick = { onOpenSecrets(repo) }, modifier = Modifier.size(38.dp)) {
+                                Icon(Icons.Default.Key, contentDescription = "Secrets & Variables", modifier = Modifier.size(23.dp))
                             }
-                            IconButton(onClick = { onOpenSettings(repo) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.Settings, contentDescription = "仓库设置", modifier = Modifier.size(20.dp))
+                            IconButton(onClick = { onOpenSettings(repo) }, modifier = Modifier.size(38.dp)) {
+                                Icon(Icons.Default.Settings, contentDescription = "仓库设置", modifier = Modifier.size(23.dp))
                             }
                         }
                     }
