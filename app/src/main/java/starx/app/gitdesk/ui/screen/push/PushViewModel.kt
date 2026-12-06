@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.BuiltInFileBrowserRepository
+import starx.app.gitdesk.data.local.PushPreset
+import starx.app.gitdesk.data.local.PushPresetStorage
 import starx.app.gitdesk.data.local.StagingWorkspaceManager
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
@@ -79,6 +81,7 @@ class PushViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
     private val syncEngine: GitSyncEngine,
     private val pushTaskManager: PushTaskManager,
+    private val pushPresetStorage: PushPresetStorage,
     uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
 
@@ -98,6 +101,9 @@ class PushViewModel @Inject constructor(
         )
     )
     val uiState: StateFlow<PushUiState> = _uiState.asStateFlow()
+    val presets: StateFlow<List<PushPreset>> = pushPresetStorage.presets
+    private var lastSafTreeUri: String = ""
+    private var lastSafTreeName: String = "" 
 
     fun setPickerMode(mode: PickerMode) {
         _uiState.update { it.copy(pickerMode = mode, errorMessage = null) }
@@ -107,7 +113,11 @@ class PushViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isPreparing = true, errorMessage = null) }
             stagingManager.prepareFromSafTree(uri).fold(
-                onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
+                onSuccess = { ws ->
+                    lastSafTreeUri = uri.toString()
+                    lastSafTreeName = ws.sourceName
+                    _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) }
+                },
                 onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取文件夹失败") } }
             )
         }
@@ -397,6 +407,91 @@ class PushViewModel @Inject constructor(
             )
         }
         onStarted()
+    }
+
+    fun saveCurrentAsPreset(name: String) {
+        val state = _uiState.value
+        val repo = state.selectedRepo ?: return
+        val cleanName = name.trim().ifBlank { repo.name }
+        pushPresetStorage.upsert(
+            PushPreset(
+                id = UUID.randomUUID().toString(),
+                name = cleanName,
+                localTreeUri = lastSafTreeUri,
+                localDisplayName = lastSafTreeName,
+                repoOwner = repo.ownerLogin,
+                repoName = repo.name,
+                repoFullName = repo.fullName,
+                baseBranch = state.baseBranch,
+                strategyName = state.strategy.name,
+                subdirectoryPrefix = state.subdirectoryPrefix,
+                commitMessage = state.commitMessage
+            )
+        )
+    }
+
+    fun deletePreset(id: String) {
+        pushPresetStorage.delete(id)
+    }
+
+    fun applyPreset(preset: PushPreset) {
+        val strategy = runCatching { SyncStrategy.valueOf(preset.strategyName) }.getOrDefault(SyncStrategy.MERGE_UPDATE)
+        val matchedRepo = _uiState.value.repos.firstOrNull { it.fullName == preset.repoFullName }
+            ?: GitHubRepo(
+                id = preset.repoFullName.hashCode().toLong(),
+                name = preset.repoName,
+                fullName = preset.repoFullName,
+                ownerLogin = preset.repoOwner,
+                description = null,
+                isPrivate = false,
+                isFork = false,
+                isArchived = false,
+                defaultBranch = preset.baseBranch,
+                language = null,
+                stargazersCount = 0,
+                updatedAt = "",
+                htmlUrl = "https://github.com/${preset.repoFullName}"
+            )
+        _uiState.update {
+            it.copy(
+                selectedRepo = matchedRepo,
+                baseBranch = preset.baseBranch,
+                strategy = strategy,
+                subdirectoryPrefix = preset.subdirectoryPrefix,
+                commitMessage = preset.commitMessage,
+                diffSummary = null,
+                errorMessage = null
+            )
+        }
+        loadBranchesForRepo(matchedRepo)
+        if (preset.localTreeUri.isNotBlank()) {
+            viewModelScope.launch {
+                _uiState.update { it.copy(isPreparing = true, errorMessage = null) }
+                val uri = Uri.parse(preset.localTreeUri)
+                stagingManager.prepareFromSafTree(uri).fold(
+                    onSuccess = { ws ->
+                        lastSafTreeUri = preset.localTreeUri
+                        lastSafTreeName = ws.sourceName
+                        _uiState.update {
+                            it.copy(
+                                isPreparing = false,
+                                workspace = ws,
+                                wizardStep = PushWizardStep.TARGET_AND_DIFF
+                            )
+                        }
+                        if (_uiState.value.repos.isEmpty()) loadTargetRepos()
+                    },
+                    onFailure = { e ->
+                        _uiState.update {
+                            it.copy(
+                                isPreparing = false,
+                                errorMessage = "无法自动读取收藏目录（${e.message ?: "权限已失效"}），请重新选择目录"
+                            )
+                        }
+                    }
+                )
+            }
+        }
     }
 
     fun clearWorkspace() {

@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material3.FilterChip
+import starx.app.gitdesk.service.BackgroundMonitorScheduler
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Key
@@ -417,6 +420,66 @@ fun SettingsScreen(
                         Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(strings["settings.clear_cache"])
+                    }
+                }
+            }
+
+            Text("通知与系统集成", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("后台通知与构建状态提醒", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "通过 WorkManager 定期检查未读通知与最近仓库 Actions 构建结果",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = uiConfig.enableBackgroundNotifications,
+                            onCheckedChange = { enabled ->
+                                viewModel.updateUiConfig { it.copy(enableBackgroundNotifications = enabled) }
+                                BackgroundMonitorScheduler.syncSchedule(
+                                    settingsContext,
+                                    enabled,
+                                    uiConfig.backgroundCheckIntervalMinutes
+                                )
+                            }
+                        )
+                    }
+                    if (uiConfig.enableBackgroundNotifications) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(15, 30, 60).forEach { mins ->
+                                FilterChip(
+                                    selected = uiConfig.backgroundCheckIntervalMinutes == mins,
+                                    onClick = {
+                                        viewModel.updateUiConfig { it.copy(backgroundCheckIntervalMinutes = mins) }
+                                        BackgroundMonitorScheduler.syncSchedule(settingsContext, true, mins)
+                                    },
+                                    label = { Text("${mins} 分钟") }
+                                )
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { BackgroundMonitorScheduler.runOnceNow(settingsContext) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("立即后台检查一次通知并刷新桌面小组件")
                     }
                 }
             }

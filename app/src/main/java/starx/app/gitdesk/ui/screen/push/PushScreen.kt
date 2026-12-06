@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,6 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.AlertDialog
+import starx.app.gitdesk.data.local.PushPreset
+import starx.app.gitdesk.domain.model.DiffChangeType
 import starx.app.gitdesk.domain.model.PickerMode
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.ui.i18n.LocalStrings
@@ -83,6 +88,8 @@ fun PushScreen(
     tasksViewModel: TasksViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val presets by viewModel.presets.collectAsStateWithLifecycle()
+    var showSavePresetDialog by remember { mutableStateOf(false) }
     val strings = LocalStrings.current
     var pushSectionTab by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
@@ -234,6 +241,33 @@ fun PushScreen(
                         }
                     }
 
+                    if (presets.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("常用推送方案收藏", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        presets.forEach { preset ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { viewModel.applyPreset(preset) }
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(preset.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = "${preset.repoFullName} (${preset.baseBranch}) • ${preset.localDisplayName.ifBlank { "未绑定目录" }}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.deletePreset(preset.id) }) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "删除方案", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                 } else {
                     FileTreePreviewSection(
@@ -264,6 +298,7 @@ fun PushScreen(
                     onSubdirChange = viewModel::updateSubdirectoryPrefix,
                     onCommitMsgChange = viewModel::updateCommitMessage,
                     onAnalyzeDiff = viewModel::analyzeDiff,
+                    onSavePreset = { showSavePresetDialog = true },
                     onStartPush = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -308,6 +343,37 @@ fun PushScreen(
             onCreate = viewModel::createRepoAndSelect
         )
     }
+
+    if (showSavePresetDialog) {
+        var presetName by remember(state.selectedRepo?.id) {
+            mutableStateOf(state.selectedRepo?.name ?: "常用方案")
+        }
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = { Text("收藏推送方案") },
+            text = {
+                OutlinedTextField(
+                    value = presetName,
+                    onValueChange = { presetName = it },
+                    label = { Text("方案名称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSavePresetDialog = false
+                        viewModel.saveCurrentAsPreset(presetName)
+                    },
+                    enabled = presetName.isNotBlank()
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePresetDialog = false }) { Text("取消") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -322,6 +388,7 @@ private fun TargetAndDiffSection(
     onSubdirChange: (String) -> Unit,
     onCommitMsgChange: (String) -> Unit,
     onAnalyzeDiff: () -> Unit,
+    onSavePreset: () -> Unit,
     onStartPush: () -> Unit
 ) {
     var repoMenuExpanded by remember { mutableStateOf(false) }
@@ -477,9 +544,24 @@ private fun TargetAndDiffSection(
     }
 
     state.diffSummary?.let { diff ->
+        var showChangedDetails by remember(diff) { mutableStateOf(true) }
+        val changedItems = remember(diff) {
+            diff.items.filter { it.changeType != DiffChangeType.UNCHANGED }
+        }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("变更预览 (Diff Summary)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("变更预览 (Diff Summary)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    if (changedItems.isNotEmpty()) {
+                        TextButton(onClick = { showChangedDetails = !showChangedDetails }) {
+                            Text(if (showChangedDetails) "收起明细" else "展开明细 (${changedItems.size})")
+                        }
+                    }
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("新增: ${diff.addedCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     Text("修改: ${diff.modifiedCount}", style = MaterialTheme.typography.bodySmall)
@@ -491,8 +573,41 @@ private fun TargetAndDiffSection(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (showChangedDetails && changedItems.isNotEmpty()) {
+                    changedItems.take(80).forEach { item ->
+                        val (prefix, color) = when (item.changeType) {
+                            DiffChangeType.ADD -> "+" to MaterialTheme.colorScheme.primary
+                            DiffChangeType.MODIFY -> "~" to MaterialTheme.colorScheme.tertiary
+                            DiffChangeType.DELETE -> "-" to MaterialTheme.colorScheme.error
+                            DiffChangeType.UNCHANGED -> "=" to MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Text(
+                            text = "$prefix ${item.remotePath}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = color,
+                            maxLines = 1
+                        )
+                    }
+                    if (changedItems.size > 80) {
+                        Text(
+                            text = "…其余 ${changedItems.size - 80} 个变更文件已折叠",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
+    }
+
+    OutlinedButton(
+        onClick = onSavePreset,
+        enabled = state.selectedRepo != null,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text("收藏为常用推送方案")
     }
 
     Button(

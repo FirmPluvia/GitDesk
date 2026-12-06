@@ -82,5 +82,7 @@ data class UiCustomizationConfig(
     val releaseApkBehavior: ReleaseApkBehavior = ReleaseApkBehavior.DOWNLOAD_AND_INSTALL,
     val enableDownloadProxy: Boolean = false,
     val enableApiProxy: Boolean = false,
-    val downloadProxyBaseUrl: String = "https://gh.dpik.top/"
+    val downloadProxyBaseUrl: String = "https://gh.dpik.top/",
+    val enableBackgroundNotifications: Boolean = false,
+    val backgroundCheckIntervalMinutes: Int = 30
 )
