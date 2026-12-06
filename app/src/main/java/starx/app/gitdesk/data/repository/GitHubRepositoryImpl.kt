@@ -1572,7 +1572,7 @@ class GitHubRepositoryImpl @Inject constructor(
                     RepoCommitSummary(
                         sha = c.sha,
                         message = c.commit.message,
-                        authorName = c.commit.author?.name ?: c.author?.login ?: "Unknown",
+                        authorName = c.commit.author?.name ?: "Unknown",
                         date = c.commit.author?.date.orEmpty()
                     )
                 },
@@ -1597,7 +1597,7 @@ class GitHubRepositoryImpl @Inject constructor(
                 RepoCommitSummary(
                     sha = c.sha,
                     message = c.commit.message,
-                    authorName = c.commit.author?.name ?: c.author?.login ?: "Unknown",
+                    authorName = c.commit.author?.name ?: "Unknown",
                     date = c.commit.author?.date.orEmpty()
                 )
             }
