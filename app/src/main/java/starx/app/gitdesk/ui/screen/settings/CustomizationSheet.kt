@@ -273,9 +273,9 @@ fun CustomizationSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("允许下拉关闭二级界面", style = MaterialTheme.typography.bodyMedium)
+                                Text("启用下拉关闭二级界面", style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "默认关闭，避免查看工作流、浏览/编辑代码等二级界面时误触下拉关闭",
+                                    "默认关闭，关闭后将禁止通过下拉手势关闭工作流、代码浏览/编辑等二级界面",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

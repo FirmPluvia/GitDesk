@@ -1,5 +1,8 @@
 package starx.app.gitdesk.ui.components
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +48,7 @@ fun AppModalBottomSheet(
                 if (!allowSwipe && available.y > 0f) Velocity(0f, available.y) else Velocity.Zero
         }
     }
+    val consumeDirectDrag = rememberDraggableState { }
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -55,7 +59,12 @@ fun AppModalBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(blockNestedSwipeDown),
+                .nestedScroll(blockNestedSwipeDown)
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = consumeDirectDrag,
+                    enabled = !allowSwipe
+                ),
             content = content
         )
     }

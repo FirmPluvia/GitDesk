@@ -97,6 +97,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -350,14 +351,16 @@ fun RepoDetailScreen(
 
             LaunchedEffect(activeTab, visibleTabs) {
                 val idx = visibleTabs.indexOf(activeTab)
-                if (idx >= 0 && !pagerState.isScrollInProgress && pagerState.currentPage != idx) {
+                if (idx >= 0 && pagerState.currentPage != idx) {
                     pagerState.animateScrollToPage(idx)
                 }
             }
-            LaunchedEffect(pagerState.currentPage, visibleTabs) {
-                val swipedTab = visibleTabs.getOrNull(pagerState.currentPage)
-                if (swipedTab != null && swipedTab != activeTab) {
-                    viewModel.selectTab(swipedTab)
+            LaunchedEffect(pagerState, visibleTabs) {
+                snapshotFlow { pagerState.settledPage }.collect { settled ->
+                    val swipedTab = visibleTabs.getOrNull(settled)
+                    if (swipedTab != null && swipedTab != activeTab && !pagerState.isScrollInProgress) {
+                        viewModel.selectTab(swipedTab)
+                    }
                 }
             }
 
@@ -472,7 +475,13 @@ fun RepoDetailScreen(
                         readmeText = state.readmeText,
                         isLoading = state.isLoadingOverview,
                         onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
-                        onSelectTab = viewModel::selectTab,
+                        onSelectTab = { targetTab ->
+                            val idx = visibleTabs.indexOf(targetTab)
+                            if (idx >= 0) {
+                                pagerScope.launch { pagerState.animateScrollToPage(idx) }
+                            }
+                            viewModel.selectTab(targetTab)
+                        },
                         onOpenCommunity = { tabIdx ->
                             viewModel.loadCommunity()
                             communityInitialTab = tabIdx
@@ -541,7 +550,13 @@ fun RepoDetailScreen(
                             readmeText = state.readmeText,
                             isLoading = state.isLoadingOverview,
                             onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
-                            onSelectTab = viewModel::selectTab,
+                            onSelectTab = { targetTab ->
+                            val idx = visibleTabs.indexOf(targetTab)
+                            if (idx >= 0) {
+                                pagerScope.launch { pagerState.animateScrollToPage(idx) }
+                            }
+                            viewModel.selectTab(targetTab)
+                        },
                             onOpenCommunity = { tabIdx ->
                                 viewModel.loadCommunity()
                                 communityInitialTab = tabIdx
