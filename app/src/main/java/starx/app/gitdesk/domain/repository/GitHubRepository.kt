@@ -140,4 +140,10 @@ interface GitHubRepository {
     suspend fun createGist(description: String, filename: String, content: String, isPublic: Boolean): Result<GitHubGist>
     suspend fun updateGist(gistId: String, description: String, filename: String, content: String): Result<GitHubGist>
     suspend fun deleteGist(gistId: String): Result<Unit>
+
+    // Create PR, PR Review & Labels/Assignees
+    suspend fun createPullRequest(owner: String, repo: String, title: String, body: String, head: String, base: String): Result<RepoPullRequest>
+    suspend fun submitPullRequestReview(owner: String, repo: String, pullNumber: Int, event: String, body: String): Result<Unit>
+    suspend fun listRepoLabels(owner: String, repo: String): Result<List<String>>
+    suspend fun updateIssueLabelsAndAssignees(owner: String, repo: String, number: Int, labels: List<String>, assignees: List<String>): Result<Unit>
 }

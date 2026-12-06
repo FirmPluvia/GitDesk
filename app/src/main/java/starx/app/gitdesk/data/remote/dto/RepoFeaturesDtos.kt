@@ -42,7 +42,23 @@ data class CreateIssueRequestDto(
 data class UpdateIssueRequestDto(
     val state: String? = null,
     val title: String? = null,
-    val body: String? = null
+    val body: String? = null,
+    val labels: List<String>? = null,
+    val assignees: List<String>? = null
+)
+
+@Serializable
+data class CreatePullRequestDto(
+    val title: String,
+    val body: String? = null,
+    val head: String,
+    val base: String
+)
+
+@Serializable
+data class CreatePullRequestReviewDto(
+    val body: String = "",
+    val event: String // APPROVE, REQUEST_CHANGES, COMMENT
 )
 
 @Serializable

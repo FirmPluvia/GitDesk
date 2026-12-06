@@ -70,6 +70,7 @@ data class RepoDetailUiState(
     // Pull Requests
     val prFilterState: String = "open",
     val pullRequests: List<RepoPullRequest> = emptyList(),
+    val repoLabels: List<String> = emptyList(),
     val isLoadingPrs: Boolean = false,
     val prsPage: Int = 1,
     val hasMorePrs: Boolean = true,
@@ -772,6 +773,65 @@ class RepoDetailViewModel @Inject constructor(
                     isLoadingCommunity = false
                 )
             }
+        }
+    }
+
+    fun loadRepoLabels() {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.listRepoLabels(repo.ownerLogin, repo.name).onSuccess { labels ->
+                _uiState.update { it.copy(repoLabels = labels) }
+            }
+        }
+    }
+
+    fun createPullRequest(title: String, body: String, head: String, base: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.createPullRequest(repo.ownerLogin, repo.name, title, body, head, base).fold(
+                onSuccess = { pr ->
+                    _uiState.update { it.copy(actionMessage = "已发起 Pull Request #${pr.number}") }
+                    loadPullRequests()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "发起 PR 失败") }
+                }
+            )
+        }
+    }
+
+    fun submitPrReview(pullNumber: Int, event: String, body: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.submitPullRequestReview(repo.ownerLogin, repo.name, pullNumber, event, body).fold(
+                onSuccess = {
+                    val label = when (event) {
+                        "APPROVE" -> "已批准 (Approve)"
+                        "REQUEST_CHANGES" -> "已请求修改"
+                        else -> "已提交审查评论"
+                    }
+                    _uiState.update { it.copy(actionMessage = "PR #$pullNumber $label") }
+                    _uiState.value.selectedPr?.let { openPrDetail(it) }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "提交 PR 审查失败") }
+                }
+            )
+        }
+    }
+
+    fun updateLabelsAndAssignees(number: Int, labels: List<String>, assignees: List<String>, isPr: Boolean) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.updateIssueLabelsAndAssignees(repo.ownerLogin, repo.name, number, labels, assignees).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已更新 #$number 的标签与指派人") }
+                    if (isPr) loadPullRequests() else loadIssues()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "更新标签与指派人失败") }
+                }
+            )
         }
     }
 }

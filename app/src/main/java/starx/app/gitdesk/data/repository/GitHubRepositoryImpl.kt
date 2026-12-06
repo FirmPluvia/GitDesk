@@ -20,6 +20,8 @@ import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
 import starx.app.gitdesk.data.remote.dto.UpsertRepoVariableRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
+import starx.app.gitdesk.data.remote.dto.CreatePullRequestDto
+import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewDto
 import starx.app.gitdesk.data.remote.dto.CreateRefRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateRepoRequestDto
 import starx.app.gitdesk.data.remote.dto.MergeUpstreamRequestDto
@@ -1416,6 +1418,91 @@ class GitHubRepositoryImpl @Inject constructor(
             )
         }
     )
+
+
+    override suspend fun createPullRequest(
+        owner: String,
+        repo: String,
+        title: String,
+        body: String,
+        head: String,
+        base: String
+    ): Result<RepoPullRequest> {
+        return runCatching {
+            val resp = apiService.createPullRequest(
+                owner = owner,
+                repo = repo,
+                body = CreatePullRequestDto(
+                    title = title.trim(),
+                    body = body.trim().ifBlank { null },
+                    head = head.trim(),
+                    base = base.trim()
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "创建 Pull Request 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回新建的 PR")
+            RepoPullRequest(
+                id = dto.id,
+                number = dto.number,
+                title = dto.title,
+                body = dto.body.orEmpty(),
+                state = dto.state,
+                authorLogin = dto.user.login,
+                headBranch = dto.head.ref,
+                baseBranch = dto.base.ref,
+                merged = dto.merged,
+                mergeable = dto.mergeable,
+                additions = dto.additions,
+                deletions = dto.deletions,
+                changedFiles = dto.changedFiles,
+                createdAt = dto.createdAt
+            )
+        }
+    }
+
+    override suspend fun submitPullRequestReview(
+        owner: String,
+        repo: String,
+        pullNumber: Int,
+        event: String,
+        body: String
+    ): Result<Unit> {
+        return runCatching {
+            val resp = apiService.createPullRequestReview(
+                owner = owner,
+                repo = repo,
+                pullNumber = pullNumber,
+                body = CreatePullRequestReviewDto(body = body.trim(), event = event)
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "提交 PR 审查失败"))
+        }
+    }
+
+    override suspend fun listRepoLabels(owner: String, repo: String): Result<List<String>> {
+        return runCatching {
+            val resp = apiService.listRepoLabels(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取仓库标签失败"))
+            resp.body().orEmpty().map { it.name }
+        }
+    }
+
+    override suspend fun updateIssueLabelsAndAssignees(
+        owner: String,
+        repo: String,
+        number: Int,
+        labels: List<String>,
+        assignees: List<String>
+    ): Result<Unit> {
+        return runCatching {
+            val resp = apiService.updateIssue(
+                owner = owner,
+                repo = repo,
+                issueNumber = number,
+                body = UpdateIssueRequestDto(labels = labels, assignees = assignees)
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "更新标签与指派人失败"))
+        }
+    }
 
     private fun isBinaryExtension(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()

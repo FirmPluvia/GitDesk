@@ -13,6 +13,9 @@ import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommitRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommitResponseDto
 import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
+import starx.app.gitdesk.data.remote.dto.CreatePullRequestDto
+import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewDto
+import starx.app.gitdesk.data.remote.dto.IssueLabelDto
 import starx.app.gitdesk.data.remote.dto.CreateRefRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateRepoRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateTreeRequestDto
@@ -658,4 +661,27 @@ interface GitHubApiService {
 
     @DELETE("gists/{gist_id}")
     suspend fun deleteGist(@Path("gist_id") gistId: String): Response<Unit>
+
+    // --- Create PR, PR Review, Repo Labels ---
+    @POST("repos/{owner}/{repo}/pulls")
+    suspend fun createPullRequest(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreatePullRequestDto
+    ): Response<PullRequestDto>
+
+    @POST("repos/{owner}/{repo}/pulls/{pull_number}/reviews")
+    suspend fun createPullRequestReview(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int,
+        @Body body: CreatePullRequestReviewDto
+    ): Response<Unit>
+
+    @GET("repos/{owner}/{repo}/labels")
+    suspend fun listRepoLabels(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 100
+    ): Response<List<IssueLabelDto>>
 }

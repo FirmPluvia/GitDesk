@@ -118,6 +118,7 @@ import starx.app.gitdesk.domain.model.RepoRelease
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
+import starx.app.gitdesk.ui.components.MarkdownEditorField
 import starx.app.gitdesk.ui.components.MarkdownText
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
@@ -139,6 +140,7 @@ fun RepoDetailScreen(
     val repo = state.repo ?: return
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var showCreateIssueDialog by remember { mutableStateOf(false) }
+    var showCreatePrDialog by remember { mutableStateOf(false) }
     var showCustomizationSheet by remember { mutableStateOf(false) }
     var showCreateReleaseDialog by remember { mutableStateOf(false) }
     var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
@@ -381,6 +383,10 @@ fun RepoDetailScreen(
                     RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
                         state = state,
                         onFilterChange = viewModel::setPrFilter,
+                        onOpenCreatePr = {
+                            viewModel.loadBranchesAndTags()
+                            showCreatePrDialog = true
+                        },
                         onSelectPr = viewModel::openPrDetail,
                         onLoadMore = viewModel::loadMorePrs
                     )
@@ -453,6 +459,10 @@ fun RepoDetailScreen(
                         RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
                             state = state,
                             onFilterChange = viewModel::setPrFilter,
+                            onOpenCreatePr = {
+                                viewModel.loadBranchesAndTags()
+                                showCreatePrDialog = true
+                            },
                             onSelectPr = viewModel::openPrDetail,
                             onLoadMore = viewModel::loadMorePrs
                         )
@@ -544,7 +554,7 @@ fun RepoDetailScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("标题") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("详细说明") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                    MarkdownEditorField(value = body, onValueChange = { body = it }, label = "详细说明 (支持 Markdown)", minLines = 3, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -557,6 +567,79 @@ fun RepoDetailScreen(
                 ) { Text("提交") }
             },
             dismissButton = { TextButton(onClick = { showCreateIssueDialog = false }) { Text("取消") } }
+        )
+    }
+
+    if (showCreatePrDialog) {
+        val branchNames = remember(state.branches, state.activeBranch, repo.defaultBranch) {
+            state.branches.map { it.name }.ifEmpty { listOf(state.activeBranch, repo.defaultBranch).distinct() }
+        }
+        var prTitle by remember { mutableStateOf("") }
+        var prBody by remember { mutableStateOf("") }
+        var headBranch by remember(branchNames) { mutableStateOf(state.activeBranch) }
+        var baseBranch by remember(branchNames) { mutableStateOf(repo.defaultBranch) }
+        var headExpanded by remember { mutableStateOf(false) }
+        var baseExpanded by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showCreatePrDialog = false },
+            title = { Text("发起 Pull Request") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { headExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("源: $headBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            DropdownMenu(expanded = headExpanded, onDismissRequest = { headExpanded = false }) {
+                                branchNames.forEach { b ->
+                                    DropdownMenuItem(text = { Text(b) }, onClick = { headBranch = b; headExpanded = false })
+                                }
+                            }
+                        }
+                        Text("→")
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { baseExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("目标: $baseBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            DropdownMenu(expanded = baseExpanded, onDismissRequest = { baseExpanded = false }) {
+                                branchNames.forEach { b ->
+                                    DropdownMenuItem(text = { Text(b) }, onClick = { baseBranch = b; baseExpanded = false })
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = prTitle,
+                        onValueChange = { prTitle = it },
+                        label = { Text("PR 标题") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    MarkdownEditorField(
+                        value = prBody,
+                        onValueChange = { prBody = it },
+                        label = "变更说明 (支持 Markdown)",
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCreatePrDialog = false
+                        viewModel.createPullRequest(prTitle, prBody, headBranch, baseBranch)
+                    },
+                    enabled = prTitle.isNotBlank() && headBranch.isNotBlank() && baseBranch.isNotBlank()
+                ) { Text("发起 PR") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreatePrDialog = false }) { Text("取消") }
+            }
         )
     }
 
@@ -599,6 +682,11 @@ fun RepoDetailScreen(
         IssueDetailSheet(
             issue = issue,
             comments = state.issueComments,
+            availableLabels = state.repoLabels,
+            onLoadLabels = viewModel::loadRepoLabels,
+            onUpdateLabelsAssignees = { labels, assignees ->
+                viewModel.updateLabelsAndAssignees(issue.number, labels, assignees, isPr = false)
+            },
             onToggleState = { viewModel.toggleIssueState(issue) },
             onEditIssue = { newTitle, newBody -> viewModel.editIssue(issue, newTitle, newBody) },
             onAddComment = viewModel::addIssueComment,
@@ -611,6 +699,12 @@ fun RepoDetailScreen(
             pr = pr,
             files = state.prFiles,
             comments = state.prComments,
+            availableLabels = state.repoLabels,
+            onLoadLabels = viewModel::loadRepoLabels,
+            onUpdateLabelsAssignees = { labels, assignees ->
+                viewModel.updateLabelsAndAssignees(pr.number, labels, assignees, isPr = true)
+            },
+            onSubmitReview = { event, body -> viewModel.submitPrReview(pr.number, event, body) },
             onAddComment = viewModel::addPrComment,
             onMerge = { method -> viewModel.mergePr(pr, method) },
             onDismiss = viewModel::dismissPrDetail
@@ -964,6 +1058,7 @@ private fun IssuesTabContent(
 private fun PullRequestsTabContent(
     state: RepoDetailUiState,
     onFilterChange: (String) -> Unit,
+    onOpenCreatePr: () -> Unit,
     onSelectPr: (RepoPullRequest) -> Unit,
     onLoadMore: () -> Unit
 ) {
@@ -972,10 +1067,18 @@ private fun PullRequestsTabContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(selected = state.prFilterState == "open", onClick = { onFilterChange("open") }, label = { Text("Open") })
-            FilterChip(selected = state.prFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = state.prFilterState == "open", onClick = { onFilterChange("open") }, label = { Text("Open") })
+                FilterChip(selected = state.prFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
+            }
+            OutlinedButton(onClick = onOpenCreatePr) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("新建 PR")
+            }
         }
         if (state.isLoadingPrs) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -1310,10 +1413,10 @@ private fun UpsertReleaseDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                MarkdownEditorField(
                     value = body,
                     onValueChange = { body = it },
-                    label = { Text("更新说明 (支持 Markdown)") },
+                    label = "更新说明 (支持 Markdown)",
                     minLines = 4,
                     maxLines = 8,
                     modifier = Modifier.fillMaxWidth()
@@ -1356,6 +1459,9 @@ private fun UpsertReleaseDialog(
 private fun IssueDetailSheet(
     issue: RepoIssue,
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
+    availableLabels: List<String>,
+    onLoadLabels: () -> Unit,
+    onUpdateLabelsAssignees: (List<String>, List<String>) -> Unit,
     onToggleState: () -> Unit,
     onEditIssue: (String, String) -> Unit,
     onAddComment: (String) -> Unit,
@@ -1363,6 +1469,7 @@ private fun IssueDetailSheet(
 ) {
     var replyText by remember { mutableStateOf("") }
     var showEditDialog by remember { mutableStateOf(false) }
+    var showMetaDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -1385,6 +1492,12 @@ private fun IssueDetailSheet(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("编辑")
                 }
+                OutlinedButton(onClick = {
+                    onLoadLabels()
+                    showMetaDialog = true
+                }) {
+                    Text("标签/指派")
+                }
             }
             HorizontalDivider()
             Text("评论 (${comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -1406,6 +1519,18 @@ private fun IssueDetailSheet(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("发送评论") }
         }
+    }
+
+    if (showMetaDialog) {
+        LabelsAssigneesDialog(
+            initialLabels = issue.labels,
+            availableLabels = availableLabels,
+            onSave = { labels, assignees ->
+                showMetaDialog = false
+                onUpdateLabelsAssignees(labels, assignees)
+            },
+            onDismiss = { showMetaDialog = false }
+        )
     }
 
     if (showEditDialog) {
@@ -1440,12 +1565,18 @@ private fun PullRequestDetailSheet(
     pr: RepoPullRequest,
     files: List<RepoChangedFile>,
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
+    availableLabels: List<String>,
+    onLoadLabels: () -> Unit,
+    onUpdateLabelsAssignees: (List<String>, List<String>) -> Unit,
+    onSubmitReview: (event: String, body: String) -> Unit,
     onAddComment: (String) -> Unit,
     onMerge: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var replyText by remember { mutableStateOf("") }
     var mergeMethod by remember { mutableStateOf("merge") }
+    var showReviewDialog by remember { mutableStateOf(false) }
+    var showMetaDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -1474,6 +1605,20 @@ private fun PullRequestDetailSheet(
                     Icon(Icons.Default.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("合并 Pull Request ($mergeMethod)")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { showReviewDialog = true }, modifier = Modifier.weight(1f)) {
+                        Text("提交 Review 审查")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            onLoadLabels()
+                            showMetaDialog = true
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("标签与指派")
+                    }
                 }
             }
 
@@ -1506,6 +1651,124 @@ private fun PullRequestDetailSheet(
             ) { Text("发送评论") }
         }
     }
+
+    if (showReviewDialog) {
+        var reviewEvent by remember { mutableStateOf("APPROVE") }
+        var reviewBody by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showReviewDialog = false },
+            title = { Text("PR #${pr.number} 代码审查 (Review)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("APPROVE" to "批准", "REQUEST_CHANGES" to "请求修改", "COMMENT" to "仅评论").forEach { (ev, label) ->
+                            FilterChip(
+                                selected = reviewEvent == ev,
+                                onClick = { reviewEvent = ev },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = reviewBody,
+                        onValueChange = { reviewBody = it },
+                        label = { Text("审查意见（请求修改/仅评论时必填）") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showReviewDialog = false
+                        onSubmitReview(reviewEvent, reviewBody)
+                    },
+                    enabled = reviewEvent == "APPROVE" || reviewBody.isNotBlank()
+                ) { Text("提交审查") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReviewDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showMetaDialog) {
+        LabelsAssigneesDialog(
+            initialLabels = emptyList(),
+            availableLabels = availableLabels,
+            onSave = { labels, assignees ->
+                showMetaDialog = false
+                onUpdateLabelsAssignees(labels, assignees)
+            },
+            onDismiss = { showMetaDialog = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabelsAssigneesDialog(
+    initialLabels: List<String>,
+    availableLabels: List<String>,
+    onSave: (labels: List<String>, assignees: List<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedLabels by remember { mutableStateOf(initialLabels.toSet()) }
+    var customLabelsInput by remember { mutableStateOf("") }
+    var assigneesInput by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("管理标签与指派人") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (availableLabels.isNotEmpty()) {
+                    Text("仓库已有标签（点击多选）", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        availableLabels.forEach { label ->
+                            val picked = label in selectedLabels
+                            FilterChip(
+                                selected = picked,
+                                onClick = {
+                                    selectedLabels = if (picked) selectedLabels - label else selectedLabels + label
+                                },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = customLabelsInput,
+                    onValueChange = { customLabelsInput = it },
+                    label = { Text("额外标签（逗号分隔，可选）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = assigneesInput,
+                    onValueChange = { assigneesInput = it },
+                    label = { Text("指派人 GitHub 用户名（逗号分隔，可选）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val extra = customLabelsInput.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                val finalLabels = (selectedLabels + extra).toList()
+                val assignees = assigneesInput.split(",").map { it.trim().removePrefix("@") }.filter { it.isNotEmpty() }
+                onSave(finalLabels, assignees)
+            }) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
