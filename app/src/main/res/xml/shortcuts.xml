@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_push"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_push_short"
+        android:shortcutLongLabel="@string/shortcut_push_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="starx.app.gitdesk"
+            android:targetClass="starx.app.gitdesk.MainActivity">
+            <extra
+                android:name="starx.app.gitdesk.EXTRA_OPEN_TAB"
+                android:value="PUSH" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_explore"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_explore_short"
+        android:shortcutLongLabel="@string/shortcut_explore_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="starx.app.gitdesk"
+            android:targetClass="starx.app.gitdesk.MainActivity">
+            <extra
+                android:name="starx.app.gitdesk.EXTRA_OPEN_TAB"
+                android:value="EXPLORE" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_repos"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_repos_short"
+        android:shortcutLongLabel="@string/shortcut_repos_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="starx.app.gitdesk"
+            android:targetClass="starx.app.gitdesk.MainActivity">
+            <extra
+                android:name="starx.app.gitdesk.EXTRA_OPEN_TAB"
+                android:value="REPOS" />
+        </intent>
+    </shortcut>
+</shortcuts>

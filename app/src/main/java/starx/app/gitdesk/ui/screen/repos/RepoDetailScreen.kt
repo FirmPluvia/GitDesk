@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -124,6 +125,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.data.local.DraftStorage
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.ReleaseApkBehavior
 import starx.app.gitdesk.domain.model.OverviewItemId
@@ -144,6 +146,7 @@ import starx.app.gitdesk.ui.components.MarkdownText
 import starx.app.gitdesk.ui.components.MdBlock
 import starx.app.gitdesk.ui.components.markdownReadmeItems
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
+import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
 import starx.app.gitdesk.ui.screen.push.formatBytes
@@ -190,13 +193,15 @@ fun RepoDetailScreen(
     val activeTab = state.selectedTab
     val isActiveTabHiddenInTopBar = activeTab !in visibleTabs
 
-    BackHandler {
-        if (isActiveTabHiddenInTopBar) {
-            viewModel.selectTab(visibleTabs.first())
-        } else {
-            onBack()
+    val predictiveBackModifier = rememberPredictiveBackModifier(
+        onBack = {
+            if (isActiveTabHiddenInTopBar) {
+                viewModel.selectTab(visibleTabs.first())
+            } else {
+                onBack()
+            }
         }
-    }
+    )
 
     val blockOuterHorizontalSwipe = remember {
         object : NestedScrollConnection {
@@ -212,7 +217,9 @@ fun RepoDetailScreen(
     }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(blockOuterHorizontalSwipe),
+        modifier = Modifier
+            .then(predictiveBackModifier)
+            .nestedScroll(blockOuterHorizontalSwipe),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
@@ -1564,7 +1571,9 @@ private fun IssueDetailSheet(
     onReactComment: (Long, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var replyText by remember { mutableStateOf("") }
+    val draftContext = LocalContext.current
+    val draftKey = "issue_reply_${issue.id}"
+    var replyText by remember(draftKey) { mutableStateOf(DraftStorage.load(draftContext, draftKey)) }
     var showEditDialog by remember { mutableStateOf(false) }
     var showMetaDialog by remember { mutableStateOf(false) }
 
@@ -1613,11 +1622,31 @@ private fun IssueDetailSheet(
                     onReact = { emoji -> onReactComment(c.id, emoji) }
                 )
             }
-            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("添加评论") }, modifier = Modifier.fillMaxWidth())
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(DraftStorage.quickReplyTemplates) { tpl ->
+                    AssistChip(
+                        onClick = {
+                            replyText = if (replyText.isBlank()) tpl else "$replyText\n$tpl"
+                            DraftStorage.save(draftContext, draftKey, replyText)
+                        },
+                        label = { Text(tpl, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = replyText,
+                onValueChange = {
+                    replyText = it
+                    DraftStorage.save(draftContext, draftKey, it)
+                },
+                label = { Text("添加评论（草稿自动保存）") },
+                modifier = Modifier.fillMaxWidth()
+            )
             Button(
                 onClick = {
                     onAddComment(replyText)
                     replyText = ""
+                    DraftStorage.clear(draftContext, draftKey)
                 },
                 enabled = replyText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
@@ -1787,11 +1816,39 @@ private fun PullRequestDetailSheet(
                     onReact = { emoji -> onReactComment(c.id, emoji) }
                 )
             }
-            OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("添加 PR 评论") }, modifier = Modifier.fillMaxWidth())
+            val prDraftContext = LocalContext.current
+            val prDraftKey = "pr_reply_${pr.id}"
+            LaunchedEffect(prDraftKey) {
+                if (replyText.isBlank()) {
+                    val saved = DraftStorage.load(prDraftContext, prDraftKey)
+                    if (saved.isNotBlank()) replyText = saved
+                }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(DraftStorage.quickReplyTemplates) { tpl ->
+                    AssistChip(
+                        onClick = {
+                            replyText = if (replyText.isBlank()) tpl else "$replyText\n$tpl"
+                            DraftStorage.save(prDraftContext, prDraftKey, replyText)
+                        },
+                        label = { Text(tpl, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = replyText,
+                onValueChange = {
+                    replyText = it
+                    DraftStorage.save(prDraftContext, prDraftKey, it)
+                },
+                label = { Text("添加 PR 评论（草稿自动保存）") },
+                modifier = Modifier.fillMaxWidth()
+            )
             Button(
                 onClick = {
                     onAddComment(replyText)
                     replyText = ""
+                    DraftStorage.clear(prDraftContext, prDraftKey)
                 },
                 enabled = replyText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()

@@ -117,6 +117,17 @@ class AiAssistantClient @Inject constructor(
         return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 1000, onDelta = onDelta)
     }
 
+    suspend fun explainCodeFile(
+        filePath: String,
+        content: String,
+        onDelta: ((String) -> Unit)? = null
+    ): Result<String> {
+        val clipped = content.take(12_000)
+        val systemPrompt = "你是资深软件架构师与代码审查专家。请用清晰简洁的中文 Markdown 解释给定的源码文件，包含：\n1. **文件职责与核心逻辑**\n2. **关键函数/类说明**\n3. **潜在问题或优化建议**"
+        val userPrompt = "文件路径：$filePath\n\n代码内容：\n```\n$clipped\n```"
+        return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 1200, onDelta = onDelta)
+    }
+
     suspend fun askRepoStream(
         repoContext: String,
         conversation: List<AiChatMessage>,
@@ -216,21 +227,38 @@ class AiAssistantClient @Inject constructor(
                 }
 
                 val accumulated = StringBuilder()
+                val rawFallback = StringBuilder()
                 val reader = body.charStream().buffered()
                 while (true) {
                     val line = reader.readLine() ?: break
+                    if (rawFallback.length < 65_536) {
+                        rawFallback.appendLine(line)
+                    }
                     val trimmed = line.trim()
                     if (trimmed.isEmpty() || !trimmed.startsWith("data:")) continue
                     val data = trimmed.removePrefix("data:").trim()
-                    if (data == "[DONE]") break
+                    if (data.equals("[DONE]", ignoreCase = true)) break
                     val delta = parseSseDelta(data)
                     if (!delta.isNullOrEmpty()) {
                         accumulated.append(delta)
                         onDelta(delta)
                     }
                 }
-                val result = accumulated.toString().trim()
-                if (result.isEmpty()) error("AI 未返回流式内容")
+                var result = accumulated.toString().trim()
+                if (result.isEmpty() && rawFallback.isNotBlank()) {
+                    // Fallback when a proxy/server returns standard JSON without application/json Content-Type
+                    val fallbackParsed = runCatching {
+                        val root = json.parseToJsonElement(rawFallback.toString().trim()).jsonObject
+                        val choices = root["choices"] as? JsonArray ?: return@runCatching null
+                        val first = choices.firstOrNull() as? JsonObject ?: return@runCatching null
+                        first["message"]?.jsonObject?.get("content")?.jsonPrimitive?.contentOrNull
+                    }.getOrNull()
+                    if (!fallbackParsed.isNullOrBlank()) {
+                        onDelta(fallbackParsed)
+                        result = fallbackParsed.trim()
+                    }
+                }
+                if (result.isEmpty()) error("AI 未返回有效内容，请检查模型配置或稍后重试")
                 result
             }
         }

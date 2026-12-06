@@ -13,13 +13,16 @@ import starx.app.gitdesk.domain.model.ExploreSearchType
 import starx.app.gitdesk.domain.model.ExploreSortOrder
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.TrendingRange
 import starx.app.gitdesk.domain.repository.GitHubRepository
+import java.time.LocalDate
 import javax.inject.Inject
 
 data class ExploreUiState(
     val searchQuery: String = "",
     val searchType: ExploreSearchType = ExploreSearchType.REPOS,
     val sortOrder: ExploreSortOrder = ExploreSortOrder.STARS,
+    val trendingRange: TrendingRange = TrendingRange.WEEKLY,
     val selectedLanguage: String = "全部",
     val repos: List<GitHubRepo> = emptyList(),
     val users: List<ExploreUserItem> = emptyList(),
@@ -65,7 +68,14 @@ class ExploreViewModel @Inject constructor(
                 statusMessage = null
             )
         }
-        if (type == ExploreSearchType.REPOS || _uiState.value.searchQuery.isNotBlank()) {
+        if (type == ExploreSearchType.REPOS || type == ExploreSearchType.TRENDING || _uiState.value.searchQuery.isNotBlank()) {
+            search()
+        }
+    }
+
+    fun selectTrendingRange(range: TrendingRange) {
+        _uiState.update { it.copy(trendingRange = range) }
+        if (_uiState.value.searchType == ExploreSearchType.TRENDING) {
             search()
         }
     }
@@ -79,7 +89,7 @@ class ExploreViewModel @Inject constructor(
 
     fun selectLanguage(language: String) {
         _uiState.update { it.copy(selectedLanguage = language) }
-        if (_uiState.value.searchType == ExploreSearchType.REPOS) {
+        if (_uiState.value.searchType == ExploreSearchType.REPOS || _uiState.value.searchType == ExploreSearchType.TRENDING) {
             search()
         }
     }
@@ -89,6 +99,24 @@ class ExploreViewModel @Inject constructor(
         val rawQuery = s.searchQuery.trim()
 
         when (s.searchType) {
+            ExploreSearchType.TRENDING -> {
+                val since = LocalDate.now().minusDays(s.trendingRange.days).toString()
+                val langClause = if (s.selectedLanguage != "全部") " language:${s.selectedLanguage}" else ""
+                val kwPrefix = if (rawQuery.isNotBlank()) "$rawQuery " else ""
+                val finalQuery = "${kwPrefix}created:>$since$langClause".trim()
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                    gitHubRepository.searchRepositories(finalQuery, sort = "stars")
+                        .onSuccess { list ->
+                            _uiState.update { it.copy(repos = list, currentPage = 1, hasMore = list.size >= 30, isLoading = false) }
+                        }
+                        .onFailure { e ->
+                            _uiState.update {
+                                it.copy(isLoading = false, errorMessage = e.message ?: "加载热门趋势失败")
+                            }
+                        }
+                }
+            }
             ExploreSearchType.REPOS -> {
                 val base = if (rawQuery.isBlank()) "stars:>500" else rawQuery
                 val langClause = if (s.selectedLanguage != "全部") " language:${s.selectedLanguage}" else ""
@@ -157,6 +185,24 @@ class ExploreViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingMore = true) }
             when (s.searchType) {
+                ExploreSearchType.TRENDING -> {
+                    val since = LocalDate.now().minusDays(s.trendingRange.days).toString()
+                    val langClause = if (s.selectedLanguage != "全部") " language:${s.selectedLanguage}" else ""
+                    val kwPrefix = if (rawQuery.isNotBlank()) "$rawQuery " else ""
+                    gitHubRepository.searchRepositories("${kwPrefix}created:>$since$langClause".trim(), sort = "stars", page = nextPage).fold(
+                        onSuccess = { more ->
+                            _uiState.update { st ->
+                                st.copy(
+                                    repos = (st.repos + more).distinctBy { it.id },
+                                    currentPage = nextPage,
+                                    hasMore = more.size >= 30,
+                                    isLoadingMore = false
+                                )
+                            }
+                        },
+                        onFailure = { _uiState.update { it.copy(isLoadingMore = false) } }
+                    )
+                }
                 ExploreSearchType.REPOS -> {
                     val base = if (rawQuery.isBlank()) "stars:>500" else rawQuery
                     val langClause = if (s.selectedLanguage != "全部") " language:${s.selectedLanguage}" else ""

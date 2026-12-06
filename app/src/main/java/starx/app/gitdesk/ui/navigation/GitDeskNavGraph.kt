@@ -79,6 +79,7 @@ import starx.app.gitdesk.ui.screen.repos.ReposViewModel
 import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
+import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.theme.LocalIsMiuixStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -359,13 +360,17 @@ fun GitDeskRoot(
     }
 
     if (activeAccount == null || showAddAccount) {
-        if (activeAccount != null && showAddAccount) {
-            BackHandler { showAddAccount = false }
+        val loginBackMod = if (activeAccount != null && showAddAccount) {
+            rememberPredictiveBackModifier(onBack = { showAddAccount = false })
+        } else {
+            Modifier
         }
-        LoginScreen(
-            onLoginSuccess = { showAddAccount = false },
-            onCancel = if (activeAccount != null) ({ showAddAccount = false }) else null
-        )
+        Box(modifier = Modifier.fillMaxSize().then(loginBackMod)) {
+            LoginScreen(
+                onLoginSuccess = { showAddAccount = false },
+                onCancel = if (activeAccount != null) ({ showAddAccount = false }) else null
+            )
+        }
         return
     }
 

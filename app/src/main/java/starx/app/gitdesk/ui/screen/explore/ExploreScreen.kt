@@ -76,6 +76,8 @@ import starx.app.gitdesk.domain.model.ExploreSearchType
 import starx.app.gitdesk.domain.model.ExploreSortOrder
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.TrendingRange
+import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserSheet
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserViewModel
@@ -129,8 +131,8 @@ fun ExploreScreen(
         )
     } else if (state.selectedUser != null) {
         val user = state.selectedUser!!
-        BackHandler { viewModel.closeUserRepos() }
-        Column(modifier = Modifier.fillMaxSize()) {
+        val userBackMod = rememberPredictiveBackModifier(onBack = viewModel::closeUserRepos)
+        Column(modifier = Modifier.fillMaxSize().then(userBackMod)) {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -235,6 +237,7 @@ fun ExploreScreen(
                     Text(
                         when (state.searchType) {
                             ExploreSearchType.REPOS -> strings["explore.search_repos_hint"]
+                            ExploreSearchType.TRENDING -> "筛选热门趋势关键词（可选）…"
                             ExploreSearchType.USERS -> strings["explore.search_users_hint"]
                             ExploreSearchType.CODE -> strings["explore.search_code_hint"]
                         }
@@ -246,7 +249,7 @@ fun ExploreScreen(
                         if (state.searchQuery.isNotEmpty()) {
                             IconButton(onClick = {
                                 viewModel.updateQuery("")
-                                if (state.searchType == ExploreSearchType.REPOS) viewModel.search()
+                                if (state.searchType == ExploreSearchType.REPOS || state.searchType == ExploreSearchType.TRENDING) viewModel.search()
                             }) {
                                 Icon(Icons.Default.Clear, contentDescription = "清空")
                             }
@@ -277,7 +280,22 @@ fun ExploreScreen(
                 }
             }
 
-            if (state.searchType == ExploreSearchType.REPOS) {
+            if (state.searchType == ExploreSearchType.TRENDING) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(TrendingRange.entries) { range ->
+                        FilterChip(
+                            selected = state.trendingRange == range,
+                            onClick = { viewModel.selectTrendingRange(range) },
+                            label = { Text("${range.label}热门") }
+                        )
+                    }
+                }
+            }
+
+            if (state.searchType == ExploreSearchType.REPOS || state.searchType == ExploreSearchType.TRENDING) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -346,7 +364,7 @@ fun ExploreScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 when (state.searchType) {
-                    ExploreSearchType.REPOS -> {
+                    ExploreSearchType.REPOS, ExploreSearchType.TRENDING -> {
                         if (state.repos.isEmpty() && !state.isLoading) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text("暂无匹配的公开仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -79,6 +79,13 @@ class AiTaskViewModel @Inject constructor(
         }
     }
 
+    fun explainCodeFile(filePath: String, content: String) {
+        val shortName = filePath.substringAfterLast('/')
+        runAiStreamTask("AI 代码解读 · $shortName") { onDelta ->
+            aiClient.explainCodeFile(filePath, content, onDelta = onDelta)
+        }
+    }
+
     fun dismiss() {
         activeJob?.cancel()
         _uiState.value = AiTaskUiState()

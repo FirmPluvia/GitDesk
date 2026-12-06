@@ -19,6 +19,7 @@ import starx.app.gitdesk.data.local.IncomingIntentBus
 import starx.app.gitdesk.data.local.CustomTranslationStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.ui.components.LocalAllowSheetSwipeDismiss
+import starx.app.gitdesk.ui.components.LocalEnablePredictiveBack
 import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.domain.model.ThemeMode
@@ -85,7 +86,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 CompositionLocalProvider(
                     LocalStrings provides appStrings,
-                    LocalAllowSheetSwipeDismiss provides uiConfig.allowSheetSwipeToDismiss
+                    LocalAllowSheetSwipeDismiss provides uiConfig.allowSheetSwipeToDismiss,
+                    LocalEnablePredictiveBack provides uiConfig.enablePredictiveBack
                 ) {
                     BackHandler(enabled = !uiConfig.enablePredictiveBack) {
                         finish()

@@ -172,6 +172,17 @@ fun ReposScreen(
                     .padding(horizontal = 16.dp)
             )
 
+            val availableLanguages = remember(state.repos, state.starredRepos, state.listScope) {
+                val src = if (state.listScope == RepoListScope.MY_REPOS) state.repos else state.starredRepos
+                src.mapNotNull { it.language?.takeIf { l -> l.isNotBlank() } }
+                    .groupingBy { it }
+                    .eachCount()
+                    .entries
+                    .sortedByDescending { it.value }
+                    .take(8)
+                    .map { it.key }
+            }
+
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -181,6 +192,13 @@ fun ReposScreen(
                         selected = state.selectedFilter == filter,
                         onClick = { viewModel.selectFilter(filter) },
                         label = { Text(strings.repoFilterLabel(filter)) }
+                    )
+                }
+                items(availableLanguages) { lang ->
+                    FilterChip(
+                        selected = state.selectedLanguage == lang,
+                        onClick = { viewModel.selectLanguage(lang) },
+                        label = { Text(lang) }
                     )
                 }
             }
@@ -278,29 +296,32 @@ fun ReposScreen(
                 }
             }
         }
-    } else if (activeRepoDetail != null) {
-        RepoDetailScreen(
-            onBack = { activeRepoDetail = null },
-            onOpenCodeBrowser = { repo, branch, branches ->
-                codeBrowserViewModel.openRepository(
-                    owner = repo.ownerLogin,
-                    repoName = repo.name,
-                    branch = branch,
-                    branches = branches
-                )
-                showCodeBrowser = true
-            },
-            onOpenSettings = { repo ->
-                viewModel.openRepoSettings(repo)
-            },
-            onOpenSecrets = { repo ->
-                secretsViewModel.openRepo(repo.ownerLogin, repo.name)
-                showRepoSecrets = true
-            },
-            viewModel = detailViewModel
-        )
     } else {
-        repoListContent(Modifier.fillMaxSize())
+        Box(modifier = Modifier.fillMaxSize()) {
+            repoListContent(Modifier.fillMaxSize())
+            if (activeRepoDetail != null) {
+                RepoDetailScreen(
+                    onBack = { activeRepoDetail = null },
+                    onOpenCodeBrowser = { repo, branch, branches ->
+                        codeBrowserViewModel.openRepository(
+                            owner = repo.ownerLogin,
+                            repoName = repo.name,
+                            branch = branch,
+                            branches = branches
+                        )
+                        showCodeBrowser = true
+                    },
+                    onOpenSettings = { repo ->
+                        viewModel.openRepoSettings(repo)
+                    },
+                    onOpenSecrets = { repo ->
+                        secretsViewModel.openRepo(repo.ownerLogin, repo.name)
+                        showRepoSecrets = true
+                    },
+                    viewModel = detailViewModel
+                )
+            }
+        }
     }
 
     if (showOrganizationsSheet) {

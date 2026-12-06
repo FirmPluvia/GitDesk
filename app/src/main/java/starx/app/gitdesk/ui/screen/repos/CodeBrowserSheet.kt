@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.automirrored.filled.KeyboardTab
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
@@ -114,6 +116,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.ui.components.AiResultSheet
+import starx.app.gitdesk.ui.components.AiTaskViewModel
 import starx.app.gitdesk.ui.components.MdBlock
 import starx.app.gitdesk.ui.components.markdownReadmeItems
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
@@ -125,10 +129,12 @@ import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
 @Composable
 fun CodeBrowserSheet(
     onDismiss: () -> Unit,
-    viewModel: CodeBrowserViewModel = hiltViewModel()
+    viewModel: CodeBrowserViewModel = hiltViewModel(),
+    aiTaskViewModel: AiTaskViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
+    val aiTaskState by aiTaskViewModel.uiState.collectAsStateWithLifecycle()
     val codeSize = uiConfig.codeFontSizeSp.sp
     val codeLineHeight = (uiConfig.codeFontSizeSp + 7).sp
     val clipboard = LocalClipboardManager.current
@@ -362,6 +368,23 @@ fun CodeBrowserSheet(
                                     onDismissRequest = { fileMoreMenuExpanded = false }
                                 ) {
                                     if (isEditableText && !state.isEditMode && !isMarkdownPreview) {
+                                        DropdownMenuItem(
+                                            text = { Text("AI 解释与审查此文件") },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Default.AutoAwesome,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            },
+                                            onClick = {
+                                                fileMoreMenuExpanded = false
+                                                val f = state.openFile
+                                                if (f != null) {
+                                                    aiTaskViewModel.explainCodeFile(f.path, state.editedContent.ifBlank { f.textContent.orEmpty() })
+                                                }
+                                            }
+                                        )
                                         DropdownMenuItem(
                                             text = { Text("跳转到行号") },
                                             leadingIcon = { Icon(Icons.Default.FormatListNumbered, contentDescription = null) },
@@ -810,12 +833,15 @@ fun CodeBrowserSheet(
 
                         Column(modifier = Modifier.fillMaxSize()) {
                             if (state.isInFileSearchOpen) {
+                                var matchCursor by remember(state.inFileSearchQuery, matchingLineIndices.size) {
+                                    mutableStateOf(if (matchingLineIndices.isNotEmpty()) 0 else -1)
+                                }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     OutlinedTextField(
                                         value = state.inFileSearchQuery,
@@ -825,10 +851,44 @@ fun CodeBrowserSheet(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(
-                                        text = if (state.inFileSearchQuery.isBlank()) "" else "${matchingLineIndices.size} 行",
+                                        text = when {
+                                            state.inFileSearchQuery.isBlank() -> ""
+                                            matchingLineIndices.isEmpty() -> "0/0"
+                                            else -> "${(matchCursor + 1).coerceIn(1, matchingLineIndices.size)}/${matchingLineIndices.size}"
+                                        },
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
+                                    IconButton(
+                                        enabled = matchingLineIndices.isNotEmpty(),
+                                        onClick = {
+                                            val next = if (matchCursor <= 0) matchingLineIndices.lastIndex else matchCursor - 1
+                                            matchCursor = next
+                                            val lineNo = matchingLineIndices[next]
+                                            highlightedLine = lineNo
+                                            codeScope.launch {
+                                                codeListState.animateScrollToItem((lineNo - 1).coerceAtLeast(0))
+                                            }
+                                        },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "上一处匹配", modifier = Modifier.size(20.dp))
+                                    }
+                                    IconButton(
+                                        enabled = matchingLineIndices.isNotEmpty(),
+                                        onClick = {
+                                            val next = (matchCursor + 1) % matchingLineIndices.size
+                                            matchCursor = next
+                                            val lineNo = matchingLineIndices[next]
+                                            highlightedLine = lineNo
+                                            codeScope.launch {
+                                                codeListState.animateScrollToItem((lineNo - 1).coerceAtLeast(0))
+                                            }
+                                        },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "下一处匹配", modifier = Modifier.size(20.dp))
+                                    }
                                 }
                                 if (matchingLineIndices.isNotEmpty()) {
                                     LazyRow(
@@ -1294,6 +1354,11 @@ fun CodeBrowserSheet(
             }
         )
     }
+
+    AiResultSheet(
+        state = aiTaskState,
+        onDismiss = aiTaskViewModel::dismiss
+    )
 }
 
 @Composable

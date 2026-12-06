@@ -30,6 +30,7 @@ data class ReposUiState(
     val pinnedRepoIds: Set<Long> = emptySet(),
     val searchQuery: String = "",
     val selectedFilter: RepoFilter = RepoFilter.ALL,
+    val selectedLanguage: String? = null,
     // Notifications
     val notifications: List<GitHubNotification> = emptyList(),
     val unreadNotificationCount: Int = 0,
@@ -455,6 +456,17 @@ class ReposViewModel @Inject constructor(
         }
     }
 
+    fun selectLanguage(language: String?) {
+        _uiState.update { s ->
+            val nextLang = if (s.selectedLanguage == language) null else language
+            val source = if (s.listScope == RepoListScope.MY_REPOS) s.repos else s.starredRepos
+            s.copy(
+                selectedLanguage = nextLang,
+                filteredRepos = applyFilters(source, s.searchQuery, s.selectedFilter, s.pinnedRepoIds, nextLang)
+            )
+        }
+    }
+
     fun togglePinRepo(repoId: Long) {
         _uiState.update { s ->
             val nextPinned = if (repoId in s.pinnedRepoIds) s.pinnedRepoIds - repoId else s.pinnedRepoIds + repoId
@@ -462,7 +474,7 @@ class ReposViewModel @Inject constructor(
             val source = if (s.listScope == RepoListScope.MY_REPOS) s.repos else s.starredRepos
             s.copy(
                 pinnedRepoIds = nextPinned,
-                filteredRepos = applyFilters(source, s.searchQuery, s.selectedFilter, nextPinned)
+                filteredRepos = applyFilters(source, s.searchQuery, s.selectedFilter, nextPinned, s.selectedLanguage)
             )
         }
     }
@@ -471,7 +483,8 @@ class ReposViewModel @Inject constructor(
         repos: List<GitHubRepo>,
         query: String,
         filter: RepoFilter,
-        pinnedIds: Set<Long> = _uiState.value.pinnedRepoIds
+        pinnedIds: Set<Long> = _uiState.value.pinnedRepoIds,
+        selectedLanguage: String? = _uiState.value.selectedLanguage
     ): List<GitHubRepo> {
         return repos.filter { repo ->
             val matchesFilter = when (filter) {
@@ -480,10 +493,13 @@ class ReposViewModel @Inject constructor(
                 RepoFilter.PRIVATE -> repo.isPrivate
                 RepoFilter.FORK -> repo.isFork
             }
+            val matchesLanguage = selectedLanguage.isNullOrBlank() ||
+                repo.language.equals(selectedLanguage, ignoreCase = true)
             val matchesQuery = query.isBlank() ||
                 repo.fullName.contains(query, ignoreCase = true) ||
-                (repo.description?.contains(query, ignoreCase = true) == true)
-            matchesFilter && matchesQuery
+                (repo.description?.contains(query, ignoreCase = true) == true) ||
+                (repo.language?.contains(query, ignoreCase = true) == true)
+            matchesFilter && matchesLanguage && matchesQuery
         }.sortedByDescending { it.id in pinnedIds }
     }
 }
