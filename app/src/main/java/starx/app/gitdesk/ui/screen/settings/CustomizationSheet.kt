@@ -235,7 +235,7 @@ fun CustomizationSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("底部主栏左右滑动切换", style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "开启后可在仓库/推送/任务/设置页面间左右滑动",
+                                    "开启后可在仓库/探索/推送/设置页面间左右滑动",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

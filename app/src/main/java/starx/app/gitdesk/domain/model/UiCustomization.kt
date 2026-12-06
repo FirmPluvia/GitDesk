@@ -20,7 +20,6 @@ enum class BottomTabId(val label: String) {
     REPOS("仓库"),
     EXPLORE("探索"),
     PUSH("推送"),
-    TASKS("任务"),
     SETTINGS("设置")
 }
 

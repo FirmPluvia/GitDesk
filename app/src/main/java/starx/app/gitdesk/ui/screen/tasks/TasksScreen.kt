@@ -55,19 +55,35 @@ import starx.app.gitdesk.domain.model.PushTaskState
 fun TasksScreen(
     viewModel: TasksViewModel = hiltViewModel()
 ) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(title = { Text("任务控制台", fontWeight = FontWeight.SemiBold) })
+        TasksContent(viewModel = viewModel)
+    }
+}
+
+@Composable
+fun TasksContent(
+    viewModel: TasksViewModel = hiltViewModel()
+) {
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("任务控制台", fontWeight = FontWeight.SemiBold) },
-            actions = {
-                if (tasks.isNotEmpty()) {
-                    IconButton(onClick = viewModel::clearHistory) {
-                        Icon(Icons.Default.DeleteSweep, contentDescription = "清空历史")
-                    }
+        if (tasks.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("同步任务记录 (${tasks.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = viewModel::clearHistory) {
+                    Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("清空历史")
                 }
             }
-        )
+        }
 
         if (tasks.isEmpty()) {
             Column(

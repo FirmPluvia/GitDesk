@@ -297,7 +297,7 @@ fun SettingsScreen(
                 }
             }
 
-            Text("文件选择与 Root", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text("文件选择", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -326,25 +326,7 @@ fun SettingsScreen(
                         )
                         Text("App 内置文件管理器")
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("启用 Root 文件访问 (libsu)", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = rootStatusMessage ?: "开启后可读取 /data/data 等受限路径",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = rootEnabled,
-                            onCheckedChange = viewModel::setRootEnabled
-                        )
-                    }
+
                 }
             }
 

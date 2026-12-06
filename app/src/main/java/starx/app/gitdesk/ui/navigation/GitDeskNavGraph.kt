@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -58,7 +57,6 @@ import starx.app.gitdesk.ui.screen.repos.ReposScreen
 import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
-import starx.app.gitdesk.ui.screen.tasks.TasksScreen
 import starx.app.gitdesk.ui.theme.LocalIsMiuixStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,7 +69,6 @@ private fun BottomTabId.icon(): ImageVector = when (this) {
     BottomTabId.REPOS -> Icons.Default.Folder
     BottomTabId.EXPLORE -> Icons.Default.Explore
     BottomTabId.PUSH -> Icons.Default.CloudUpload
-    BottomTabId.TASKS -> Icons.Default.TaskAlt
     BottomTabId.SETTINGS -> Icons.Default.Settings
 }
 
@@ -281,13 +278,8 @@ fun GitDeskRoot(
                     BottomTabId.EXPLORE -> ExploreScreen()
                     BottomTabId.PUSH -> PushScreen(
                         incomingFileUri = pendingSharedFileUri,
-                        onIncomingFileConsumed = rootViewModel::consumeSharedFileUri,
-                        onNavigateToTasks = {
-                            val tasksIdx = tabs.indexOf(BottomTabId.TASKS)
-                            if (tasksIdx >= 0) scope.launch { pagerState.animateScrollToPage(tasksIdx) }
-                        }
+                        onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
                     )
-                    BottomTabId.TASKS -> TasksScreen()
                     BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
                 }
             }

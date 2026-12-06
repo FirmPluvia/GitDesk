@@ -47,7 +47,7 @@ class BuiltInFileBrowserRepository @Inject constructor(
         } else if (useRoot) {
             rootFileManager.listDirectory(path)
         } else {
-            Result.failure(SecurityException("无法读取目录，请授予“所有文件访问权限”或在设置中开启 Root 模式"))
+            Result.failure(SecurityException("无法读取目录，请授予“所有文件访问权限”"))
         }
 
         rawResult.map { list ->

@@ -128,8 +128,10 @@ fun BuiltInFileBrowserSheet(
                 title = { Text("内置文件管理器", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = {
-                        val parent = java.io.File(currentPath).parent
-                        if (parent != null && currentPath != "/") {
+                        val rootNorm = internalStoragePath.trimEnd('/')
+                        val curNorm = currentPath.trimEnd('/')
+                        val parent = java.io.File(curNorm).parent?.trimEnd('/')
+                        if (parent != null && curNorm != rootNorm && (parent == rootNorm || parent.startsWith("$rootNorm/"))) {
                             onNavigate(parent)
                         } else {
                             onDismiss()
@@ -215,15 +217,11 @@ fun BuiltInFileBrowserSheet(
             ) {
                 AssistChip(onClick = { onNavigate(internalStoragePath) }, label = { Text("内部存储") })
                 AssistChip(onClick = { onNavigate(downloadPath) }, label = { Text("Download") })
-                if (isRootEnabled) {
-                    AssistChip(onClick = { onNavigate("/") }, label = { Text("/ (Root)") })
-                    AssistChip(onClick = { onNavigate("/data/data") }, label = { Text("/data/data") })
-                    AssistChip(onClick = { onNavigate("$internalStoragePath/Android/data") }, label = { Text("Android/data") })
-                }
+
             }
 
             // Breadcrumbs
-            BreadcrumbBar(currentPath = currentPath, onNavigate = onNavigate)
+            BreadcrumbBar(currentPath = currentPath, rootPath = internalStoragePath, onNavigate = onNavigate)
 
             OutlinedTextField(
                 value = searchQuery,
@@ -342,36 +340,41 @@ fun BuiltInFileBrowserSheet(
 @Composable
 private fun BreadcrumbBar(
     currentPath: String,
+    rootPath: String,
     onNavigate: (String) -> Unit
 ) {
-    val parts = currentPath.split("/").filter { it.isNotEmpty() }
+    val rootNorm = rootPath.trimEnd('/')
+    val curNorm = currentPath.trimEnd('/')
+    val relative = if (curNorm.startsWith(rootNorm)) curNorm.removePrefix(rootNorm).trimStart('/') else ""
+    val parts = relative.split("/").filter { it.isNotEmpty() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "/",
+            text = "内部存储",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
-                .clickable { onNavigate("/") }
-                .padding(horizontal = 4.dp, vertical = 2.dp)
+                .clickable { onNavigate(rootNorm) }
+                .padding(horizontal = 4.dp, vertical = 4.dp)
         )
-        var accum = ""
+        var acc = rootNorm
         parts.forEach { part ->
-            accum += "/$part"
-            val target = accum
-            Text(" > ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            acc = "$acc/$part"
+            val target = acc
+            Text(" / ", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 text = part,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable { onNavigate(target) }
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
             )
         }
     }

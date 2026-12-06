@@ -68,6 +68,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.domain.model.PickerMode
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.ui.screen.repos.CreateRepositoryDialog
+import starx.app.gitdesk.ui.screen.tasks.TasksContent
+import starx.app.gitdesk.ui.screen.tasks.TasksViewModel
+import androidx.compose.runtime.mutableIntStateOf
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,10 +78,11 @@ fun PushScreen(
     incomingFileUri: Uri? = null,
     onIncomingFileConsumed: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
-    viewModel: PushViewModel = hiltViewModel()
+    viewModel: PushViewModel = hiltViewModel(),
+    tasksViewModel: TasksViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val recentSources by viewModel.recentSources.collectAsStateWithLifecycle()
+    var pushSectionTab by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
     LaunchedEffect(incomingFileUri) {
@@ -103,18 +107,22 @@ fun PushScreen(
     val notificationPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
-        viewModel.startAtomicPush(onStarted = onNavigateToTasks)
+        viewModel.startAtomicPush(onStarted = { pushSectionTab = 1; onNavigateToTasks() })
     }
 
-    BackHandler(enabled = state.wizardStep == PushWizardStep.TARGET_AND_DIFF) {
-        viewModel.backToPreview()
+    BackHandler(enabled = pushSectionTab == 1 || state.wizardStep == PushWizardStep.TARGET_AND_DIFF) {
+        if (pushSectionTab == 1) {
+            pushSectionTab = 0
+        } else {
+            viewModel.backToPreview()
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
                 Text(
-                    text = if (state.wizardStep == PushWizardStep.SOURCE_AND_PREVIEW) "发布与同步" else "配置目标仓库",
+                    text = when { pushSectionTab == 1 -> "推送任务"; state.wizardStep == PushWizardStep.SOURCE_AND_PREVIEW -> "发布与同步"; else -> "配置目标仓库" },
                     fontWeight = FontWeight.SemiBold
                 )
             },
@@ -134,10 +142,34 @@ fun PushScreen(
             }
         )
 
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+        ) {
+            SegmentedButton(
+                selected = pushSectionTab == 0,
+                onClick = { pushSectionTab = 0 },
+                shape = SegmentedButtonDefaults.itemShape(0, 2)
+            ) {
+                Text("发布与同步")
+            }
+            SegmentedButton(
+                selected = pushSectionTab == 1,
+                onClick = { pushSectionTab = 1 },
+                shape = SegmentedButtonDefaults.itemShape(1, 2)
+            ) {
+                Text("推送任务")
+            }
+        }
+
         if (state.isPreparing || state.isAnalyzingDiff) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
+        if (pushSectionTab == 1) {
+            TasksContent(viewModel = tasksViewModel)
+        } else
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -196,37 +228,11 @@ fun PushScreen(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("打开内置文件管理器（支持多选 / Root）")
+                            Text("打开内置文件管理器（支持多选）")
                         }
                     }
 
-                    if (recentSources.isNotEmpty()) {
-                        Text("最近选择", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                        recentSources.forEach { record ->
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.openRecentSource(record) }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(record.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                        Text(
-                                            text = if (record.isSafUri) "SAF 持久化路径" else record.uriOrPath,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+
                 } else {
                     FileTreePreviewSection(
                         workspace = state.workspace!!,
@@ -262,7 +268,7 @@ fun PushScreen(
                         ) {
                             notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } else {
-                            viewModel.startAtomicPush(onStarted = onNavigateToTasks)
+                            viewModel.startAtomicPush(onStarted = { pushSectionTab = 1; onNavigateToTasks() })
                         }
                     }
                 )

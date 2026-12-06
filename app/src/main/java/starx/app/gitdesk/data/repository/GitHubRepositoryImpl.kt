@@ -1513,7 +1513,7 @@ class GitHubRepositoryImpl @Inject constructor(
                     throw IllegalStateException(parseError(resp, "获取 Job 全文日志失败"))
                 }
                 val raw = resp.body()?.string().orEmpty()
-                val cleaned = raw.replace(Regex("\u001B\[[;\d]*[ -/]*[@-~]"), "")
+                val cleaned = raw.replace(Regex("""\u001B\[[;\d]*[ -/]*[@-~]"""), "")
                 val lines = cleaned.lines()
                 if (lines.size > 3000) {
                     "（日志共 ${lines.size} 行，仅展示最后 3000 行）\n" + lines.takeLast(3000).joinToString("\n")
