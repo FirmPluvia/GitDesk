@@ -820,7 +820,7 @@ class RepoDetailViewModel @Inject constructor(
                             actionMessage = if (nextState == "closed") "已关闭 PR #${pr.number}" else "已重新打开 PR #${pr.number}"
                         )
                     }
-                    loadPullRequests(repo, _uiState.value.prFilterState)
+                    loadPullRequests()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "更新 PR 状态失败") } }
             )
