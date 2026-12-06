@@ -57,7 +57,8 @@
   - 多仓库批量 Secrets / Variables 同步。
 - [ ] **更强的手机端轻量开发与推送**
   - 本地推送增量变更对比（仅上传改动文件）+ 保存「本地目录 ↔ 远程仓库」一键同步预设。
-  - 接入自定义 LLM API 辅助：一键生成 Commit Message、总结 PR Diff、解读 Actions 报错日志、翻译英文 README。
+- [x] **AI 辅助工作流（OpenAI / DeepSeek / Gemini 兼容 API）**
+  - 加密保存自定义 Base URL / API Key / Model 与连通性测试；支持一键生成 Commit Message、总结 PR Diff、诊断 Actions 报错日志、摘要或翻译 README。
 - [ ] **系统级体验打磨**
   - 桌面小组件增加未读通知数、最近 CI 状态与快捷推送入口。
   - 平板/折叠屏双栏自适应布局。

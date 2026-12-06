@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoCommitSummary
 import starx.app.gitdesk.domain.model.RepoFileContent
@@ -75,7 +76,8 @@ data class CodeBrowserUiState(
 class CodeBrowserViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
     private val uiPreferencesStorage: UiPreferencesStorage,
-    private val offlineCacheStorage: OfflineCacheStorage
+    private val offlineCacheStorage: OfflineCacheStorage,
+    private val aiAssistantClient: AiAssistantClient
 ) : ViewModel() {
 
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
@@ -408,6 +410,19 @@ class CodeBrowserViewModel @Inject constructor(
 
     fun appendIndent() {
         updateEditedContent(_uiState.value.editedContent + "    ")
+    }
+
+    fun generateAiCommitMessage(onResult: (Result<String>) -> Unit) {
+        val state = _uiState.value
+        val file = state.openFile ?: return
+        viewModelScope.launch {
+            val res = aiAssistantClient.generateCommitMessage(
+                filePath = file.path,
+                oldContent = file.textContent.orEmpty(),
+                newContent = state.editedContent
+            )
+            onResult(res)
+        }
     }
 
     fun commitFileChanges(commitMessage: String) {

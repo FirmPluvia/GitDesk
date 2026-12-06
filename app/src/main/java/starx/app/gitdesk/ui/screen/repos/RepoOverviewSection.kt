@@ -123,6 +123,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.data.remote.ReadmeAiMode
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.ReleaseApkBehavior
 import starx.app.gitdesk.domain.model.OverviewItemId
@@ -159,7 +160,8 @@ internal fun OverviewTabContent(
     onOpenCommunity: (Int) -> Unit,
     isDownloadingSourceZip: Boolean,
     onDownloadSourceZip: () -> Unit,
-    onOpenDiscussions: () -> Unit
+    onOpenDiscussions: () -> Unit,
+    onAiReadme: (ReadmeAiMode) -> Unit = {}
 ) {
     val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
         uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
@@ -269,8 +271,27 @@ internal fun OverviewTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("README.md", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    if (isLoading || isParsingReadme) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        if (!isLoading && !isParsingReadme && !readmeText.isNullOrBlank()) {
+                            TextButton(
+                                onClick = { onAiReadme(ReadmeAiMode.SUMMARIZE) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text("AI 摘要", style = MaterialTheme.typography.labelSmall)
+                            }
+                            TextButton(
+                                onClick = { onAiReadme(ReadmeAiMode.TRANSLATE_ZH) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text("AI 翻译", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (isLoading || isParsingReadme) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        }
                     }
                 }
             }

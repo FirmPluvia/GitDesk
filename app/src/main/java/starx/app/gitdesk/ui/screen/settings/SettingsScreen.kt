@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
@@ -103,6 +104,7 @@ fun SettingsScreen(
     var showGistsSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
+    var showAiSettingsSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCacheSize()
@@ -236,6 +238,29 @@ fun SettingsScreen(
             }
 
             Text(strings["settings.section_ui"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAiSettingsSheet = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("AI 辅助设置", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "配置自定义 OpenAI / DeepSeek / Gemini API：日志诊断、README 摘要翻译、Commit 与 PR 总结",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
 
             Card(
                 modifier = Modifier
@@ -571,6 +596,10 @@ fun SettingsScreen(
             viewModel = gistsViewModel,
             onDismiss = { showGistsSheet = false }
         )
+    }
+
+    if (showAiSettingsSheet) {
+        AiSettingsSheet(onDismiss = { showAiSettingsSheet = false })
     }
 
     if (showAboutSheet) {

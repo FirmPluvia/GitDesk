@@ -44,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Article
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.CompareArrows
@@ -1016,16 +1017,57 @@ fun CodeBrowserSheet(
 
     if (showCommitDialog && state.openFile != null) {
         var msg by remember { mutableStateOf("chore: update ${state.openFile!!.name}") }
+        var isGeneratingAiMsg by remember { mutableStateOf(false) }
+        var aiMsgError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showCommitDialog = false },
             title = { Text("提交文件更改") },
             text = {
-                OutlinedTextField(
-                    value = msg,
-                    onValueChange = { msg = it },
-                    label = { Text("Commit Message") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = msg,
+                        onValueChange = { msg = it },
+                        label = { Text("Commit Message") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                isGeneratingAiMsg = true
+                                aiMsgError = null
+                                viewModel.generateAiCommitMessage { res ->
+                                    isGeneratingAiMsg = false
+                                    res.fold(
+                                        onSuccess = { generated -> msg = generated },
+                                        onFailure = { err -> aiMsgError = err.message ?: "生成失败" }
+                                    )
+                                }
+                            },
+                            enabled = !isGeneratingAiMsg
+                        ) {
+                            if (isGeneratingAiMsg) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("AI 生成中…")
+                            } else {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("AI 生成提交信息")
+                            }
+                        }
+                    }
+                    if (!aiMsgError.isNullOrBlank()) {
+                        Text(
+                            text = aiMsgError!!,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             },
             confirmButton = {
                 Button(onClick = {

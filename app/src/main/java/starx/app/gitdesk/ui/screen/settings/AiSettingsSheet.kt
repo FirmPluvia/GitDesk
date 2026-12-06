@@ -1,0 +1,309 @@
+package starx.app.gitdesk.ui.screen.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.AiAssistantConfig
+import starx.app.gitdesk.data.local.AiAssistantStorage
+import starx.app.gitdesk.data.remote.AiAssistantClient
+import starx.app.gitdesk.ui.components.AppModalBottomSheet
+import javax.inject.Inject
+
+@HiltViewModel
+class AiSettingsViewModel @Inject constructor(
+    private val storage: AiAssistantStorage,
+    private val client: AiAssistantClient
+) : ViewModel() {
+
+    val config: StateFlow<AiAssistantConfig> = storage.config
+
+    private val _isTesting = MutableStateFlow(false)
+    val isTesting: StateFlow<Boolean> = _isTesting.asStateFlow()
+
+    private val _statusMessage = MutableStateFlow<String?>(null)
+    val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
+
+    private val _isError = MutableStateFlow(false)
+    val isError: StateFlow<Boolean> = _isError.asStateFlow()
+
+    fun save(config: AiAssistantConfig) {
+        storage.saveConfig(config)
+        _isError.value = false
+        _statusMessage.value = "AI 配置已加密保存"
+    }
+
+    fun testConnection(draftConfig: AiAssistantConfig) {
+        viewModelScope.launch {
+            _isTesting.value = true
+            _statusMessage.value = null
+            _isError.value = false
+            client.testConnection(draftConfig).fold(
+                onSuccess = { reply ->
+                    _isTesting.value = false
+                    _isError.value = false
+                    _statusMessage.value = "连接成功！模型响应：$reply"
+                },
+                onFailure = { err ->
+                    _isTesting.value = false
+                    _isError.value = true
+                    _statusMessage.value = err.message ?: "连接失败"
+                }
+            )
+        }
+    }
+
+    fun clearStatus() {
+        _statusMessage.value = null
+    }
+}
+
+private data class AiProviderPreset(
+    val label: String,
+    val baseUrl: String,
+    val model: String
+)
+
+private val aiPresets = listOf(
+    AiProviderPreset("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
+    AiProviderPreset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
+    AiProviderPreset("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
+    AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini")
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun AiSettingsSheet(
+    onDismiss: () -> Unit,
+    viewModel: AiSettingsViewModel = hiltViewModel()
+) {
+    val savedConfig by viewModel.config.collectAsStateWithLifecycle()
+    val isTesting by viewModel.isTesting.collectAsStateWithLifecycle()
+    val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val isError by viewModel.isError.collectAsStateWithLifecycle()
+
+    var enabled by remember(savedConfig) { mutableStateOf(savedConfig.enabled) }
+    var baseUrl by remember(savedConfig) { mutableStateOf(savedConfig.baseUrl) }
+    var apiKey by remember(savedConfig) { mutableStateOf(savedConfig.apiKey) }
+    var model by remember(savedConfig) { mutableStateOf(savedConfig.model) }
+    var showKey by remember { mutableStateOf(false) }
+
+    AppModalBottomSheet(onDismissRequest = {
+        viewModel.clearStatus()
+        onDismiss()
+    }) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
+                title = {
+                    Text(
+                        text = "AI 辅助设置",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = {
+                        viewModel.clearStatus()
+                        onDismiss()
+                    }) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                    }
+                }
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("启用 AI 辅助工作流", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = "支持 Actions 报错诊断、README 摘要/翻译、Commit Message 生成与 PR Diff 总结",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(checked = enabled, onCheckedChange = { enabled = it })
+                    }
+                }
+
+                Text("快捷预设（OpenAI 兼容接口）", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    aiPresets.forEach { preset ->
+                        AssistChip(
+                            onClick = {
+                                baseUrl = preset.baseUrl
+                                model = preset.model
+                                enabled = true
+                            },
+                            leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            label = { Text(preset.label) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = baseUrl,
+                    onValueChange = { baseUrl = it },
+                    label = { Text("API Base URL") },
+                    placeholder = { Text("https://api.openai.com/v1") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    label = { Text("API Key（本地 AES-256 加密存储）") },
+                    singleLine = true,
+                    visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showKey = !showKey }) {
+                            Icon(
+                                imageVector = if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (showKey) "隐藏密钥" else "显示密钥"
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = model,
+                    onValueChange = { model = it },
+                    label = { Text("模型名称 (Model)") },
+                    placeholder = { Text("gpt-4o-mini / deepseek-chat / gemini-2.5-flash") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (!statusMessage.isNullOrBlank()) {
+                    Text(
+                        text = statusMessage!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            viewModel.testConnection(
+                                AiAssistantConfig(
+                                    enabled = true,
+                                    baseUrl = baseUrl,
+                                    apiKey = apiKey,
+                                    model = model
+                                )
+                            )
+                        },
+                        enabled = !isTesting && baseUrl.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        if (isTesting) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+                        Text(if (isTesting) "测试中…" else "测试连接")
+                    }
+
+                    Button(
+                        onClick = {
+                            viewModel.save(
+                                AiAssistantConfig(
+                                    enabled = enabled,
+                                    baseUrl = baseUrl,
+                                    apiKey = apiKey,
+                                    model = model
+                                )
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("保存配置")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "提示：所有 AI 请求直接由本机发往你填写的 API 端点，不会附带 GitHub Token。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}

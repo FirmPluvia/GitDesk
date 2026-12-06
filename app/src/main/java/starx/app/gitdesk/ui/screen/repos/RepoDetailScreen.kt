@@ -39,6 +39,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -135,6 +136,8 @@ import starx.app.gitdesk.domain.model.RepoRelease
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
+import starx.app.gitdesk.ui.components.AiResultSheet
+import starx.app.gitdesk.ui.components.AiTaskViewModel
 import starx.app.gitdesk.ui.components.MarkdownEditorField
 import starx.app.gitdesk.ui.components.MarkdownText
 import starx.app.gitdesk.ui.components.MdBlock
@@ -155,10 +158,12 @@ fun RepoDetailScreen(
     onOpenSecrets: (repo: GitHubRepo) -> Unit = {},
     viewModel: RepoDetailViewModel = hiltViewModel(),
     userProfileViewModel: UserProfileViewModel = hiltViewModel(),
-    discussionsViewModel: RepoDiscussionsViewModel = hiltViewModel()
+    discussionsViewModel: RepoDiscussionsViewModel = hiltViewModel(),
+    aiTaskViewModel: AiTaskViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
+    val aiState by aiTaskViewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalStrings.current
     val repo = state.repo ?: return
     var branchMenuExpanded by remember { mutableStateOf(false) }
@@ -498,6 +503,11 @@ fun RepoDetailScreen(
                         onOpenDiscussions = {
                             discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
                             showDiscussionsSheet = true
+                        },
+                        onAiReadme = { mode ->
+                            state.readmeText?.takeIf { it.isNotBlank() }?.let { md ->
+                                aiTaskViewModel.processReadme(repo.fullName, md, mode)
+                            }
                         }
                     )
                     RepoTabId.COMMITS -> CommitsTabContent(
@@ -574,6 +584,11 @@ fun RepoDetailScreen(
                             onOpenDiscussions = {
                                 discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
                                 showDiscussionsSheet = true
+                            },
+                            onAiReadme = { mode ->
+                                state.readmeText?.takeIf { it.isNotBlank() }?.let { md ->
+                                    aiTaskViewModel.processReadme(repo.fullName, md, mode)
+                                }
                             }
                         )
                         RepoTabId.COMMITS -> CommitsTabContent(
@@ -879,6 +894,12 @@ fun RepoDetailScreen(
             onReactComment = viewModel::addCommentReaction,
             onTogglePrState = { viewModel.togglePrState(pr) },
             onMerge = { method -> viewModel.mergePr(pr, method) },
+            onAiSummarizePr = { targetPr, files ->
+                val summary = files.joinToString("\n\n") { f ->
+                    "File: ${f.filename} (+${f.additions}/-${f.deletions})\n${f.patch.orEmpty().take(1500)}"
+                }
+                aiTaskViewModel.summarizePrDiff("#${targetPr.number} ${targetPr.title}", summary)
+            },
             onDismiss = viewModel::dismissPrDetail
         )
     }
@@ -942,6 +963,17 @@ fun RepoDetailScreen(
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = {
+                                aiTaskViewModel.diagnoseActionsLog(
+                                    jobTitle = state.viewingJobLogTitle ?: "Job",
+                                    fullLog = state.viewingJobFullLog.orEmpty()
+                                )
+                            },
+                            enabled = !state.isLoadingJobFullLog && !state.viewingJobFullLog.isNullOrBlank()
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "AI 诊断日志", tint = MaterialTheme.colorScheme.primary)
+                        }
                         IconButton(
                             onClick = { clipboard.setText(AnnotatedString(logLines.joinToString("\n"))) },
                             enabled = !state.isLoadingJobFullLog && logLines.isNotEmpty()
@@ -1037,6 +1069,11 @@ fun RepoDetailScreen(
             }
         }
     }
+
+    AiResultSheet(
+        state = aiState,
+        onDismiss = aiTaskViewModel::dismiss
+    )
 }
 
 
@@ -1079,6 +1116,7 @@ private fun CommitsTabContent(
             }
         }
     }
+
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1198,6 +1236,7 @@ private fun ChangedFileDiffCard(file: RepoChangedFile) {
             }
         }
     }
+
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -1295,6 +1334,7 @@ private fun IssuesTabContent(
             }
         }
     }
+
 }
 
 @Composable
@@ -1352,6 +1392,7 @@ private fun PullRequestsTabContent(
             }
         }
     }
+
 }
 
 
@@ -1489,6 +1530,7 @@ private fun PullRequestDetailSheet(
     onReactComment: (Long, String) -> Unit,
     onTogglePrState: () -> Unit,
     onMerge: (String) -> Unit,
+    onAiSummarizePr: (RepoPullRequest, List<RepoChangedFile>) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
     var replyText by remember { mutableStateOf("") }
@@ -1553,7 +1595,21 @@ private fun PullRequestDetailSheet(
 
             if (files.isNotEmpty()) {
                 HorizontalDivider()
-                Text("变更文件 (${files.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("变更文件 (${files.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    TextButton(
+                        onClick = { onAiSummarizePr(pr, files) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("AI 总结 Diff", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
                 files.forEach { file ->
                     ChangedFileDiffCard(file = file)
                 }
