@@ -1450,7 +1450,7 @@ class GitHubRepositoryImpl @Inject constructor(
                 authorLogin = dto.user.login,
                 headBranch = dto.head.ref,
                 baseBranch = dto.base.ref,
-                merged = dto.merged,
+                isMerged = dto.merged,
                 mergeable = dto.mergeable,
                 additions = dto.additions,
                 deletions = dto.deletions,
