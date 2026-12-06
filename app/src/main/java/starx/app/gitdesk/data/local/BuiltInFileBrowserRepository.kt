@@ -1,10 +1,10 @@
 package starx.app.gitdesk.data.local
 
 import android.os.Environment
-import starx.app.gitdesk.domain.model.BrowserEntry
-import starx.app.gitdesk.domain.model.FileSortOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import starx.app.gitdesk.domain.model.BrowserEntry
+import starx.app.gitdesk.domain.model.FileSortOrder
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -12,9 +12,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class BuiltInFileBrowserRepository @Inject constructor(
-    private val rootFileManager: RootFileManager
-) {
+class BuiltInFileBrowserRepository @Inject constructor() {
+
     fun getInternalStoragePath(): String = Environment.getExternalStorageDirectory().absolutePath
 
     fun getDownloadPath(): String =
@@ -22,7 +21,6 @@ class BuiltInFileBrowserRepository @Inject constructor(
 
     suspend fun listDirectory(
         path: String,
-        useRoot: Boolean,
         showHidden: Boolean,
         sortOrder: FileSortOrder,
         query: String
@@ -30,7 +28,7 @@ class BuiltInFileBrowserRepository @Inject constructor(
         val dir = File(path)
         val canReadNormally = dir.exists() && dir.isDirectory && dir.canRead() && dir.listFiles() != null
 
-        val rawResult = if (canReadNormally && !isRestrictedAndroidDataPath(path)) {
+        val rawResult = if (canReadNormally) {
             runCatching {
                 (dir.listFiles() ?: emptyArray()).map { file ->
                     BrowserEntry(
@@ -44,8 +42,6 @@ class BuiltInFileBrowserRepository @Inject constructor(
                     )
                 }
             }
-        } else if (useRoot) {
-            rootFileManager.listDirectory(path)
         } else {
             Result.failure(SecurityException("无法读取目录，请授予“所有文件访问权限”"))
         }
@@ -58,27 +54,15 @@ class BuiltInFileBrowserRepository @Inject constructor(
         }
     }
 
-    suspend fun copyPathsToStaging(paths: List<String>, targetDir: File, useRoot: Boolean): Result<Unit> =
+    suspend fun copyPathsToStaging(paths: List<String>, targetDir: File): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val normalPaths = mutableListOf<String>()
-                val rootPaths = mutableListOf<String>()
                 for (p in paths) {
-                    val f = File(p)
-                    if (f.exists() && f.canRead() && !isRestrictedAndroidDataPath(p)) {
-                        normalPaths.add(p)
-                    } else if (useRoot) {
-                        rootPaths.add(p)
-                    } else {
+                    val src = File(p)
+                    if (!src.exists() || !src.canRead()) {
                         throw SecurityException("无权限读取: $p")
                     }
-                }
-                for (p in normalPaths) {
-                    val src = File(p)
                     copyNormalRecursive(src, File(targetDir, src.name))
-                }
-                if (rootPaths.isNotEmpty()) {
-                    rootFileManager.copyToStaging(rootPaths, targetDir).getOrThrow()
                 }
             }
         }
@@ -86,30 +70,25 @@ class BuiltInFileBrowserRepository @Inject constructor(
     private fun copyNormalRecursive(src: File, dst: File) {
         if (src.isDirectory) {
             if (!dst.exists()) dst.mkdirs()
-            val children = src.listFiles() ?: return
-            for (child in children) {
+            src.listFiles()?.forEach { child ->
                 copyNormalRecursive(child, File(dst, child.name))
             }
         } else {
-            dst.parentFile?.let { if (!it.exists()) it.mkdirs() }
+            dst.parentFile?.mkdirs()
             FileInputStream(src).use { input ->
                 FileOutputStream(dst).use { output ->
-                    input.copyTo(output, bufferSize = 64 * 1024)
+                    input.copyTo(output)
                 }
             }
         }
-    }
-
-    private fun isRestrictedAndroidDataPath(path: String): Boolean {
-        return path.contains("/Android/data") || path.contains("/Android/obb") || path.startsWith("/data/")
     }
 
     private fun buildComparator(order: FileSortOrder): Comparator<BrowserEntry> {
         val dirFirst = compareByDescending<BrowserEntry> { it.isDirectory }
         return when (order) {
             FileSortOrder.NAME_ASC -> dirFirst.thenBy { it.name.lowercase() }
-            FileSortOrder.SIZE_DESC -> dirFirst.thenByDescending { it.sizeBytes }.thenBy { it.name.lowercase() }
-            FileSortOrder.DATE_DESC -> dirFirst.thenByDescending { it.lastModifiedMs }.thenBy { it.name.lowercase() }
+            FileSortOrder.MODIFIED_DESC -> dirFirst.thenByDescending { it.lastModifiedMs }
+            FileSortOrder.SIZE_DESC -> dirFirst.thenByDescending { it.sizeBytes }
         }
     }
 }

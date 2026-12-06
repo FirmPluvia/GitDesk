@@ -25,6 +25,7 @@ import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
 import starx.app.gitdesk.domain.model.RepoWorkflowJob
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
+import starx.app.gitdesk.domain.repository.AuthRepository
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,6 +37,7 @@ import javax.inject.Inject
 
 data class RepoDetailUiState(
     val repo: GitHubRepo? = null,
+    val isOwner: Boolean = false,
     val selectedTab: RepoTabId = RepoTabId.OVERVIEW,
     val activeBranch: String = "main",
     val branches: List<RepoBranch> = emptyList(),
@@ -105,6 +107,7 @@ data class RepoDetailUiState(
 @HiltViewModel
 class RepoDetailViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
+    private val authRepository: AuthRepository,
     private val uiPreferencesStorage: UiPreferencesStorage,
     private val offlineCacheStorage: OfflineCacheStorage
 ) : ViewModel() {
@@ -127,8 +130,11 @@ class RepoDetailViewModel @Inject constructor(
         val firstVisibleTab = initialTab
             ?: cfg.repoTabOrder.firstOrNull { !cfg.hiddenRepoTabs.contains(it) }
             ?: RepoTabId.OVERVIEW
+        val currentLogin = authRepository.activeAccount.value?.login
+        val ownerMatch = !currentLogin.isNullOrBlank() && repo.ownerLogin.equals(currentLogin, ignoreCase = true)
         _uiState.value = RepoDetailUiState(
             repo = repo,
+            isOwner = ownerMatch,
             selectedTab = firstVisibleTab,
             activeBranch = repo.defaultBranch,
             isLoadingOverview = true

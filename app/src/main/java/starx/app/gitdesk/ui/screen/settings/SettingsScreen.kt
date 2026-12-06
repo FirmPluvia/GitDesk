@@ -67,8 +67,6 @@ fun SettingsScreen(
     val activeAccount by viewModel.activeAccount.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
     val pickerMode by viewModel.pickerMode.collectAsStateWithLifecycle()
-    val rootEnabled by viewModel.rootEnabled.collectAsStateWithLifecycle()
-    val rootStatusMessage by viewModel.rootStatusMessage.collectAsStateWithLifecycle()
     val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
     val secretTemplates by viewModel.secretTemplates.collectAsStateWithLifecycle()
 

@@ -83,7 +83,6 @@ fun BuiltInFileBrowserSheet(
     showHidden: Boolean,
     sortOrder: FileSortOrder,
     searchQuery: String,
-    isRootEnabled: Boolean,
     isLoading: Boolean,
     errorMessage: String?,
     internalStoragePath: String,

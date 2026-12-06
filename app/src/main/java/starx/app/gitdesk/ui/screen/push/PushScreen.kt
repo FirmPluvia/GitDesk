@@ -284,7 +284,6 @@ fun PushScreen(
             showHidden = state.showHiddenFiles,
             sortOrder = state.sortOrder,
             searchQuery = state.browserSearchQuery,
-            isRootEnabled = state.isRootEnabled,
             isLoading = state.isLoadingBrowser,
             errorMessage = state.browserError,
             internalStoragePath = viewModel.internalStoragePath,

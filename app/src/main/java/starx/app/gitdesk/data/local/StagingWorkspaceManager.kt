@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import starx.app.gitdesk.domain.model.PreparedWorkspace
 import starx.app.gitdesk.domain.model.RawStagedFile
-import starx.app.gitdesk.domain.model.RecentSourceRecord
 import starx.app.gitdesk.domain.model.WorkspaceSourceType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -20,8 +19,7 @@ class StagingWorkspaceManager @Inject constructor(
     private val safFileManager: SafFileManager,
     private val builtInBrowserRepo: BuiltInFileBrowserRepository,
     private val archiveExtractor: ArchiveExtractor,
-    private val gitIgnoreMatcher: GitIgnoreMatcher,
-    private val recentSourceStorage: RecentSourceStorage
+    private val gitIgnoreMatcher: GitIgnoreMatcher
 ) {
     private val stagingRoot: File
         get() = File(context.cacheDir, "gitdesk_staging").apply { if (!exists()) mkdirs() }
@@ -30,14 +28,6 @@ class StagingWorkspaceManager @Inject constructor(
         safFileManager.persistTreePermission(treeUri)
         val sessionDir = createSessionDir()
         safFileManager.copyTreeToDir(treeUri, sessionDir).map { name ->
-            recentSourceStorage.addRecord(
-                RecentSourceRecord(
-                    uriOrPath = treeUri.toString(),
-                    displayName = name,
-                    isSafUri = true,
-                    isArchive = false
-                )
-            )
             buildWorkspace(sessionDir, name, WorkspaceSourceType.FOLDER)
         }
     }
@@ -52,14 +42,6 @@ class StagingWorkspaceManager @Inject constructor(
             }
             archiveExtractor.extract(copiedArchive, extractDir).getOrThrow()
             archiveTempDir.deleteRecursively()
-            recentSourceStorage.addRecord(
-                RecentSourceRecord(
-                    uriOrPath = fileUri.toString(),
-                    displayName = copiedArchive.name,
-                    isSafUri = true,
-                    isArchive = true
-                )
-            )
             buildWorkspace(extractDir, copiedArchive.name, WorkspaceSourceType.ARCHIVE)
         }.onFailure {
             archiveTempDir.deleteRecursively()
@@ -67,7 +49,7 @@ class StagingWorkspaceManager @Inject constructor(
         }
     }
 
-    suspend fun prepareFromBuiltInPaths(paths: List<String>, useRoot: Boolean): Result<PreparedWorkspace> =
+    suspend fun prepareFromBuiltInPaths(paths: List<String>): Result<PreparedWorkspace> =
         withContext(Dispatchers.IO) {
             if (paths.isEmpty()) return@withContext Result.failure(IllegalArgumentException("未选择任何文件或目录"))
             val singleFile = if (paths.size == 1) File(paths.first()) else null
@@ -75,18 +57,10 @@ class StagingWorkspaceManager @Inject constructor(
                 val archiveTempDir = createSessionDir("archive_tmp")
                 val extractDir = createSessionDir()
                 return@withContext runCatching {
-                    builtInBrowserRepo.copyPathsToStaging(paths, archiveTempDir, useRoot).getOrThrow()
+                    builtInBrowserRepo.copyPathsToStaging(paths, archiveTempDir).getOrThrow()
                     val stagedArchive = File(archiveTempDir, singleFile.name)
                     archiveExtractor.extract(stagedArchive, extractDir).getOrThrow()
                     archiveTempDir.deleteRecursively()
-                    recentSourceStorage.addRecord(
-                        RecentSourceRecord(
-                            uriOrPath = singleFile.absolutePath,
-                            displayName = singleFile.name,
-                            isSafUri = false,
-                            isArchive = true
-                        )
-                    )
                     buildWorkspace(extractDir, singleFile.name, WorkspaceSourceType.ARCHIVE)
                 }.onFailure {
                     archiveTempDir.deleteRecursively()
@@ -96,22 +70,12 @@ class StagingWorkspaceManager @Inject constructor(
 
             val sessionDir = createSessionDir()
             runCatching {
-                builtInBrowserRepo.copyPathsToStaging(paths, sessionDir, useRoot).getOrThrow()
+                builtInBrowserRepo.copyPathsToStaging(paths, sessionDir).getOrThrow()
                 val sourceName = if (paths.size == 1) File(paths.first()).name else "已选 ${paths.size} 项"
                 val type = if (paths.size == 1 && File(paths.first()).isDirectory) {
                     WorkspaceSourceType.FOLDER
                 } else {
                     WorkspaceSourceType.MULTI_SELECT
-                }
-                if (paths.size == 1) {
-                    recentSourceStorage.addRecord(
-                        RecentSourceRecord(
-                            uriOrPath = paths.first(),
-                            displayName = sourceName,
-                            isSafUri = false,
-                            isArchive = false
-                        )
-                    )
                 }
                 buildWorkspace(sessionDir, sourceName, type)
             }.onFailure {

@@ -2,7 +2,6 @@ package starx.app.gitdesk.ui.screen.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import starx.app.gitdesk.data.local.RootFileManager
 import starx.app.gitdesk.data.local.StagingWorkspaceManager
 import starx.app.gitdesk.data.local.SecretTemplateStorage
 import starx.app.gitdesk.data.local.TokenStorage
@@ -28,7 +27,6 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val tokenStorage: TokenStorage,
-    private val rootFileManager: RootFileManager,
     private val stagingManager: StagingWorkspaceManager,
     private val uiPreferencesStorage: UiPreferencesStorage,
     private val secretTemplateStorage: SecretTemplateStorage,
@@ -48,11 +46,6 @@ class SettingsViewModel @Inject constructor(
     private val _pickerMode = MutableStateFlow(tokenStorage.getDefaultPickerMode())
     val pickerMode: StateFlow<String> = _pickerMode.asStateFlow()
 
-    private val _rootEnabled = MutableStateFlow(tokenStorage.isRootEnabled())
-    val rootEnabled: StateFlow<Boolean> = _rootEnabled.asStateFlow()
-
-    private val _rootStatusMessage = MutableStateFlow<String?>(null)
-    val rootStatusMessage: StateFlow<String?> = _rootStatusMessage.asStateFlow()
 
     private val _cacheSizeBytes = MutableStateFlow(stagingManager.getCacheSizeBytes())
     val cacheSizeBytes: StateFlow<Long> = _cacheSizeBytes.asStateFlow()
@@ -92,22 +85,6 @@ class SettingsViewModel @Inject constructor(
     fun setPickerMode(mode: String) {
         tokenStorage.setDefaultPickerMode(mode)
         _pickerMode.value = mode
-    }
-
-    fun setRootEnabled(enabled: Boolean) {
-        if (!enabled) {
-            tokenStorage.setRootEnabled(false)
-            _rootEnabled.value = false
-            _rootStatusMessage.value = null
-            return
-        }
-        viewModelScope.launch {
-            _rootStatusMessage.value = "正在检测 Root 权限…"
-            val granted = rootFileManager.checkRootAccess()
-            tokenStorage.setRootEnabled(granted)
-            _rootEnabled.value = granted
-            _rootStatusMessage.value = if (granted) "已获得 Root 权限 (libsu)" else "未检测到 Root 权限或被拒绝"
-        }
     }
 
     fun refreshCacheSize() {

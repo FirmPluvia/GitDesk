@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.BuiltInFileBrowserRepository
-import starx.app.gitdesk.data.local.RecentSourceStorage
 import starx.app.gitdesk.data.local.StagingWorkspaceManager
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
@@ -17,7 +16,6 @@ import starx.app.gitdesk.domain.model.PickerMode
 import starx.app.gitdesk.domain.model.PreparedWorkspace
 import starx.app.gitdesk.domain.model.PushDiffSummary
 import starx.app.gitdesk.domain.model.PushRequest
-import starx.app.gitdesk.domain.model.RecentSourceRecord
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.domain.repository.GitHubRepository
@@ -54,7 +52,6 @@ data class PushUiState(
     val browserSearchQuery: String = "",
     val isLoadingBrowser: Boolean = false,
     val browserError: String? = null,
-    val isRootEnabled: Boolean = false,
     // Target repo & sync config (Stage 3 + 4)
     val repos: List<GitHubRepo> = emptyList(),
     val isLoadingRepos: Boolean = false,
@@ -82,12 +79,9 @@ class PushViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
     private val syncEngine: GitSyncEngine,
     private val pushTaskManager: PushTaskManager,
-    uiPreferencesStorage: UiPreferencesStorage,
-    recentSourceStorage: RecentSourceStorage
+    uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
 
-    val recentSources: StateFlow<List<RecentSourceRecord>> = recentSourceStorage.recentSources
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val internalStoragePath: String = browserRepo.getInternalStoragePath()
     val downloadPath: String = browserRepo.getDownloadPath()
@@ -100,7 +94,6 @@ class PushViewModel @Inject constructor(
                 PickerMode.SAF
             },
             browserPath = browserRepo.getInternalStoragePath(),
-            isRootEnabled = tokenStorage.isRootEnabled(),
             strategy = uiPreferencesStorage.getDefaultSyncStrategy()
         )
     )
@@ -131,12 +124,10 @@ class PushViewModel @Inject constructor(
     }
 
     fun openBuiltInBrowser() {
-        val rootEnabled = tokenStorage.isRootEnabled()
         _uiState.update {
             it.copy(
                 showBrowserSheet = true,
-                selectedBrowserPaths = emptySet(),
-                isRootEnabled = rootEnabled
+                selectedBrowserPaths = emptySet()
             )
         }
         loadBrowserDirectory(_uiState.value.browserPath)
@@ -152,7 +143,6 @@ class PushViewModel @Inject constructor(
             val state = _uiState.value
             browserRepo.listDirectory(
                 path = path,
-                useRoot = state.isRootEnabled,
                 showHidden = state.showHiddenFiles,
                 sortOrder = state.sortOrder,
                 query = state.browserSearchQuery
@@ -192,31 +182,12 @@ class PushViewModel @Inject constructor(
 
     fun confirmBuiltInSelection() {
         val paths = _uiState.value.selectedBrowserPaths.toList()
-        val useRoot = _uiState.value.isRootEnabled
         _uiState.update { it.copy(showBrowserSheet = false, isPreparing = true, errorMessage = null) }
         viewModelScope.launch {
-            stagingManager.prepareFromBuiltInPaths(paths, useRoot).fold(
+            stagingManager.prepareFromBuiltInPaths(paths).fold(
                 onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
                 onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取失败") } }
             )
-        }
-    }
-
-    fun openRecentSource(record: RecentSourceRecord) {
-        if (record.isSafUri) {
-            val uri = Uri.parse(record.uriOrPath)
-            if (record.isArchive) onSafArchiveSelected(uri) else onSafTreeSelected(uri)
-        } else {
-            viewModelScope.launch {
-                _uiState.update { it.copy(isPreparing = true, errorMessage = null) }
-                stagingManager.prepareFromBuiltInPaths(
-                    paths = listOf(record.uriOrPath),
-                    useRoot = tokenStorage.isRootEnabled()
-                ).fold(
-                    onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
-                    onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取失败") } }
-                )
-            }
         }
     }
 

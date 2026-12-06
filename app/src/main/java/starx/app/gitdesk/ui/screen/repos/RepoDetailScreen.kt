@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
 import androidx.compose.material.icons.filled.ContentCopy
@@ -84,6 +85,8 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -228,11 +231,13 @@ fun RepoDetailScreen(
                                 Icon(Icons.Default.CallSplit, contentDescription = "Fork", modifier = Modifier.size(20.dp))
                             }
                         }
-                        IconButton(onClick = { onOpenSecrets(repo) }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Key, contentDescription = "Secrets & Variables", modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(onClick = { onOpenSettings(repo) }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Settings, contentDescription = "仓库设置", modifier = Modifier.size(20.dp))
+                        if (state.isOwner) {
+                            IconButton(onClick = { onOpenSecrets(repo) }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Key, contentDescription = "Secrets & Variables", modifier = Modifier.size(20.dp))
+                            }
+                            IconButton(onClick = { onOpenSettings(repo) }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Settings, contentDescription = "仓库设置", modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
@@ -878,7 +883,11 @@ private fun OverviewTabContent(
                     } else if (readmeText.isNullOrBlank()) {
                         Text("该仓库暂无 README 文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
-                        MarkdownText(markdown = readmeText, modifier = Modifier.fillMaxWidth())
+                        MarkdownText(
+                            markdown = readmeText,
+                            rawBaseUrl = "https://raw.githubusercontent.com/${repo.ownerLogin}/${repo.name}/${repo.defaultBranch}/",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
@@ -968,7 +977,14 @@ private fun CommitDetailSheet(
     onDismiss: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                title = { Text("提交详情", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+            )
         if (isLoading || detail == null) {
             Box(modifier = Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -1001,6 +1017,7 @@ private fun CommitDetailSheet(
                     ChangedFileDiffCard(file = file)
                 }
             }
+        }
         }
     }
 }
@@ -1210,14 +1227,16 @@ private fun ActionsTabContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {
-        item {
-            OutlinedButton(
-                onClick = onOpenSecrets,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("管理仓库 Actions Secrets (签名密钥)")
+        if (state.isOwner) {
+            item {
+                OutlinedButton(
+                    onClick = onOpenSecrets,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("管理仓库 Secrets & Variables")
+                }
             }
         }
         if (state.workflows.isNotEmpty()) {
@@ -1553,10 +1572,17 @@ private fun IssueDetailSheet(
     var showEditDialog by remember { mutableStateOf(false) }
     var showMetaDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                title = { Text("Issue #${issue.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+            )
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
@@ -1600,6 +1626,7 @@ private fun IssueDetailSheet(
                 enabled = replyText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("发送评论") }
+        }
         }
     }
 
@@ -1660,10 +1687,17 @@ private fun PullRequestDetailSheet(
     var showReviewDialog by remember { mutableStateOf(false) }
     var showMetaDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                title = { Text("Pull Request #${pr.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+            )
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
@@ -1731,6 +1765,7 @@ private fun PullRequestDetailSheet(
                 enabled = replyText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) { Text("发送评论") }
+        }
         }
     }
 
@@ -1870,10 +1905,17 @@ private fun WorkflowRunDetailSheet(
     onDismiss: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, dragHandle = null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                title = { Text("Workflow #${run.runNumber}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+            )
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp),
@@ -2015,6 +2057,7 @@ private fun WorkflowRunDetailSheet(
                     }
                 }
             }
+        }
         }
     }
 }

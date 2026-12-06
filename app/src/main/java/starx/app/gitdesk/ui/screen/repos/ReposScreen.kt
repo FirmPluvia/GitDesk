@@ -549,7 +549,7 @@ private fun RepoSettingsSheet(
                 ) {
                     Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("管理 Actions Secrets (签名密钥)")
+                    Text("管理仓库 Secrets & Variables")
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))

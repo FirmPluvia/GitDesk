@@ -119,9 +119,6 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.androidx.security.crypto)
-    implementation(libs.libsu.core)
-    implementation(libs.libsu.io)
-    implementation(libs.libsu.nio)
 
     implementation(libs.commons.compress)
     implementation(libs.tukaani.xz)

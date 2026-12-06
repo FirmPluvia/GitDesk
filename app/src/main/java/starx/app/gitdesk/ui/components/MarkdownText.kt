@@ -3,6 +3,7 @@ package starx.app.gitdesk.ui.components
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,9 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
@@ -23,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -33,14 +36,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 @Composable
 fun MarkdownText(
     markdown: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rawBaseUrl: String? = null
 ) {
     val context = LocalContext.current
-    val blocks = remember(markdown) { parseBlocks(markdown) }
+    val blocks = remember(markdown, rawBaseUrl) { parseBlocks(markdown, rawBaseUrl) }
 
     Column(
         modifier = modifier,
@@ -63,6 +68,56 @@ fun MarkdownText(
                         HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
+                is MdBlock.Image -> {
+                    AsyncImage(
+                        model = block.url,
+                        contentDescription = block.alt.ifBlank { null },
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 260.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                }
+                is MdBlock.Table -> {
+                    val borderColor = MaterialTheme.colorScheme.outlineVariant
+                    val headerBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(0.5.dp, borderColor, RoundedCornerShape(8.dp))
+                    ) {
+                        Row(modifier = Modifier.background(headerBg)) {
+                            block.headers.forEach { h ->
+                                Text(
+                                    text = parseInline(h, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceVariant),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .widthIn(min = 96.dp, max = 220.dp)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                        block.rows.forEach { row ->
+                            HorizontalDivider(thickness = 0.5.dp, color = borderColor)
+                            Row {
+                                block.headers.indices.forEach { colIdx ->
+                                    val cell = row.getOrElse(colIdx) { "" }
+                                    Text(
+                                        text = parseInline(cell, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceVariant),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier
+                                            .widthIn(min = 96.dp, max = 220.dp)
+                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 is MdBlock.CodeBlock -> {
                     Box(
                         modifier = Modifier
@@ -83,18 +138,25 @@ fun MarkdownText(
                     }
                 }
                 is MdBlock.Quote -> {
-                    Row(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
                         Box(
                             modifier = Modifier
                                 .width(3.dp)
-                                .height(20.dp)
+                                .heightIn(min = 18.dp)
                                 .background(MaterialTheme.colorScheme.primary)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = parseInline(block.text, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surfaceVariant),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 19.sp
                         )
                     }
                 }
@@ -113,7 +175,10 @@ fun MarkdownText(
                         @Suppress("DEPRECATION")
                         ClickableText(
                             text = annotated,
-                            style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                lineHeight = 20.sp
+                            ),
                             onClick = { offset ->
                                 annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.item))) }
@@ -129,7 +194,7 @@ fun MarkdownText(
                         text = annotated,
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = 20.sp
+                            lineHeight = 21.sp
                         ),
                         onClick = { offset ->
                             annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let {
@@ -145,6 +210,8 @@ fun MarkdownText(
 
 private sealed interface MdBlock {
     data class Heading(val level: Int, val text: String) : MdBlock
+    data class Image(val alt: String, val url: String) : MdBlock
+    data class Table(val headers: List<String>, val rows: List<List<String>>) : MdBlock
     data class CodeBlock(val code: String) : MdBlock
     data class Quote(val text: String) : MdBlock
     data class ListItem(val bullet: String, val text: String) : MdBlock
@@ -152,7 +219,24 @@ private sealed interface MdBlock {
     data object Divider : MdBlock
 }
 
-private fun parseBlocks(md: String): List<MdBlock> {
+private val mdImageLineRegex = Regex("""^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$""")
+private val htmlImgRegex = Regex("""<img\s+[^>]*src=["']([^"']+)["'][^>]*>""", RegexOption.IGNORE_CASE)
+private val htmlTagRegex = Regex("""</?(?:p|div|span|center|br|a|strong|em|b|i|details|summary|h[1-6]|sub|sup|hr)[^>]*>""", RegexOption.IGNORE_CASE)
+private val tableSepRegex = Regex("""^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$""")
+
+private fun resolveImageUrl(rawUrl: String, rawBaseUrl: String?): String {
+    val trimmed = rawUrl.trim()
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed
+    if (rawBaseUrl.isNullOrBlank()) return trimmed
+    val cleanRel = trimmed.removePrefix("./").removePrefix("/")
+    return rawBaseUrl.trimEnd('/') + "/" + cleanRel
+}
+
+private fun splitTableRow(line: String): List<String> {
+    return line.trim().removePrefix("|").removeSuffix("|").split("|").map { it.trim() }
+}
+
+private fun parseBlocks(md: String, rawBaseUrl: String?): List<MdBlock> {
     val lines = md.lines()
     val result = mutableListOf<MdBlock>()
     var i = 0
@@ -189,9 +273,39 @@ private fun parseBlocks(md: String): List<MdBlock> {
             continue
         }
 
-        if (trimmed.startsWith("<") && trimmed.endsWith(">")) {
-            // Skip raw HTML tags like <p align="center"> or <img> badges
+        // Markdown standalone image
+        val mdImg = mdImageLineRegex.find(trimmed)
+        if (mdImg != null) {
+            flushParagraph()
+            result.add(MdBlock.Image(mdImg.groupValues[1], resolveImageUrl(mdImg.groupValues[2], rawBaseUrl)))
             i++
+            continue
+        }
+
+        // HTML <img> tags
+        val htmlImgs = htmlImgRegex.findAll(trimmed).toList()
+        if (htmlImgs.isNotEmpty()) {
+            flushParagraph()
+            htmlImgs.forEach { m ->
+                result.add(MdBlock.Image("", resolveImageUrl(m.groupValues[1], rawBaseUrl)))
+            }
+            val leftover = htmlTagRegex.replace(htmlImgRegex.replace(trimmed, ""), "").trim()
+            if (leftover.isNotEmpty()) paraBuf.add(leftover)
+            i++
+            continue
+        }
+
+        // Markdown Table
+        if (trimmed.contains("|") && i + 1 < lines.size && tableSepRegex.matches(lines[i + 1].trim())) {
+            flushParagraph()
+            val headers = splitTableRow(trimmed)
+            i += 2
+            val rows = mutableListOf<List<String>>()
+            while (i < lines.size && lines[i].trim().contains("|") && lines[i].trim().isNotEmpty()) {
+                rows.add(splitTableRow(lines[i]))
+                i++
+            }
+            result.add(MdBlock.Table(headers, rows))
             continue
         }
 
@@ -233,7 +347,11 @@ private fun parseBlocks(md: String): List<MdBlock> {
             continue
         }
 
-        paraBuf.add(trimmed)
+        // Strip wrapper HTML tags while keeping inner text
+        val cleaned = htmlTagRegex.replace(trimmed, "").trim()
+        if (cleaned.isNotEmpty()) {
+            paraBuf.add(cleaned)
+        }
         i++
     }
     flushParagraph()

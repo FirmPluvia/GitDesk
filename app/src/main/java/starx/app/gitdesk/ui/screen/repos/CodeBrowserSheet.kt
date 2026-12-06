@@ -6,6 +6,12 @@ import coil.compose.AsyncImage
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -369,14 +375,50 @@ fun CodeBrowserSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        AsyncImage(
-                            model = openFile.downloadUrl,
-                            contentDescription = openFile.name,
-                            contentScale = ContentScale.Fit,
+                        var imgScale by remember(openFile.sha) { mutableFloatStateOf(1f) }
+                        var imgOffset by remember(openFile.sha) { mutableStateOf(Offset.Zero) }
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(360.dp)
+                                .height(380.dp)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                                .pointerInput(openFile.sha) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+                                        val nextScale = (imgScale * zoom).coerceIn(1f, 4f)
+                                        imgScale = nextScale
+                                        imgOffset = if (nextScale > 1f) imgOffset + pan else Offset.Zero
+                                    }
+                                }
+                                .pointerInput(openFile.sha) {
+                                    detectTapGestures(onDoubleTap = {
+                                        if (imgScale > 1f) {
+                                            imgScale = 1f
+                                            imgOffset = Offset.Zero
+                                        } else {
+                                            imgScale = 2.5f
+                                        }
+                                    })
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AsyncImage(
+                                model = openFile.downloadUrl,
+                                contentDescription = openFile.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer(
+                                        scaleX = imgScale,
+                                        scaleY = imgScale,
+                                        translationX = imgOffset.x,
+                                        translationY = imgOffset.y
+                                    )
+                            )
+                        }
+                        Text(
+                            text = "支持双指缩放与双击放大/还原",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = "${openFile.name} • ${formatBytes(openFile.sizeBytes)}",
