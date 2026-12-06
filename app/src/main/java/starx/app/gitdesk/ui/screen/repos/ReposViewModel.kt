@@ -3,7 +3,9 @@ package starx.app.gitdesk.ui.screen.repos
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.domain.model.CreateRepoParams
+import starx.app.gitdesk.domain.model.GitHubNotification
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoListScope
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoCommitSummary
@@ -20,10 +22,18 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class ReposUiState(
+    val listScope: RepoListScope = RepoListScope.MY_REPOS,
     val repos: List<GitHubRepo> = emptyList(),
+    val starredRepos: List<GitHubRepo> = emptyList(),
     val filteredRepos: List<GitHubRepo> = emptyList(),
     val searchQuery: String = "",
     val selectedFilter: RepoFilter = RepoFilter.ALL,
+    // Notifications
+    val notifications: List<GitHubNotification> = emptyList(),
+    val unreadNotificationCount: Int = 0,
+    val includeReadNotifications: Boolean = false,
+    val isLoadingNotifications: Boolean = false,
+    val notificationsError: String? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val selectedRepo: GitHubRepo? = null,
@@ -55,10 +65,33 @@ class ReposViewModel @Inject constructor(
             authRepository.activeAccount.collect { account ->
                 if (account != null) {
                     loadRepos()
+                    loadNotifications(includeRead = false)
                 } else {
                     _uiState.update { ReposUiState() }
                 }
             }
+        }
+    }
+
+    fun selectListScope(scope: RepoListScope) {
+        _uiState.update { state ->
+            val source = if (scope == RepoListScope.MY_REPOS) state.repos else state.starredRepos
+            state.copy(
+                listScope = scope,
+                filteredRepos = applyFilters(source, state.searchQuery, state.selectedFilter),
+                errorMessage = null
+            )
+        }
+        if (scope == RepoListScope.STARRED && _uiState.value.starredRepos.isEmpty()) {
+            loadStarredRepos()
+        }
+    }
+
+    fun refreshCurrentScope() {
+        if (_uiState.value.listScope == RepoListScope.STARRED) {
+            loadStarredRepos()
+        } else {
+            loadRepos()
         }
     }
 
@@ -68,9 +101,10 @@ class ReposViewModel @Inject constructor(
             gitHubRepository.listRepositories(page = 1, perPage = 100).fold(
                 onSuccess = { list ->
                     _uiState.update { state ->
+                        val activeList = if (state.listScope == RepoListScope.MY_REPOS) list else state.starredRepos
                         state.copy(
                             repos = list,
-                            filteredRepos = applyFilters(list, state.searchQuery, state.selectedFilter),
+                            filteredRepos = applyFilters(activeList, state.searchQuery, state.selectedFilter),
                             isLoading = false
                         )
                     }
@@ -84,20 +118,105 @@ class ReposViewModel @Inject constructor(
         }
     }
 
+    fun loadStarredRepos() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            gitHubRepository.listStarredRepositories(page = 1, perPage = 100).fold(
+                onSuccess = { list ->
+                    _uiState.update { state ->
+                        val activeList = if (state.listScope == RepoListScope.STARRED) list else state.repos
+                        state.copy(
+                            starredRepos = list,
+                            filteredRepos = applyFilters(activeList, state.searchQuery, state.selectedFilter),
+                            isLoading = false
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isLoading = false, errorMessage = err.message ?: "加载 Starred 仓库失败")
+                    }
+                }
+            )
+        }
+    }
+
+    fun loadNotifications(includeRead: Boolean = _uiState.value.includeReadNotifications) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    includeReadNotifications = includeRead,
+                    isLoadingNotifications = true,
+                    notificationsError = null
+                )
+            }
+            gitHubRepository.listNotifications(includeRead = includeRead).fold(
+                onSuccess = { list ->
+                    _uiState.update {
+                        it.copy(
+                            notifications = list,
+                            unreadNotificationCount = list.count { n -> n.unread },
+                            isLoadingNotifications = false
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            isLoadingNotifications = false,
+                            notificationsError = err.message ?: "获取通知失败"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun markAllNotificationsRead() {
+        viewModelScope.launch {
+            gitHubRepository.markAllNotificationsRead().onSuccess {
+                loadNotifications(_uiState.value.includeReadNotifications)
+            }.onFailure { err ->
+                _uiState.update { it.copy(notificationsError = err.message) }
+            }
+        }
+    }
+
+    fun markNotificationRead(notification: GitHubNotification) {
+        if (!notification.unread) return
+        viewModelScope.launch {
+            gitHubRepository.markNotificationRead(notification.id).onSuccess {
+                _uiState.update { state ->
+                    val updated = state.notifications.map {
+                        if (it.id == notification.id) it.copy(unread = false) else it
+                    }.let { list ->
+                        if (state.includeReadNotifications) list else list.filter { it.unread }
+                    }
+                    state.copy(
+                        notifications = updated,
+                        unreadNotificationCount = updated.count { it.unread }
+                    )
+                }
+            }
+        }
+    }
+
     fun updateSearchQuery(query: String) {
         _uiState.update { state ->
+            val source = if (state.listScope == RepoListScope.MY_REPOS) state.repos else state.starredRepos
             state.copy(
                 searchQuery = query,
-                filteredRepos = applyFilters(state.repos, query, state.selectedFilter)
+                filteredRepos = applyFilters(source, query, state.selectedFilter)
             )
         }
     }
 
     fun selectFilter(filter: RepoFilter) {
         _uiState.update { state ->
+            val source = if (state.listScope == RepoListScope.MY_REPOS) state.repos else state.starredRepos
             state.copy(
                 selectedFilter = filter,
-                filteredRepos = applyFilters(state.repos, state.searchQuery, filter)
+                filteredRepos = applyFilters(source, state.searchQuery, filter)
             )
         }
     }

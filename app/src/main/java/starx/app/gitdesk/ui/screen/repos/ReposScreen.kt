@@ -26,11 +26,14 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,6 +49,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +76,8 @@ import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoFilter
+import starx.app.gitdesk.domain.model.RepoListScope
+import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.UpdateRepoParams
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,6 +92,7 @@ fun ReposScreen(
     var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
     var showCodeBrowser by remember { mutableStateOf(false) }
     var showRepoSecrets by remember { mutableStateOf(false) }
+    var showNotificationsSheet by remember { mutableStateOf(false) }
 
     if (activeRepoDetail != null) {
         RepoDetailScreen(
@@ -111,14 +120,48 @@ fun ReposScreen(
             TopAppBar(
                 title = { Text("GitHub 仓库", fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    IconButton(onClick = {
+                        viewModel.loadNotifications()
+                        showNotificationsSheet = true
+                    }) {
+                        BadgedBox(
+                            badge = {
+                                if (state.unreadNotificationCount > 0) {
+                                    Badge {
+                                        Text(
+                                            text = if (state.unreadNotificationCount > 99) "99+" else "${state.unreadNotificationCount}"
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.Notifications, contentDescription = "通知中心")
+                        }
+                    }
                     IconButton(onClick = viewModel::openCreateDialog) {
                         Icon(Icons.Default.Add, contentDescription = "新建仓库")
                     }
-                    IconButton(onClick = viewModel::loadRepos) {
+                    IconButton(onClick = viewModel::refreshCurrentScope) {
                         Icon(Icons.Default.Refresh, contentDescription = "刷新")
                     }
                 }
             )
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                RepoListScope.entries.forEachIndexed { idx, scope ->
+                    SegmentedButton(
+                        selected = state.listScope == scope,
+                        onClick = { viewModel.selectListScope(scope) },
+                        shape = SegmentedButtonDefaults.itemShape(idx, RepoListScope.entries.size)
+                    ) {
+                        Text(scope.label)
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = state.searchQuery,
@@ -146,7 +189,7 @@ fun ReposScreen(
 
             PullToRefreshBox(
                 isRefreshing = state.isLoading,
-                onRefresh = viewModel::loadRepos,
+                onRefresh = viewModel::refreshCurrentScope,
                 modifier = Modifier.fillMaxSize()
             ) {
                 when {
@@ -226,6 +269,33 @@ fun ReposScreen(
         RepoSecretsSheet(
             viewModel = secretsViewModel,
             onDismiss = { showRepoSecrets = false }
+        )
+    }
+
+    if (showNotificationsSheet) {
+        NotificationsSheet(
+            notifications = state.notifications,
+            includeRead = state.includeReadNotifications,
+            isLoading = state.isLoadingNotifications,
+            errorMessage = state.notificationsError,
+            onToggleIncludeRead = { include -> viewModel.loadNotifications(include) },
+            onRefresh = { viewModel.loadNotifications() },
+            onMarkAllRead = viewModel::markAllNotificationsRead,
+            onMarkRead = viewModel::markNotificationRead,
+            onOpenNotification = { item ->
+                viewModel.markNotificationRead(item)
+                showNotificationsSheet = false
+                val targetTab = when (item.subjectType) {
+                    "PullRequest" -> RepoTabId.PULL_REQUESTS
+                    "Release" -> RepoTabId.RELEASES
+                    "Commit" -> RepoTabId.COMMITS
+                    "Issue" -> RepoTabId.ISSUES
+                    else -> null
+                }
+                detailViewModel.openRepo(item.repo, initialTab = targetTab)
+                activeRepoDetail = item.repo
+            },
+            onDismiss = { showNotificationsSheet = false }
         )
     }
 }

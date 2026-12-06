@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -132,6 +133,7 @@ fun RepoDetailScreen(
     var showCustomizationSheet by remember { mutableStateOf(false) }
     var showCreateReleaseDialog by remember { mutableStateOf(false) }
     var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
+    var showBranchTagManager by remember { mutableStateOf(false) }
 
     val visibleTabs = remember(uiConfig.repoTabOrder, uiConfig.hiddenRepoTabs) {
         uiConfig.repoTabOrder.filter { !uiConfig.hiddenRepoTabs.contains(it) }
@@ -219,23 +221,46 @@ fun RepoDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box {
-                    AssistChip(
-                        onClick = { branchMenuExpanded = true },
-                        label = { Text(state.activeBranch, maxLines = 1) },
-                        trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    )
-                    DropdownMenu(expanded = branchMenuExpanded, onDismissRequest = { branchMenuExpanded = false }) {
-                        val list = if (state.branches.isEmpty()) listOf(state.activeBranch) else state.branches.map { it.name }
-                        list.forEach { b ->
-                            DropdownMenuItem(
-                                text = { Text(b) },
-                                onClick = {
-                                    branchMenuExpanded = false
-                                    viewModel.switchBranch(b)
-                                }
-                            )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        AssistChip(
+                            onClick = { branchMenuExpanded = true },
+                            label = { Text(state.activeBranch, maxLines = 1) },
+                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        )
+                        DropdownMenu(expanded = branchMenuExpanded, onDismissRequest = { branchMenuExpanded = false }) {
+                            val list = if (state.branches.isEmpty()) listOf(state.activeBranch) else state.branches.map { it.name }
+                            list.forEach { b ->
+                                DropdownMenuItem(
+                                    text = { Text(b) },
+                                    onClick = {
+                                        branchMenuExpanded = false
+                                        viewModel.switchBranch(b)
+                                    }
+                                )
+                            }
                         }
+                    }
+                    AssistChip(
+                        onClick = {
+                            viewModel.loadBranchesAndTags()
+                            showBranchTagManager = true
+                        },
+                        label = { Text("分支/标签") }
+                    )
+                    if (repo.isFork) {
+                        AssistChip(
+                            onClick = { viewModel.syncFork(state.activeBranch) },
+                            enabled = !state.isSyncingFork,
+                            leadingIcon = {
+                                if (state.isSyncingFork) {
+                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                }
+                            },
+                            label = { Text("同步上游") }
+                        )
                     }
                 }
                 Text(
@@ -398,6 +423,26 @@ fun RepoDetailScreen(
                 }
             }
         }
+    }
+
+    if (showBranchTagManager) {
+        BranchTagManagerSheet(
+            repo = repo,
+            activeBranch = state.activeBranch,
+            branches = state.branches,
+            tags = state.tags,
+            isLoading = state.isLoadingBranchesTags,
+            isSyncingFork = state.isSyncingFork,
+            statusMessage = state.actionMessage,
+            errorMessage = state.errorMessage,
+            onSelectBranch = viewModel::switchBranch,
+            onCreateBranch = viewModel::createBranch,
+            onDeleteBranch = viewModel::deleteBranch,
+            onCreateTag = viewModel::createTag,
+            onDeleteTag = viewModel::deleteTag,
+            onSyncFork = viewModel::syncFork,
+            onDismiss = { showBranchTagManager = false }
+        )
     }
 
     if (showCustomizationSheet) {

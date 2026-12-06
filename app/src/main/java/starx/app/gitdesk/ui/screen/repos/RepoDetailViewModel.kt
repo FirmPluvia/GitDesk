@@ -13,6 +13,7 @@ import starx.app.gitdesk.domain.model.RepoIssue
 import starx.app.gitdesk.domain.model.RepoPullRequest
 import starx.app.gitdesk.domain.model.RepoRelease
 import starx.app.gitdesk.domain.model.RepoTabId
+import starx.app.gitdesk.domain.model.RepoTag
 import starx.app.gitdesk.domain.model.RepoWorkflow
 import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
 import starx.app.gitdesk.domain.model.RepoWorkflowJob
@@ -32,6 +33,9 @@ data class RepoDetailUiState(
     val selectedTab: RepoTabId = RepoTabId.OVERVIEW,
     val activeBranch: String = "main",
     val branches: List<RepoBranch> = emptyList(),
+    val tags: List<RepoTag> = emptyList(),
+    val isLoadingBranchesTags: Boolean = false,
+    val isSyncingFork: Boolean = false,
     val isStarred: Boolean = false,
     val isForking: Boolean = false,
     val readmeText: String? = null,
@@ -90,9 +94,11 @@ class RepoDetailViewModel @Inject constructor(
         uiPreferencesStorage.resetToDefault()
     }
 
-    fun openRepo(repo: GitHubRepo) {
+    fun openRepo(repo: GitHubRepo, initialTab: RepoTabId? = null) {
         val cfg = uiPreferencesStorage.getConfigSync()
-        val firstVisibleTab = cfg.repoTabOrder.firstOrNull { !cfg.hiddenRepoTabs.contains(it) } ?: RepoTabId.OVERVIEW
+        val firstVisibleTab = initialTab
+            ?: cfg.repoTabOrder.firstOrNull { !cfg.hiddenRepoTabs.contains(it) }
+            ?: RepoTabId.OVERVIEW
         _uiState.value = RepoDetailUiState(
             repo = repo,
             selectedTab = firstVisibleTab,
@@ -100,6 +106,9 @@ class RepoDetailViewModel @Inject constructor(
             isLoadingOverview = true
         )
         loadOverview(repo, repo.defaultBranch)
+        if (initialTab != null && initialTab != RepoTabId.OVERVIEW) {
+            selectTab(initialTab)
+        }
     }
 
     fun selectTab(tab: RepoTabId) {
@@ -497,6 +506,106 @@ class RepoDetailViewModel @Inject constructor(
                     loadReleases()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun loadBranchesAndTags() {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null) }
+            val branches = gitHubRepository.listBranches(repo.ownerLogin, repo.name).getOrDefault(_uiState.value.branches)
+            val tags = gitHubRepository.listTags(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            _uiState.update {
+                it.copy(
+                    branches = branches,
+                    tags = tags,
+                    isLoadingBranchesTags = false
+                )
+            }
+        }
+    }
+
+    fun createBranch(newBranchName: String, fromCommitSha: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.createBranch(repo.ownerLogin, repo.name, newBranchName, fromCommitSha).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已创建分支 $newBranchName") }
+                    loadBranchesAndTags()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "创建分支失败") }
+                }
+            )
+        }
+    }
+
+    fun deleteBranch(branchName: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.deleteBranch(repo.ownerLogin, repo.name, branchName).fold(
+                onSuccess = {
+                    val fallbackBranch = if (_uiState.value.activeBranch == branchName) repo.defaultBranch else _uiState.value.activeBranch
+                    _uiState.update { it.copy(activeBranch = fallbackBranch, actionMessage = "已删除分支 $branchName") }
+                    loadBranchesAndTags()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "删除分支失败") }
+                }
+            )
+        }
+    }
+
+    fun createTag(tagName: String, commitSha: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.createTag(repo.ownerLogin, repo.name, tagName, commitSha).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已创建标签 $tagName") }
+                    loadBranchesAndTags()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "创建标签失败") }
+                }
+            )
+        }
+    }
+
+    fun deleteTag(tagName: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.deleteTag(repo.ownerLogin, repo.name, tagName).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已删除标签 $tagName") }
+                    loadBranchesAndTags()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "删除标签失败") }
+                }
+            )
+        }
+    }
+
+    fun syncFork(branch: String = _uiState.value.activeBranch) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingFork = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.syncFork(repo.ownerLogin, repo.name, branch).fold(
+                onSuccess = { res ->
+                    _uiState.update { it.copy(isSyncingFork = false, actionMessage = res.message) }
+                    loadBranchesAndTags()
+                    if (_uiState.value.selectedTab == RepoTabId.COMMITS) {
+                        loadCommits(repo, branch)
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isSyncingFork = false, errorMessage = e.message ?: "同步上游失败") }
+                }
             )
         }
     }

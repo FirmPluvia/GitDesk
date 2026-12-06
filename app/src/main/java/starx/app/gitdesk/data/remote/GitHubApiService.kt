@@ -26,6 +26,10 @@ import starx.app.gitdesk.data.remote.dto.GitTreeResponseDto
 import starx.app.gitdesk.data.remote.dto.IssueCommentDto
 import starx.app.gitdesk.data.remote.dto.IssueDto
 import starx.app.gitdesk.data.remote.dto.MergePullRequestDto
+import starx.app.gitdesk.data.remote.dto.MergeUpstreamRequestDto
+import starx.app.gitdesk.data.remote.dto.MergeUpstreamResponseDto
+import starx.app.gitdesk.data.remote.dto.NotificationDto
+import starx.app.gitdesk.data.remote.dto.RepoTagDto
 import starx.app.gitdesk.data.remote.dto.PullRequestDto
 import starx.app.gitdesk.data.remote.dto.PutFileContentRequestDto
 import starx.app.gitdesk.data.remote.dto.PutFileContentResponseDto
@@ -472,4 +476,48 @@ interface GitHubApiService {
         @Path("owner") owner: String,
         @Path("repo") repo: String
     ): Response<GitHubRepoDto>
+
+    // --- Notifications, Starred Repos, Tags, Refs & Sync Fork ---
+    @GET("notifications")
+    suspend fun listNotifications(
+        @Query("all") all: Boolean = false,
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<NotificationDto>>
+
+    @PUT("notifications")
+    suspend fun markAllNotificationsRead(): Response<Unit>
+
+    @PATCH("notifications/threads/{thread_id}")
+    suspend fun markNotificationRead(
+        @Path("thread_id") threadId: String
+    ): Response<Unit>
+
+    @GET("user/starred")
+    suspend fun listStarredRepos(
+        @Query("sort") sort: String = "updated",
+        @Query("direction") direction: String = "desc",
+        @Query("per_page") perPage: Int = 50,
+        @Query("page") page: Int = 1
+    ): Response<List<GitHubRepoDto>>
+
+    @GET("repos/{owner}/{repo}/tags")
+    suspend fun listTags(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 100
+    ): Response<List<RepoTagDto>>
+
+    @DELETE("repos/{owner}/{repo}/git/refs/{ref}")
+    suspend fun deleteGitRef(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("ref", encoded = true) ref: String
+    ): Response<Unit>
+
+    @POST("repos/{owner}/{repo}/merge-upstream")
+    suspend fun mergeUpstream(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: MergeUpstreamRequestDto
+    ): Response<MergeUpstreamResponseDto>
 }

@@ -3,7 +3,10 @@ package starx.app.gitdesk.domain.repository
 import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.ExploreCodeItem
 import starx.app.gitdesk.domain.model.ExploreUserItem
+import starx.app.gitdesk.domain.model.GitHubNotification
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoTag
+import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.RepoBranch
@@ -86,4 +89,16 @@ interface GitHubRepository {
     suspend fun searchCode(query: String, page: Int = 1): Result<List<ExploreCodeItem>>
     suspend fun listUserPublicRepos(username: String): Result<List<GitHubRepo>>
     suspend fun forkRepository(owner: String, repo: String): Result<GitHubRepo>
+
+    // Notifications, Starred, Branch/Tag Management & Sync Fork
+    suspend fun listStarredRepositories(page: Int = 1, perPage: Int = 50): Result<List<GitHubRepo>>
+    suspend fun listNotifications(includeRead: Boolean = false): Result<List<GitHubNotification>>
+    suspend fun markAllNotificationsRead(): Result<Unit>
+    suspend fun markNotificationRead(threadId: String): Result<Unit>
+    suspend fun listTags(owner: String, repo: String): Result<List<RepoTag>>
+    suspend fun createBranch(owner: String, repo: String, newBranchName: String, fromCommitSha: String): Result<Unit>
+    suspend fun deleteBranch(owner: String, repo: String, branchName: String): Result<Unit>
+    suspend fun createTag(owner: String, repo: String, tagName: String, commitSha: String): Result<Unit>
+    suspend fun deleteTag(owner: String, repo: String, tagName: String): Result<Unit>
+    suspend fun syncFork(owner: String, repo: String, branch: String): Result<SyncForkResult>
 }

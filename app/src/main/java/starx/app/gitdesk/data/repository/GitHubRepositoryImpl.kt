@@ -15,7 +15,9 @@ import starx.app.gitdesk.data.remote.GitHubApiService
 import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateRefRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateRepoRequestDto
+import starx.app.gitdesk.data.remote.dto.MergeUpstreamRequestDto
 import starx.app.gitdesk.data.remote.dto.DeleteFileRequestDto
 import starx.app.gitdesk.data.remote.dto.DispatchWorkflowRequestDto
 import starx.app.gitdesk.data.remote.dto.GitHubRepoDetailDto
@@ -32,7 +34,10 @@ import starx.app.gitdesk.data.remote.dto.UpsertReleaseRequestDto
 import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.ExploreCodeItem
 import starx.app.gitdesk.domain.model.ExploreUserItem
+import starx.app.gitdesk.domain.model.GitHubNotification
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoTag
+import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.RepoBranch
@@ -925,6 +930,140 @@ class GitHubRepositoryImpl @Inject constructor(
                 throw IllegalStateException(parseError(resp, "Fork 仓库失败"))
             }
             resp.body()?.toDomain() ?: throw IllegalStateException("未返回 Fork 后的仓库信息")
+        }
+    }
+
+
+    override suspend fun listStarredRepositories(page: Int, perPage: Int): Result<List<GitHubRepo>> {
+        return runCatching {
+            val resp = apiService.listStarredRepos(page = page, perPage = perPage)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取 Starred 仓库失败"))
+            }
+            resp.body().orEmpty().map { it.toDomain() }
+        }
+    }
+
+    override suspend fun listNotifications(includeRead: Boolean): Result<List<GitHubNotification>> {
+        return runCatching {
+            val resp = apiService.listNotifications(all = includeRead)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取通知失败（请确认 Token 包含 notifications 权限）"))
+            }
+            resp.body().orEmpty().map { dto ->
+                GitHubNotification(
+                    id = dto.id,
+                    unread = dto.unread,
+                    reason = dto.reason,
+                    updatedAt = dto.updatedAt,
+                    subjectTitle = dto.subject.title,
+                    subjectType = dto.subject.type,
+                    subjectUrl = dto.subject.url,
+                    repo = dto.repository.toDomain()
+                )
+            }
+        }
+    }
+
+    override suspend fun markAllNotificationsRead(): Result<Unit> {
+        return runCatching {
+            val resp = apiService.markAllNotificationsRead()
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "标记全部已读失败"))
+            }
+        }
+    }
+
+    override suspend fun markNotificationRead(threadId: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.markNotificationRead(threadId)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "标记已读失败"))
+            }
+        }
+    }
+
+    override suspend fun listTags(owner: String, repo: String): Result<List<RepoTag>> {
+        return runCatching {
+            val resp = apiService.listTags(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取标签列表失败"))
+            }
+            resp.body().orEmpty().map { dto ->
+                RepoTag(name = dto.name, commitSha = dto.commit.sha)
+            }
+        }
+    }
+
+    override suspend fun createBranch(
+        owner: String,
+        repo: String,
+        newBranchName: String,
+        fromCommitSha: String
+    ): Result<Unit> {
+        return runCatching {
+            val clean = newBranchName.trim().removePrefix("refs/heads/")
+            val resp = apiService.createRef(
+                owner = owner,
+                repo = repo,
+                body = CreateRefRequestDto(ref = "refs/heads/$clean", sha = fromCommitSha)
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "创建分支失败"))
+            }
+        }
+    }
+
+    override suspend fun deleteBranch(owner: String, repo: String, branchName: String): Result<Unit> {
+        return runCatching {
+            val clean = branchName.trim().removePrefix("refs/heads/")
+            val resp = apiService.deleteGitRef(owner, repo, "heads/$clean")
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除分支失败"))
+            }
+        }
+    }
+
+    override suspend fun createTag(
+        owner: String,
+        repo: String,
+        tagName: String,
+        commitSha: String
+    ): Result<Unit> {
+        return runCatching {
+            val clean = tagName.trim().removePrefix("refs/tags/")
+            val resp = apiService.createRef(
+                owner = owner,
+                repo = repo,
+                body = CreateRefRequestDto(ref = "refs/tags/$clean", sha = commitSha)
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "创建标签失败"))
+            }
+        }
+    }
+
+    override suspend fun deleteTag(owner: String, repo: String, tagName: String): Result<Unit> {
+        return runCatching {
+            val clean = tagName.trim().removePrefix("refs/tags/")
+            val resp = apiService.deleteGitRef(owner, repo, "tags/$clean")
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除标签失败"))
+            }
+        }
+    }
+
+    override suspend fun syncFork(owner: String, repo: String, branch: String): Result<SyncForkResult> {
+        return runCatching {
+            val resp = apiService.mergeUpstream(owner, repo, MergeUpstreamRequestDto(branch = branch))
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "同步上游分支失败"))
+            }
+            val body = resp.body()
+            SyncForkResult(
+                message = body?.message?.ifBlank { null } ?: "分支 $branch 已与上游同步",
+                mergeType = body?.mergeType
+            )
         }
     }
 
