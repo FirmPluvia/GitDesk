@@ -161,7 +161,7 @@ fun RepoDetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    Column(modifier = Modifier.fillMaxWidth().padding(end = 4.dp)) {
                         Text(
                             text = repo.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -172,44 +172,57 @@ fun RepoDetailScreen(
                         Text(
                             text = repo.ownerLogin,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = {
-                        if (isActiveTabHiddenInTopBar) {
-                            viewModel.selectTab(visibleTabs.first())
-                        } else {
-                            onBack()
-                        }
-                    }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    IconButton(
+                        onClick = {
+                            if (isActiveTabHiddenInTopBar) {
+                                viewModel.selectTab(visibleTabs.first())
+                            } else {
+                                onBack()
+                            }
+                        },
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "返回",
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = viewModel::toggleStar) {
-                        Icon(
-                            imageVector = if (state.isStarred) Icons.Default.Star else Icons.Default.StarBorder,
-                            contentDescription = "Star",
-                            tint = if (state.isStarred) Color(0xFFE3B341) else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(onClick = viewModel::forkRepository, enabled = !state.isForking) {
-                        if (state.isForking) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Default.CallSplit, contentDescription = "Fork")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        IconButton(onClick = viewModel::toggleStar, modifier = Modifier.size(34.dp)) {
+                            Icon(
+                                imageVector = if (state.isStarred) Icons.Default.Star else Icons.Default.StarBorder,
+                                contentDescription = "Star",
+                                tint = if (state.isStarred) Color(0xFFE3B341) else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
-                    }
-                    IconButton(onClick = { showCustomizationSheet = true }) {
-                        Icon(Icons.Default.Tune, contentDescription = "自定义布局")
-                    }
-                    IconButton(onClick = { onOpenSecrets(repo) }) {
-                        Icon(Icons.Default.Key, contentDescription = "Actions Secrets")
-                    }
-                    IconButton(onClick = { onOpenSettings(repo) }) {
-                        Icon(Icons.Default.Settings, contentDescription = "仓库设置")
+                        IconButton(onClick = viewModel::forkRepository, enabled = !state.isForking, modifier = Modifier.size(34.dp)) {
+                            if (state.isForking) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.CallSplit, contentDescription = "Fork", modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        IconButton(onClick = { onOpenSecrets(repo) }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.Key, contentDescription = "Secrets & Variables", modifier = Modifier.size(20.dp))
+                        }
+                        IconButton(onClick = { onOpenSettings(repo) }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.Settings, contentDescription = "仓库设置", modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             )
