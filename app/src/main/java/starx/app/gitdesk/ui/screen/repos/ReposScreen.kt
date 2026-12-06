@@ -112,40 +112,88 @@ fun ReposScreen(
     val repoListContent: @Composable (Modifier) -> Unit = { listModifier ->
         Column(modifier = listModifier) {
             TopAppBar(
-                title = { Text(strings["repos.title"], fontWeight = FontWeight.SemiBold) },
+                title = {
+                    Text(
+                        text = strings["repos.title"],
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 actions = {
-                    IconButton(onClick = { showDashboardSheet = true }) {
-                        Icon(Icons.Default.Dashboard, contentDescription = "个人工作台")
-                    }
-                    IconButton(onClick = {
-                        viewModel.loadNotifications()
-                        showNotificationsSheet = true
-                    }) {
-                        BadgedBox(
-                            badge = {
-                                if (state.unreadNotificationCount > 0) {
-                                    Badge {
-                                        Text(
-                                            text = if (state.unreadNotificationCount > 99) "99+" else "${state.unreadNotificationCount}"
-                                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        IconButton(
+                            onClick = { showDashboardSheet = true },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Dashboard,
+                                contentDescription = "个人工作台",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                viewModel.loadNotifications()
+                                showNotificationsSheet = true
+                            },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            BadgedBox(
+                                badge = {
+                                    if (state.unreadNotificationCount > 0) {
+                                        Badge {
+                                            Text(
+                                                text = if (state.unreadNotificationCount > 99) "99+" else "${state.unreadNotificationCount}"
+                                            )
+                                        }
                                     }
                                 }
+                            ) {
+                                Icon(
+                                    Icons.Default.Notifications,
+                                    contentDescription = "通知中心",
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
-                        ) {
-                            Icon(Icons.Default.Notifications, contentDescription = "通知中心")
                         }
-                    }
-                    IconButton(onClick = {
-                        organizationsViewModel.loadOrganizations()
-                        showOrganizationsSheet = true
-                    }) {
-                        Icon(Icons.Default.Groups, contentDescription = "我的组织")
-                    }
-                    IconButton(onClick = viewModel::openCreateDialog) {
-                        Icon(Icons.Default.Add, contentDescription = "新建仓库")
-                    }
-                    IconButton(onClick = viewModel::refreshCurrentScope) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        IconButton(
+                            onClick = {
+                                organizationsViewModel.loadOrganizations()
+                                showOrganizationsSheet = true
+                            },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Groups,
+                                contentDescription = "我的组织",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = viewModel::openCreateDialog,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "新建仓库",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = viewModel::refreshCurrentScope,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = "刷新",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             )
