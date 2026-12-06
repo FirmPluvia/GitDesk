@@ -30,6 +30,8 @@ import starx.app.gitdesk.data.remote.dto.UpdateRepoRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateUserProfileRequestDto
 import starx.app.gitdesk.data.remote.dto.UpsertReleaseRequestDto
 import starx.app.gitdesk.domain.model.CreateRepoParams
+import starx.app.gitdesk.domain.model.ExploreCodeItem
+import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
@@ -856,6 +858,73 @@ class GitHubRepositoryImpl @Inject constructor(
                 following = dto.following,
                 publicRepos = dto.publicRepos
             )
+        }
+    }
+
+
+    override suspend fun searchRepositories(query: String, sort: String, page: Int): Result<List<GitHubRepo>> {
+        return runCatching {
+            val resp = apiService.searchRepositories(query = query, sort = sort, page = page)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "搜索公开仓库失败"))
+            }
+            resp.body()?.items.orEmpty().map { it.toDomain() }
+        }
+    }
+
+    override suspend fun searchUsers(query: String, page: Int): Result<List<ExploreUserItem>> {
+        return runCatching {
+            val resp = apiService.searchUsers(query = query, page = page)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "搜索用户失败"))
+            }
+            resp.body()?.items.orEmpty().map { dto ->
+                ExploreUserItem(
+                    id = dto.id,
+                    login = dto.login,
+                    avatarUrl = dto.avatarUrl,
+                    type = dto.type,
+                    htmlUrl = dto.htmlUrl
+                )
+            }
+        }
+    }
+
+    override suspend fun searchCode(query: String, page: Int): Result<List<ExploreCodeItem>> {
+        return runCatching {
+            val resp = apiService.searchCode(query = query, page = page)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "搜索代码失败"))
+            }
+            resp.body()?.items.orEmpty().map { dto ->
+                ExploreCodeItem(
+                    name = dto.name,
+                    path = dto.path,
+                    sha = dto.sha,
+                    htmlUrl = dto.htmlUrl,
+                    repo = dto.repository.toDomain()
+                )
+            }
+        }
+    }
+
+    override suspend fun listUserPublicRepos(username: String): Result<List<GitHubRepo>> {
+        return runCatching {
+            val resp = apiService.listUserPublicRepos(username = username)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取用户仓库失败"))
+            }
+            resp.body().orEmpty().map { it.toDomain() }
+        }
+    }
+
+    override suspend fun forkRepository(owner: String, repo: String): Result<GitHubRepo> {
+        return runCatching {
+            val resp = apiService.forkRepository(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "Fork 仓库失败"))
+            }
+            resp.body()?.toDomain() ?: throw IllegalStateException("未返回 Fork 后的仓库信息")
         }
     }
 

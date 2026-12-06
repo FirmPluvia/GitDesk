@@ -1,0 +1,230 @@
+package starx.app.gitdesk.ui.screen.explore
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import starx.app.gitdesk.domain.model.ExploreCodeItem
+import starx.app.gitdesk.domain.model.ExploreSearchType
+import starx.app.gitdesk.domain.model.ExploreSortOrder
+import starx.app.gitdesk.domain.model.ExploreUserItem
+import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.repository.GitHubRepository
+import javax.inject.Inject
+
+data class ExploreUiState(
+    val searchQuery: String = "",
+    val searchType: ExploreSearchType = ExploreSearchType.REPOS,
+    val sortOrder: ExploreSortOrder = ExploreSortOrder.STARS,
+    val selectedLanguage: String = "全部",
+    val repos: List<GitHubRepo> = emptyList(),
+    val users: List<ExploreUserItem> = emptyList(),
+    val codeResults: List<ExploreCodeItem> = emptyList(),
+    val selectedUser: ExploreUserItem? = null,
+    val selectedUserRepos: List<GitHubRepo> = emptyList(),
+    val isLoadingUserRepos: Boolean = false,
+    val isLoading: Boolean = false,
+    val forkingRepoFullName: String? = null,
+    val forkedRepo: GitHubRepo? = null,
+    val starredRepoNames: Set<String> = emptySet(),
+    val statusMessage: String? = null,
+    val errorMessage: String? = null
+)
+
+@HiltViewModel
+class ExploreViewModel @Inject constructor(
+    private val gitHubRepository: GitHubRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(ExploreUiState())
+    val uiState: StateFlow<ExploreUiState> = _uiState.asStateFlow()
+
+    val languages = listOf("全部", "Kotlin", "Java", "Python", "TypeScript", "Go", "Rust", "C++")
+
+    init {
+        search()
+    }
+
+    fun updateQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun selectSearchType(type: ExploreSearchType) {
+        _uiState.update {
+            it.copy(
+                searchType = type,
+                selectedUser = null,
+                errorMessage = null,
+                statusMessage = null
+            )
+        }
+        if (type == ExploreSearchType.REPOS || _uiState.value.searchQuery.isNotBlank()) {
+            search()
+        }
+    }
+
+    fun selectSortOrder(order: ExploreSortOrder) {
+        _uiState.update { it.copy(sortOrder = order) }
+        if (_uiState.value.searchType == ExploreSearchType.REPOS) {
+            search()
+        }
+    }
+
+    fun selectLanguage(language: String) {
+        _uiState.update { it.copy(selectedLanguage = language) }
+        if (_uiState.value.searchType == ExploreSearchType.REPOS) {
+            search()
+        }
+    }
+
+    fun search() {
+        val s = _uiState.value
+        val rawQuery = s.searchQuery.trim()
+
+        when (s.searchType) {
+            ExploreSearchType.REPOS -> {
+                val base = if (rawQuery.isBlank()) "stars:>500" else rawQuery
+                val langClause = if (s.selectedLanguage != "全部") " language:${s.selectedLanguage}" else ""
+                val finalQuery = "$base$langClause".trim()
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                    gitHubRepository.searchRepositories(finalQuery, s.sortOrder.apiSort)
+                        .onSuccess { list ->
+                            _uiState.update { it.copy(repos = list, isLoading = false) }
+                        }
+                        .onFailure { e ->
+                            _uiState.update {
+                                it.copy(isLoading = false, errorMessage = e.message ?: "搜索仓库失败")
+                            }
+                        }
+                }
+            }
+            ExploreSearchType.USERS -> {
+                val finalQuery = if (rawQuery.isBlank()) "followers:>1000" else rawQuery
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                    gitHubRepository.searchUsers(finalQuery)
+                        .onSuccess { list ->
+                            _uiState.update { it.copy(users = list, isLoading = false) }
+                        }
+                        .onFailure { e ->
+                            _uiState.update {
+                                it.copy(isLoading = false, errorMessage = e.message ?: "搜索用户失败")
+                            }
+                        }
+                }
+            }
+            ExploreSearchType.CODE -> {
+                if (rawQuery.isBlank()) {
+                    _uiState.update {
+                        it.copy(
+                            codeResults = emptyList(),
+                            isLoading = false,
+                            errorMessage = "请输入代码关键词（如 Jetpack Compose、Retrofit）"
+                        )
+                    }
+                    return
+                }
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                    gitHubRepository.searchCode(rawQuery)
+                        .onSuccess { list ->
+                            _uiState.update { it.copy(codeResults = list, isLoading = false) }
+                        }
+                        .onFailure { e ->
+                            _uiState.update {
+                                it.copy(isLoading = false, errorMessage = e.message ?: "搜索代码失败")
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    fun openUserRepos(user: ExploreUserItem) {
+        _uiState.update {
+            it.copy(
+                selectedUser = user,
+                selectedUserRepos = emptyList(),
+                isLoadingUserRepos = true,
+                errorMessage = null
+            )
+        }
+        viewModelScope.launch {
+            gitHubRepository.listUserPublicRepos(user.login)
+                .onSuccess { list ->
+                    _uiState.update { it.copy(selectedUserRepos = list, isLoadingUserRepos = false) }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(isLoadingUserRepos = false, errorMessage = e.message ?: "加载用户仓库失败")
+                    }
+                }
+        }
+    }
+
+    fun closeUserRepos() {
+        _uiState.update { it.copy(selectedUser = null, selectedUserRepos = emptyList()) }
+    }
+
+    fun forkRepository(repo: GitHubRepo) {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    forkingRepoFullName = repo.fullName,
+                    statusMessage = null,
+                    errorMessage = null
+                )
+            }
+            gitHubRepository.forkRepository(repo.ownerLogin, repo.name)
+                .onSuccess { forked ->
+                    _uiState.update {
+                        it.copy(
+                            forkingRepoFullName = null,
+                            forkedRepo = forked,
+                            statusMessage = "已 Fork 至 ${forked.fullName}"
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update {
+                        it.copy(
+                            forkingRepoFullName = null,
+                            errorMessage = e.message ?: "Fork 失败"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun toggleStar(repo: GitHubRepo) {
+        val currentlyStarred = repo.fullName in _uiState.value.starredRepoNames
+        viewModelScope.launch {
+            gitHubRepository.setStarred(repo.ownerLogin, repo.name, !currentlyStarred)
+                .onSuccess {
+                    _uiState.update { s ->
+                        val nextSet = if (currentlyStarred) {
+                            s.starredRepoNames - repo.fullName
+                        } else {
+                            s.starredRepoNames + repo.fullName
+                        }
+                        s.copy(
+                            starredRepoNames = nextSet,
+                            statusMessage = if (currentlyStarred) "已取消 Star ${repo.fullName}" else "已 Star ${repo.fullName}"
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "Star 操作失败") }
+                }
+        }
+    }
+
+    fun dismissBanner() {
+        _uiState.update { it.copy(statusMessage = null, errorMessage = null, forkedRepo = null) }
+    }
+}

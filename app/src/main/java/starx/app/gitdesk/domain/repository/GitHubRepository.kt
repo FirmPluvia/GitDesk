@@ -1,6 +1,8 @@
 package starx.app.gitdesk.domain.repository
 
 import starx.app.gitdesk.domain.model.CreateRepoParams
+import starx.app.gitdesk.domain.model.ExploreCodeItem
+import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
@@ -77,4 +79,11 @@ interface GitHubRepository {
     // User Profile
     suspend fun getMyProfile(): Result<GitHubUserProfile>
     suspend fun updateMyProfile(name: String, bio: String, company: String, location: String, blog: String): Result<GitHubUserProfile>
+
+    // Explore, Search & Fork
+    suspend fun searchRepositories(query: String, sort: String = "stars", page: Int = 1): Result<List<GitHubRepo>>
+    suspend fun searchUsers(query: String, page: Int = 1): Result<List<ExploreUserItem>>
+    suspend fun searchCode(query: String, page: Int = 1): Result<List<ExploreCodeItem>>
+    suspend fun listUserPublicRepos(username: String): Result<List<GitHubRepo>>
+    suspend fun forkRepository(owner: String, repo: String): Result<GitHubRepo>
 }

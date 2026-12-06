@@ -33,6 +33,7 @@ data class RepoDetailUiState(
     val activeBranch: String = "main",
     val branches: List<RepoBranch> = emptyList(),
     val isStarred: Boolean = false,
+    val isForking: Boolean = false,
     val readmeText: String? = null,
     val isLoadingOverview: Boolean = false,
     // Commits
@@ -121,6 +122,25 @@ class RepoDetailViewModel @Inject constructor(
         loadOverview(repo, branch)
         if (_uiState.value.selectedTab == RepoTabId.COMMITS) {
             loadCommits(repo, branch)
+        }
+    }
+
+    fun forkRepository() {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isForking = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.forkRepository(repo.ownerLogin, repo.name).fold(
+                onSuccess = { forked ->
+                    _uiState.update {
+                        it.copy(isForking = false, actionMessage = "已 Fork 至 ${forked.fullName}")
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(isForking = false, errorMessage = e.message ?: "Fork 失败")
+                    }
+                }
+            )
         }
     }
 

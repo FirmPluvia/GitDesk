@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
@@ -185,6 +186,13 @@ fun RepoDetailScreen(
                             contentDescription = "Star",
                             tint = if (state.isStarred) Color(0xFFE3B341) else MaterialTheme.colorScheme.onSurface
                         )
+                    }
+                    IconButton(onClick = viewModel::forkRepository, enabled = !state.isForking) {
+                        if (state.isForking) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.CallSplit, contentDescription = "Fork")
+                        }
                     }
                     IconButton(onClick = { showCustomizationSheet = true }) {
                         Icon(Icons.Default.Tune, contentDescription = "自定义布局")

@@ -14,6 +14,9 @@ import starx.app.gitdesk.data.remote.dto.CreateTreeRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateTreeResponseDto
 import starx.app.gitdesk.data.remote.dto.DeleteFileRequestDto
 import starx.app.gitdesk.data.remote.dto.DispatchWorkflowRequestDto
+import starx.app.gitdesk.data.remote.dto.SearchCodeResponseDto
+import starx.app.gitdesk.data.remote.dto.SearchReposResponseDto
+import starx.app.gitdesk.data.remote.dto.SearchUsersResponseDto
 import starx.app.gitdesk.data.remote.dto.GitCommitDetailDto
 import starx.app.gitdesk.data.remote.dto.GitHubRepoDetailDto
 import starx.app.gitdesk.data.remote.dto.GitHubRepoDto
@@ -432,4 +435,41 @@ interface GitHubApiService {
         @Path("path", encoded = true) path: String,
         @Body body: PutFileContentRequestDto
     ): Response<PutFileContentResponseDto>
+
+    // --- Explore & Search & Fork ---
+    @GET("search/repositories")
+    suspend fun searchRepositories(
+        @Query("q") query: String,
+        @Query("sort") sort: String = "stars",
+        @Query("order") order: String = "desc",
+        @Query("per_page") perPage: Int = 30,
+        @Query("page") page: Int = 1
+    ): Response<SearchReposResponseDto>
+
+    @GET("search/users")
+    suspend fun searchUsers(
+        @Query("q") query: String,
+        @Query("per_page") perPage: Int = 30,
+        @Query("page") page: Int = 1
+    ): Response<SearchUsersResponseDto>
+
+    @GET("search/code")
+    suspend fun searchCode(
+        @Query("q") query: String,
+        @Query("per_page") perPage: Int = 30,
+        @Query("page") page: Int = 1
+    ): Response<SearchCodeResponseDto>
+
+    @GET("users/{username}/repos")
+    suspend fun listUserPublicRepos(
+        @Path("username") username: String,
+        @Query("sort") sort: String = "updated",
+        @Query("per_page") perPage: Int = 40
+    ): Response<List<GitHubRepoDto>>
+
+    @POST("repos/{owner}/{repo}/forks")
+    suspend fun forkRepository(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): Response<GitHubRepoDto>
 }

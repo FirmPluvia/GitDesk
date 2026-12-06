@@ -1,0 +1,643 @@
+package starx.app.gitdesk.ui.screen.explore
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import starx.app.gitdesk.domain.model.ExploreCodeItem
+import starx.app.gitdesk.domain.model.ExploreSearchType
+import starx.app.gitdesk.domain.model.ExploreSortOrder
+import starx.app.gitdesk.domain.model.ExploreUserItem
+import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.ui.screen.repos.CodeBrowserSheet
+import starx.app.gitdesk.ui.screen.repos.CodeBrowserViewModel
+import starx.app.gitdesk.ui.screen.repos.RepoDetailScreen
+import starx.app.gitdesk.ui.screen.repos.RepoDetailViewModel
+import starx.app.gitdesk.ui.screen.repos.RepoSecretsSheet
+import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExploreScreen(
+    viewModel: ExploreViewModel = hiltViewModel(),
+    detailViewModel: RepoDetailViewModel = hiltViewModel(),
+    codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel(),
+    secretsViewModel: SecretsViewModel = hiltViewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
+    var showCodeBrowser by remember { mutableStateOf(false) }
+    var showRepoSecrets by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    if (activeRepoDetail != null) {
+        RepoDetailScreen(
+            onBack = { activeRepoDetail = null },
+            onOpenCodeBrowser = { repo, branch, branches ->
+                codeBrowserViewModel.openRepository(
+                    owner = repo.ownerLogin,
+                    repoName = repo.name,
+                    branch = branch,
+                    branches = branches
+                )
+                showCodeBrowser = true
+            },
+            onOpenSettings = { repo ->
+                // 探索页打开第三方公开仓库时不展示仓库删除/管理员设置
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo.htmlUrl)))
+                }
+            },
+            onOpenSecrets = { repo ->
+                secretsViewModel.openRepo(repo.ownerLogin, repo.name)
+                showRepoSecrets = true
+            },
+            viewModel = detailViewModel
+        )
+    } else if (state.selectedUser != null) {
+        val user = state.selectedUser!!
+        BackHandler { viewModel.closeUserRepos() }
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(
+                            model = user.avatarUrl,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(user.login, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = viewModel::closeUserRepos) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(user.htmlUrl)))
+                        }
+                    }) {
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = "在浏览器打开")
+                    }
+                }
+            )
+
+            if (state.isLoadingUserRepos) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (state.selectedUserRepos.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("该用户暂无公开仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(state.selectedUserRepos, key = { it.id }) { repo ->
+                        ExploreRepoCard(
+                            repo = repo,
+                            isStarred = repo.fullName in state.starredRepoNames,
+                            isForking = state.forkingRepoFullName == repo.fullName,
+                            onClick = {
+                                detailViewModel.openRepo(repo)
+                                activeRepoDetail = repo
+                            },
+                            onStar = { viewModel.toggleStar(repo) },
+                            onFork = { viewModel.forkRepository(repo) },
+                            onCopyClone = {
+                                clipboard.setText(AnnotatedString("https://github.com/${repo.fullName}.git"))
+                            },
+                            onOpenBrowser = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo.htmlUrl)))
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = { Text("探索 GitHub", fontWeight = FontWeight.SemiBold) },
+                actions = {
+                    if (state.searchType == ExploreSearchType.REPOS) {
+                        Box {
+                            IconButton(onClick = { sortMenuExpanded = true }) {
+                                Icon(Icons.Default.Sort, contentDescription = "排序")
+                            }
+                            DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                                ExploreSortOrder.entries.forEach { order ->
+                                    DropdownMenuItem(
+                                        text = { Text(order.label) },
+                                        onClick = {
+                                            sortMenuExpanded = false
+                                            viewModel.selectSortOrder(order)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    IconButton(onClick = viewModel::search) {
+                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                    }
+                }
+            )
+
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = viewModel::updateQuery,
+                placeholder = {
+                    Text(
+                        when (state.searchType) {
+                            ExploreSearchType.REPOS -> "搜索公开仓库（留空展示热门项目）…"
+                            ExploreSearchType.USERS -> "搜索 GitHub 用户或组织…"
+                            ExploreSearchType.CODE -> "搜索在线公开代码片段…"
+                        }
+                    )
+                },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    Row {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = {
+                                viewModel.updateQuery("")
+                                if (state.searchType == ExploreSearchType.REPOS) viewModel.search()
+                            }) {
+                                Icon(Icons.Default.Clear, contentDescription = "清空")
+                            }
+                        }
+                        IconButton(onClick = viewModel::search) {
+                            Icon(Icons.Default.Search, contentDescription = "搜索")
+                        }
+                    }
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            )
+
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(ExploreSearchType.entries) { type ->
+                    FilterChip(
+                        selected = state.searchType == type,
+                        onClick = { viewModel.selectSearchType(type) },
+                        label = { Text(type.label) }
+                    )
+                }
+            }
+
+            if (state.searchType == ExploreSearchType.REPOS) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(viewModel.languages) { lang ->
+                        FilterChip(
+                            selected = state.selectedLanguage == lang,
+                            onClick = { viewModel.selectLanguage(lang) },
+                            label = { Text(lang) }
+                        )
+                    }
+                }
+            }
+
+            if (state.statusMessage != null || state.errorMessage != null) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (state.errorMessage != null) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = state.errorMessage ?: state.statusMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.errorMessage != null) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (state.forkedRepo != null) {
+                            TextButton(onClick = {
+                                val target = state.forkedRepo!!
+                                viewModel.dismissBanner()
+                                detailViewModel.openRepo(target)
+                                activeRepoDetail = target
+                            }) {
+                                Text("打开 Fork")
+                            }
+                        } else {
+                            TextButton(onClick = viewModel::dismissBanner) {
+                                Text("关闭")
+                            }
+                        }
+                    }
+                }
+            }
+
+            PullToRefreshBox(
+                isRefreshing = state.isLoading,
+                onRefresh = viewModel::search,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                when (state.searchType) {
+                    ExploreSearchType.REPOS -> {
+                        if (state.repos.isEmpty() && !state.isLoading) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("暂无匹配的公开仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            LazyColumn(
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(state.repos, key = { it.id }) { repo ->
+                                    ExploreRepoCard(
+                                        repo = repo,
+                                        isStarred = repo.fullName in state.starredRepoNames,
+                                        isForking = state.forkingRepoFullName == repo.fullName,
+                                        onClick = {
+                                            detailViewModel.openRepo(repo)
+                                            activeRepoDetail = repo
+                                        },
+                                        onStar = { viewModel.toggleStar(repo) },
+                                        onFork = { viewModel.forkRepository(repo) },
+                                        onCopyClone = {
+                                            clipboard.setText(AnnotatedString("https://github.com/${repo.fullName}.git"))
+                                        },
+                                        onOpenBrowser = {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo.htmlUrl)))
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    ExploreSearchType.USERS -> {
+                        if (state.users.isEmpty() && !state.isLoading) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("暂无匹配的用户或组织", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            LazyColumn(
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(state.users, key = { it.id }) { user ->
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { viewModel.openUserRepos(user) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            AsyncImage(
+                                                model = user.avatarUrl,
+                                                contentDescription = null,
+                                                modifier = Modifier
+                                                    .size(44.dp)
+                                                    .clip(CircleShape)
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = user.login,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = if (user.type.equals("Organization", ignoreCase = true)) "组织 (Organization)" else "开发者 (User)",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            AssistChip(
+                                                onClick = { viewModel.openUserRepos(user) },
+                                                label = { Text("查看仓库") }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ExploreSearchType.CODE -> {
+                        if (state.codeResults.isEmpty() && !state.isLoading) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("输入关键词以搜索 GitHub 公开代码", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            LazyColumn(
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(state.codeResults, key = { "${it.repo.fullName}/${it.path}/${it.sha}" }) { codeItem ->
+                                    ExploreCodeCard(
+                                        item = codeItem,
+                                        onOpenRepo = {
+                                            detailViewModel.openRepo(codeItem.repo)
+                                            activeRepoDetail = codeItem.repo
+                                        },
+                                        onOpenCode = {
+                                            codeBrowserViewModel.openRepository(
+                                                owner = codeItem.repo.ownerLogin,
+                                                repoName = codeItem.repo.name,
+                                                branch = codeItem.repo.defaultBranch,
+                                                branches = emptyList()
+                                            )
+                                            showCodeBrowser = true
+                                        },
+                                        onFork = { viewModel.forkRepository(codeItem.repo) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCodeBrowser) {
+        CodeBrowserSheet(
+            onDismiss = { showCodeBrowser = false },
+            viewModel = codeBrowserViewModel
+        )
+    }
+
+    if (showRepoSecrets) {
+        RepoSecretsSheet(
+            viewModel = secretsViewModel,
+            onDismiss = { showRepoSecrets = false }
+        )
+    }
+}
+
+@Composable
+private fun ExploreRepoCard(
+    repo: GitHubRepo,
+    isStarred: Boolean,
+    isForking: Boolean,
+    onClick: () -> Unit,
+    onStar: () -> Unit,
+    onFork: () -> Unit,
+    onCopyClone: () -> Unit,
+    onOpenBrowser: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = repo.fullName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (repo.isFork) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = MaterialTheme.shapes.extraSmall
+                    ) {
+                        Text(
+                            text = "Fork",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+
+            if (!repo.description.isNullOrBlank()) {
+                Text(
+                    text = repo.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (!repo.language.isNullOrBlank()) {
+                        Text(
+                            text = repo.language,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = null,
+                            tint = Color(0xFFE3B341),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text("${repo.stargazersCount}", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onStar, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = if (isStarred) Icons.Default.Star else Icons.Default.StarBorder,
+                            contentDescription = "Star",
+                            tint = if (isStarred) Color(0xFFE3B341) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    IconButton(onClick = onFork, enabled = !isForking, modifier = Modifier.size(34.dp)) {
+                        if (isForking) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.CallSplit,
+                                contentDescription = "Fork",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    IconButton(onClick = onCopyClone, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = "复制克隆链接",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                    IconButton(onClick = onOpenBrowser, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.OpenInBrowser,
+                            contentDescription = "在浏览器打开",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExploreCodeCard(
+    item: ExploreCodeItem,
+    onOpenRepo: () -> Unit,
+    onOpenCode: () -> Unit,
+    onFork: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpenRepo)
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = item.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = "${item.repo.fullName} • ${item.path}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = onOpenCode, label = { Text("浏览代码") })
+                AssistChip(onClick = onFork, label = { Text("Fork 仓库") })
+            }
+        }
+    }
+}

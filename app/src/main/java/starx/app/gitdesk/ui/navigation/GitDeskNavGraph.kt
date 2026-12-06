@@ -9,6 +9,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TaskAlt
@@ -38,6 +39,7 @@ import starx.app.gitdesk.domain.model.GitHubAccount
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.domain.repository.AuthRepository
 import starx.app.gitdesk.ui.screen.auth.LoginScreen
+import starx.app.gitdesk.ui.screen.explore.ExploreScreen
 import starx.app.gitdesk.ui.screen.push.PushScreen
 import starx.app.gitdesk.ui.screen.repos.ReposScreen
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
@@ -50,6 +52,7 @@ import javax.inject.Inject
 
 private fun BottomTabId.icon(): ImageVector = when (this) {
     BottomTabId.REPOS -> Icons.Default.Folder
+    BottomTabId.EXPLORE -> Icons.Default.Explore
     BottomTabId.PUSH -> Icons.Default.CloudUpload
     BottomTabId.TASKS -> Icons.Default.TaskAlt
     BottomTabId.SETTINGS -> Icons.Default.Settings
@@ -140,6 +143,7 @@ fun GitDeskRoot(
             Box(modifier = Modifier.fillMaxSize()) {
                 when (tabs[page]) {
                     BottomTabId.REPOS -> ReposScreen()
+                    BottomTabId.EXPLORE -> ExploreScreen()
                     BottomTabId.PUSH -> PushScreen(
                         onNavigateToTasks = {
                             val tasksIdx = tabs.indexOf(BottomTabId.TASKS)
