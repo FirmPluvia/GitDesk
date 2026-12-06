@@ -25,6 +25,7 @@ import starx.app.gitdesk.data.remote.dto.UpsertRepoVariableRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
 import starx.app.gitdesk.data.remote.dto.CreatePullRequestDto
+import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewCommentDto
 import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewDto
 import starx.app.gitdesk.data.remote.dto.CreateRefRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateRepoRequestDto
@@ -59,6 +60,7 @@ import starx.app.gitdesk.domain.model.RepoTag
 import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
+import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoComment
 import starx.app.gitdesk.domain.model.RepoChangedFile
@@ -377,6 +379,64 @@ class GitHubRepositoryImpl @Inject constructor(
             apiService.listPullRequestFiles(owner, repo, pullNumber).map { f ->
                 RepoChangedFile(f.filename, f.status, f.additions, f.deletions, f.patch)
             }
+        }
+    }
+
+    override suspend fun listPullRequestReviewComments(
+        owner: String,
+        repo: String,
+        pullNumber: Int
+    ): Result<List<PrReviewInlineComment>> {
+        return runCatching {
+            val resp = apiService.listPullRequestReviewComments(owner, repo, pullNumber)
+            if (!resp.isSuccessful) throw IllegalStateException("获取行内评审评论失败: HTTP ${resp.code()}")
+            resp.body().orEmpty().map { c ->
+                PrReviewInlineComment(
+                    id = c.id,
+                    path = c.path,
+                    line = c.line ?: c.originalLine ?: 0,
+                    authorLogin = c.user?.login ?: "unknown",
+                    body = c.body,
+                    createdAt = c.createdAt
+                )
+            }
+        }
+    }
+
+    override suspend fun createPullRequestReviewComment(
+        owner: String,
+        repo: String,
+        pullNumber: Int,
+        path: String,
+        line: Int,
+        body: String
+    ): Result<PrReviewInlineComment> {
+        return runCatching {
+            val prResp = apiService.getPullRequestDetail(owner, repo, pullNumber)
+            val commitId = prResp.body()?.head?.sha.orEmpty()
+            if (commitId.isBlank()) throw IllegalStateException("未获取到 PR Head Commit SHA")
+            val resp = apiService.createPullRequestReviewComment(
+                owner = owner,
+                repo = repo,
+                pullNumber = pullNumber,
+                body = CreatePullRequestReviewCommentDto(
+                    body = body,
+                    commitId = commitId,
+                    path = path,
+                    line = line,
+                    side = "RIGHT"
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException("发表行内评论失败: HTTP ${resp.code()}")
+            val c = resp.body() ?: throw IllegalStateException("未返回行内评论结果")
+            PrReviewInlineComment(
+                id = c.id,
+                path = c.path,
+                line = c.line ?: c.originalLine ?: line,
+                authorLogin = c.user?.login ?: "unknown",
+                body = c.body,
+                createdAt = c.createdAt
+            )
         }
     }
 

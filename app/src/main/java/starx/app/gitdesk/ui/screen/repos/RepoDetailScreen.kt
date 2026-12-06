@@ -127,6 +127,7 @@ import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.ReleaseApkBehavior
 import starx.app.gitdesk.domain.model.OverviewItemId
+import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoCommitDetail
@@ -171,6 +172,7 @@ fun RepoDetailScreen(
     var showCreatePrDialog by remember { mutableStateOf(false) }
     var showCustomizationSheet by remember { mutableStateOf(false) }
     var showCreateReleaseDialog by remember { mutableStateOf(false) }
+    var showReleaseWizard by remember { mutableStateOf(false) }
     var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
     var showBranchTagManager by remember { mutableStateOf(false) }
     var showCompareSheet by remember { mutableStateOf(false) }
@@ -546,6 +548,7 @@ fun RepoDetailScreen(
                         state = state,
                         uiConfig = uiConfig,
                         onOpenCreate = { showCreateReleaseDialog = true },
+                        onOpenWizard = { showReleaseWizard = true },
                         onEditRelease = { editingRelease = it },
                         onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches) },
                         onUploadAsset = viewModel::uploadReleaseAsset,
@@ -627,6 +630,7 @@ fun RepoDetailScreen(
                             state = state,
                             uiConfig = uiConfig,
                             onOpenCreate = { showCreateReleaseDialog = true },
+                            onOpenWizard = { showReleaseWizard = true },
                             onEditRelease = { editingRelease = it },
                             onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches) },
                             onUploadAsset = viewModel::uploadReleaseAsset,
@@ -882,6 +886,8 @@ fun RepoDetailScreen(
             currentUserLogin = state.currentUserLogin,
             files = state.prFiles,
             comments = state.prComments,
+            inlineComments = state.prInlineComments,
+            onAddInlineComment = viewModel::addPrInlineReviewComment,
             availableLabels = state.repoLabels,
             onLoadLabels = viewModel::loadRepoLabels,
             onUpdateLabelsAssignees = { labels, assignees ->
@@ -1074,6 +1080,16 @@ fun RepoDetailScreen(
         state = aiState,
         onDismiss = aiTaskViewModel::dismiss
     )
+
+    if (showReleaseWizard) {
+        ReleaseWizardSheet(
+            owner = repo.ownerLogin,
+            repoName = repo.name,
+            branch = state.activeBranch,
+            onReleaseDone = { viewModel.selectTab(RepoTabId.RELEASES) },
+            onDismiss = { showReleaseWizard = false }
+        )
+    }
 }
 
 
@@ -1171,8 +1187,14 @@ private fun CommitDetailSheet(
     }
 }
 
+private val hunkHeaderRegex = Regex("""^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@""")
+
 @Composable
-private fun ChangedFileDiffCard(file: RepoChangedFile) {
+private fun ChangedFileDiffCard(
+    file: RepoChangedFile,
+    inlineComments: List<PrReviewInlineComment> = emptyList(),
+    onClickDiffLine: ((path: String, line: Int, codeLine: String) -> Unit)? = null
+) {
     var expanded by remember { mutableStateOf(false) }
     val cardShape = RoundedCornerShape(14.dp)
     val bgColor = if (file.patch != null) {
@@ -1180,6 +1202,8 @@ private fun ChangedFileDiffCard(file: RepoChangedFile) {
     } else {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
     }
+    val commentsByLine = remember(inlineComments) { inlineComments.groupBy { it.line } }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1203,13 +1227,47 @@ private fun ChangedFileDiffCard(file: RepoChangedFile) {
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "${file.status} +${file.additions}/-${file.deletions}",
+                    text = buildString {
+                        append("${file.status} +${file.additions}/-${file.deletions}")
+                        if (inlineComments.isNotEmpty()) append(" • ${inlineComments.size}评")
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (expanded && !file.patch.isNullOrBlank()) {
+                if (onClickDiffLine != null) {
+                    Text(
+                        text = "提示：点击任意新增/上下文代码行可发表行内评审评论",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                val parsedPatchLines = remember(file.patch) {
+                    var currentNewLine = 0
+                    file.patch.lines().take(160).map { line ->
+                        val hunk = hunkHeaderRegex.find(line)
+                        when {
+                            hunk != null -> {
+                                currentNewLine = hunk.groupValues[1].toIntOrNull() ?: 0
+                                line to null
+                            }
+                            line.startsWith("-") && !line.startsWith("---") -> line to null
+                            line.startsWith("+") && !line.startsWith("+++") -> {
+                                val lineNo = currentNewLine
+                                currentNewLine++
+                                line to lineNo
+                            }
+                            line.startsWith("\\") -> line to null
+                            else -> {
+                                val lineNo = if (currentNewLine > 0) currentNewLine else null
+                                if (currentNewLine > 0) currentNewLine++
+                                line to lineNo
+                            }
+                        }
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1219,17 +1277,42 @@ private fun ChangedFileDiffCard(file: RepoChangedFile) {
                         .padding(8.dp)
                 ) {
                     Column {
-                        file.patch.lines().take(120).forEach { line ->
+                        parsedPatchLines.forEach { (line, newLineNo) ->
                             val bg = when {
                                 line.startsWith("+") && !line.startsWith("+++") -> Color(0xFF2EA043).copy(alpha = 0.2f)
                                 line.startsWith("-") && !line.startsWith("---") -> Color(0xFFF85149).copy(alpha = 0.2f)
                                 else -> Color.Transparent
                             }
+                            val rowClickMod = if (onClickDiffLine != null && newLineNo != null && newLineNo > 0) {
+                                Modifier.clickable { onClickDiffLine(file.filename, newLineNo, line) }
+                            } else Modifier
                             Text(
-                                text = line,
+                                text = if (newLineNo != null && newLineNo > 0) "${newLineNo.toString().padStart(4, ' ')} $line" else "     $line",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace, fontSize = 11.sp),
-                                modifier = Modifier.background(bg)
+                                modifier = Modifier
+                                    .background(bg)
+                                    .then(rowClickMod)
+                                    .padding(vertical = 1.dp)
                             )
+                            if (newLineNo != null) {
+                                commentsByLine[newLineNo].orEmpty().forEach { ic ->
+                                    Column(
+                                        modifier = Modifier
+                                            .padding(start = 24.dp, top = 2.dp, bottom = 4.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = "@${ic.authorLogin} · L${ic.line}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(text = ic.body, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1520,6 +1603,8 @@ private fun PullRequestDetailSheet(
     currentUserLogin: String,
     files: List<RepoChangedFile>,
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
+    inlineComments: List<PrReviewInlineComment> = emptyList(),
+    onAddInlineComment: (path: String, line: Int, body: String) -> Unit = { _, _, _ -> },
     availableLabels: List<String>,
     onLoadLabels: () -> Unit,
     onUpdateLabelsAssignees: (List<String>, List<String>) -> Unit,
@@ -1537,6 +1622,7 @@ private fun PullRequestDetailSheet(
     var mergeMethod by remember { mutableStateOf("merge") }
     var showReviewDialog by remember { mutableStateOf(false) }
     var showMetaDialog by remember { mutableStateOf(false) }
+    var inlineCommentTarget by remember { mutableStateOf<Triple<String, Int, String>?>(null) }
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -1611,7 +1697,14 @@ private fun PullRequestDetailSheet(
                     }
                 }
                 files.forEach { file ->
-                    ChangedFileDiffCard(file = file)
+                    val fileInlineComments = inlineComments.filter { it.path == file.filename }
+                    ChangedFileDiffCard(
+                        file = file,
+                        inlineComments = fileInlineComments,
+                        onClickDiffLine = { path, line, codeLine ->
+                            inlineCommentTarget = Triple(path, line, codeLine)
+                        }
+                    )
                 }
             }
 
@@ -1637,6 +1730,51 @@ private fun PullRequestDetailSheet(
             ) { Text("发送评论") }
         }
         }
+    }
+
+    inlineCommentTarget?.let { (path, line, codeLine) ->
+        var inlineBody by remember(path, line) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { inlineCommentTarget = null },
+            title = { Text("行内评审评论") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "$path : L$line",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Text(
+                        text = codeLine.trim(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    OutlinedTextField(
+                        value = inlineBody,
+                        onValueChange = { inlineBody = it },
+                        label = { Text("评审评论内容") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onAddInlineComment(path, line, inlineBody)
+                        inlineCommentTarget = null
+                    },
+                    enabled = inlineBody.isNotBlank()
+                ) { Text("发表") }
+            },
+            dismissButton = {
+                TextButton(onClick = { inlineCommentTarget = null }) { Text("取消") }
+            }
+        )
     }
 
     if (showReviewDialog) {

@@ -11,6 +11,7 @@ import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.RepoContributor
 import starx.app.gitdesk.domain.model.ReleaseApkBehavior
+import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoComment
@@ -93,6 +94,7 @@ data class RepoDetailUiState(
     val selectedPr: RepoPullRequest? = null,
     val prComments: List<RepoComment> = emptyList(),
     val prFiles: List<RepoChangedFile> = emptyList(),
+    val prInlineComments: List<PrReviewInlineComment> = emptyList(),
     // Actions
     val workflows: List<RepoWorkflow> = emptyList(),
     val workflowRuns: List<RepoWorkflowRun> = emptyList(),
@@ -366,17 +368,46 @@ class RepoDetailViewModel @Inject constructor(
 
     fun openPrDetail(pr: RepoPullRequest) {
         val repo = _uiState.value.repo ?: return
-        _uiState.update { it.copy(selectedPr = pr, prComments = emptyList(), prFiles = emptyList()) }
+        _uiState.update { it.copy(selectedPr = pr, prComments = emptyList(), prFiles = emptyList(), prInlineComments = emptyList()) }
         viewModelScope.launch {
             val detail = gitHubRepository.getPullRequestDetail(repo.ownerLogin, repo.name, pr.number).getOrDefault(pr)
             val comments = gitHubRepository.listIssueComments(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
             val files = gitHubRepository.listPullRequestFiles(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
-            _uiState.update { it.copy(selectedPr = detail, prComments = comments, prFiles = files) }
+            val inlineComments = gitHubRepository.listPullRequestReviewComments(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
+            _uiState.update { it.copy(selectedPr = detail, prComments = comments, prFiles = files, prInlineComments = inlineComments) }
+        }
+    }
+
+    fun addPrInlineReviewComment(path: String, line: Int, body: String) {
+        val repo = _uiState.value.repo ?: return
+        val pr = _uiState.value.selectedPr ?: return
+        if (body.isBlank() || line <= 0) return
+        viewModelScope.launch {
+            gitHubRepository.createPullRequestReviewComment(
+                owner = repo.ownerLogin,
+                repo = repo.name,
+                pullNumber = pr.number,
+                path = path,
+                line = line,
+                body = body.trim()
+            ).fold(
+                onSuccess = { created ->
+                    _uiState.update {
+                        it.copy(
+                            prInlineComments = it.prInlineComments + created,
+                            actionMessage = "已在 $path:L$line 发表行内评审评论"
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "发表行内评论失败") }
+                }
+            )
         }
     }
 
     fun dismissPrDetail() {
-        _uiState.update { it.copy(selectedPr = null, prComments = emptyList(), prFiles = emptyList()) }
+        _uiState.update { it.copy(selectedPr = null, prComments = emptyList(), prFiles = emptyList(), prInlineComments = emptyList()) }
     }
 
     fun addPrComment(body: String) {

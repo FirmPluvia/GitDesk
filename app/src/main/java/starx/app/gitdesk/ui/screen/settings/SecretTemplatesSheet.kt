@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -62,6 +63,7 @@ fun SecretTemplatesSheet(
     onDismiss: () -> Unit
 ) {
     var editingTemplate by remember { mutableStateOf<SigningSecretTemplate?>(null) }
+    var syncingTemplate by remember { mutableStateOf<SigningSecretTemplate?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
@@ -142,6 +144,9 @@ fun SecretTemplatesSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                                IconButton(onClick = { syncingTemplate = tpl }) {
+                                    Icon(Icons.Default.Sync, contentDescription = "批量同步到多仓库", tint = MaterialTheme.colorScheme.primary)
+                                }
                                 IconButton(onClick = { editingTemplate = tpl }) {
                                     Icon(Icons.Default.Edit, contentDescription = "编辑")
                                 }
@@ -174,6 +179,13 @@ fun SecretTemplatesSheet(
                 showCreateDialog = false
                 editingTemplate = null
             }
+        )
+    }
+
+    syncingTemplate?.let { tpl ->
+        BatchSecretsSyncSheet(
+            template = tpl,
+            onDismiss = { syncingTemplate = null }
         )
     }
 }

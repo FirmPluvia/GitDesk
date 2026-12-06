@@ -13,8 +13,10 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import starx.app.gitdesk.MainActivity
 import starx.app.gitdesk.R
+import starx.app.gitdesk.data.local.IncomingIntentBus
 import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.TokenStorage
+import starx.app.gitdesk.domain.model.BottomTabId
 import starx.app.gitdesk.service.BackgroundMonitorScheduler
 import starx.app.gitdesk.service.BackgroundMonitorWorker
 
@@ -82,6 +84,18 @@ class GitDeskWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, openPending)
+
+            val pushIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(IncomingIntentBus.EXTRA_OPEN_TAB, BottomTabId.PUSH.name)
+            }
+            val pushPending = PendingIntent.getActivity(
+                context,
+                1003,
+                pushIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_push_btn, pushPending)
 
             val refreshIntent = Intent(context, GitDeskWidgetProvider::class.java).apply {
                 action = ACTION_REFRESH_WIDGET

@@ -27,6 +27,7 @@ data class ReposUiState(
     val repos: List<GitHubRepo> = emptyList(),
     val starredRepos: List<GitHubRepo> = emptyList(),
     val filteredRepos: List<GitHubRepo> = emptyList(),
+    val pinnedRepoIds: Set<Long> = emptySet(),
     val searchQuery: String = "",
     val selectedFilter: RepoFilter = RepoFilter.ALL,
     // Notifications
@@ -64,7 +65,9 @@ class ReposViewModel @Inject constructor(
     private val offlineCacheStorage: OfflineCacheStorage
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ReposUiState())
+    private val _uiState = MutableStateFlow(
+        ReposUiState(pinnedRepoIds = offlineCacheStorage.loadPinnedRepoIds())
+    )
     val uiState: StateFlow<ReposUiState> = _uiState.asStateFlow()
 
     init {
@@ -452,10 +455,23 @@ class ReposViewModel @Inject constructor(
         }
     }
 
+    fun togglePinRepo(repoId: Long) {
+        _uiState.update { s ->
+            val nextPinned = if (repoId in s.pinnedRepoIds) s.pinnedRepoIds - repoId else s.pinnedRepoIds + repoId
+            offlineCacheStorage.savePinnedRepoIds(nextPinned)
+            val source = if (s.listScope == RepoListScope.MY_REPOS) s.repos else s.starredRepos
+            s.copy(
+                pinnedRepoIds = nextPinned,
+                filteredRepos = applyFilters(source, s.searchQuery, s.selectedFilter, nextPinned)
+            )
+        }
+    }
+
     private fun applyFilters(
         repos: List<GitHubRepo>,
         query: String,
-        filter: RepoFilter
+        filter: RepoFilter,
+        pinnedIds: Set<Long> = _uiState.value.pinnedRepoIds
     ): List<GitHubRepo> {
         return repos.filter { repo ->
             val matchesFilter = when (filter) {
@@ -468,6 +484,6 @@ class ReposViewModel @Inject constructor(
                 repo.fullName.contains(query, ignoreCase = true) ||
                 (repo.description?.contains(query, ignoreCase = true) == true)
             matchesFilter && matchesQuery
-        }
+        }.sortedByDescending { it.id in pinnedIds }
     }
 }

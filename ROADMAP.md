@@ -51,14 +51,14 @@
 
 ## 第四大块：差异化产品演进方向（P2）
 
-- [ ] **移动端「发版与运维控制台」**
-  - 基于 WorkManager 的关注仓库 Actions 失败通知提醒。
-  - 一键发版闭环：bump 版本号 → 打 Tag → 追踪 Actions 构建 → 完成后直装 APK。
-  - 多仓库批量 Secrets / Variables 同步。
-- [ ] **更强的手机端轻量开发与推送**
-  - 本地推送增量变更对比（仅上传改动文件）+ 保存「本地目录 ↔ 远程仓库」一键同步预设。
+- [x] **移动端「发版与运维控制台」**
+  - 一键发版向导（`ReleaseWizardSheet`）：自动识别 `app/build.gradle.kts` / `package.json` → bump 提交 → 打 `v*` Tag → 自动轮询追踪 Actions 构建 → 完成后一键下载直装 APK。
+  - 多仓库批量 Secrets 同步（`BatchSecretsSyncSheet`）：在签名密钥模板中多选仓库一键 SealedBox 加密批量写入。
+- [x] **更强的手机端轻量开发与推送**
+  - 本地推送内置 Git Blob SHA-1 增量差异对比、目录↔仓库映射预设与 AI 根据本次变更自动生成 Commit Message。
+  - PR 行内代码评审评论：Diff 解析真实新行号，支持查看已有行内评论并点击任意代码行直接发表行内评审评论。
 - [x] **AI 辅助工作流（OpenAI / DeepSeek / Gemini 兼容 API）**
   - 加密保存自定义 Base URL / API Key / Model 与连通性测试；支持一键生成 Commit Message、总结 PR Diff、诊断 Actions 报错日志、摘要或翻译 README。
-- [ ] **系统级体验打磨**
-  - 桌面小组件增加未读通知数、最近 CI 状态与快捷推送入口。
-  - 平板/折叠屏双栏自适应布局。
+- [x] **系统级体验打磨**
+  - 桌面小组件增加未读通知数、一键刷新与快捷进入「推送」页入口。
+  - 平板/折叠屏（`screenWidthDp >= 720`）双栏自适应 Master-Detail 布局 + 常用仓库置顶（Pin / Unpin 持久化）。

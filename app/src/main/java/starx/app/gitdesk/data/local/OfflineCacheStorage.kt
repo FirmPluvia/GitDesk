@@ -277,5 +277,19 @@ class OfflineCacheStorage @Inject constructor(
         }.getOrDefault(emptyList())
     }
 
+    fun loadPinnedRepoIds(): Set<Long> {
+        return runCatching {
+            val file = File(cacheRoot, "pinned_repo_ids.json")
+            if (!file.exists()) return emptySet()
+            json.decodeFromString<List<Long>>(file.readText()).toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    fun savePinnedRepoIds(ids: Set<Long>) {
+        runCatching {
+            File(cacheRoot, "pinned_repo_ids.json").writeText(json.encodeToString(ids.toList()))
+        }
+    }
+
     private fun safeKey(raw: String): String = raw.replace(Regex("[^a-zA-Z0-9._-]"), "_")
 }

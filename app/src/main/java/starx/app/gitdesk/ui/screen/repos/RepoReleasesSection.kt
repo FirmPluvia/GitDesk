@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.MergeType
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -152,6 +153,7 @@ internal fun ReleasesTabContent(
     state: RepoDetailUiState,
     uiConfig: UiCustomizationConfig,
     onOpenCreate: () -> Unit,
+    onOpenWizard: () -> Unit = {},
     onEditRelease: (RepoRelease) -> Unit,
     onOpenTagCode: (String) -> Unit,
     onUploadAsset: (releaseId: Long, uri: Uri, fileName: String, mimeType: String) -> Unit,
@@ -190,10 +192,23 @@ internal fun ReleasesTabContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            OutlinedButton(onClick = onOpenCreate) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(LocalStrings.current["repo.new_release"])
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = onOpenWizard,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("一键发版", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = onOpenCreate,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(LocalStrings.current["repo.new_release"], style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
         if (state.isLoadingReleases) {

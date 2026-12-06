@@ -125,3 +125,12 @@ data class RepoWorkflowArtifact(
     val expired: Boolean,
     val createdAt: String
 )
+
+data class PrReviewInlineComment(
+    val id: Long,
+    val path: String,
+    val line: Int,
+    val authorLogin: String,
+    val body: String,
+    val createdAt: String
+)

@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
@@ -297,6 +298,7 @@ fun PushScreen(
                     onSelectStrategy = viewModel::selectStrategy,
                     onSubdirChange = viewModel::updateSubdirectoryPrefix,
                     onCommitMsgChange = viewModel::updateCommitMessage,
+                    onGenerateAiCommitMsg = viewModel::generateAiCommitMessage,
                     onAnalyzeDiff = viewModel::analyzeDiff,
                     onSavePreset = { showSavePresetDialog = true },
                     onStartPush = {
@@ -387,6 +389,7 @@ private fun TargetAndDiffSection(
     onSelectStrategy: (SyncStrategy) -> Unit,
     onSubdirChange: (String) -> Unit,
     onCommitMsgChange: (String) -> Unit,
+    onGenerateAiCommitMsg: () -> Unit,
     onAnalyzeDiff: () -> Unit,
     onSavePreset: () -> Unit,
     onStartPush: () -> Unit
@@ -530,6 +533,18 @@ private fun TargetAndDiffSection(
                 label = { Text("Commit Message") },
                 singleLine = false,
                 maxLines = 3,
+                trailingIcon = {
+                    IconButton(
+                        onClick = onGenerateAiCommitMsg,
+                        enabled = !state.isGeneratingCommitMsg
+                    ) {
+                        if (state.isGeneratingCommitMsg) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = "AI 生成提交信息", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                },
                 modifier = Modifier.fillMaxWidth()
             )
         }

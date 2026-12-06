@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,8 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -59,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,30 +105,10 @@ fun ReposScreen(
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showOrganizationsSheet by remember { mutableStateOf(false) }
     var showAccessWebhooksSheet by remember { mutableStateOf(false) }
+    val isWideScreen = LocalConfiguration.current.screenWidthDp >= 720
 
-    if (activeRepoDetail != null) {
-        RepoDetailScreen(
-            onBack = { activeRepoDetail = null },
-            onOpenCodeBrowser = { repo, branch, branches ->
-                codeBrowserViewModel.openRepository(
-                    owner = repo.ownerLogin,
-                    repoName = repo.name,
-                    branch = branch,
-                    branches = branches
-                )
-                showCodeBrowser = true
-            },
-            onOpenSettings = { repo ->
-                viewModel.openRepoSettings(repo)
-            },
-            onOpenSecrets = { repo ->
-                secretsViewModel.openRepo(repo.ownerLogin, repo.name)
-                showRepoSecrets = true
-            },
-            viewModel = detailViewModel
-        )
-    } else {
-        Column(modifier = Modifier.fillMaxSize()) {
+    val repoListContent: @Composable (Modifier) -> Unit = { listModifier ->
+        Column(modifier = listModifier) {
             TopAppBar(
                 title = { Text(strings["repos.title"], fontWeight = FontWeight.SemiBold) },
                 actions = {
@@ -229,6 +214,8 @@ fun ReposScreen(
                             items(state.filteredRepos, key = { it.id }) { repo ->
                                 RepoCard(
                                     repo = repo,
+                                    isPinned = repo.id in state.pinnedRepoIds,
+                                    onTogglePin = { viewModel.togglePinRepo(repo.id) },
                                     onClick = {
                                         detailViewModel.openRepo(repo)
                                         activeRepoDetail = repo
@@ -252,6 +239,68 @@ fun ReposScreen(
                 }
             }
         }
+    }
+
+    if (isWideScreen) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            repoListContent(Modifier.width(360.dp).fillMaxHeight())
+            VerticalDivider()
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                if (activeRepoDetail != null) {
+                    RepoDetailScreen(
+                        onBack = { activeRepoDetail = null },
+                        onOpenCodeBrowser = { repo, branch, branches ->
+                            codeBrowserViewModel.openRepository(
+                                owner = repo.ownerLogin,
+                                repoName = repo.name,
+                                branch = branch,
+                                branches = branches
+                            )
+                            showCodeBrowser = true
+                        },
+                        onOpenSettings = { repo ->
+                            viewModel.openRepoSettings(repo)
+                        },
+                        onOpenSecrets = { repo ->
+                            secretsViewModel.openRepo(repo.ownerLogin, repo.name)
+                            showRepoSecrets = true
+                        },
+                        viewModel = detailViewModel
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "在左侧选择一个仓库以查看详情",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    } else if (activeRepoDetail != null) {
+        RepoDetailScreen(
+            onBack = { activeRepoDetail = null },
+            onOpenCodeBrowser = { repo, branch, branches ->
+                codeBrowserViewModel.openRepository(
+                    owner = repo.ownerLogin,
+                    repoName = repo.name,
+                    branch = branch,
+                    branches = branches
+                )
+                showCodeBrowser = true
+            },
+            onOpenSettings = { repo ->
+                viewModel.openRepoSettings(repo)
+            },
+            onOpenSecrets = { repo ->
+                secretsViewModel.openRepo(repo.ownerLogin, repo.name)
+                showRepoSecrets = true
+            },
+            viewModel = detailViewModel
+        )
+    } else {
+        repoListContent(Modifier.fillMaxSize())
     }
 
     if (showOrganizationsSheet) {
@@ -668,6 +717,8 @@ private fun SettingSwitchRow(label: String, checked: Boolean, onCheckedChange: (
 @Composable
 private fun RepoCard(
     repo: GitHubRepo,
+    isPinned: Boolean = false,
+    onTogglePin: () -> Unit = {},
     onClick: () -> Unit
 ) {
     Card(
@@ -691,6 +742,17 @@ private fun RepoCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                IconButton(
+                    onClick = onTogglePin,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = if (isPinned) "取消置顶" else "置顶仓库",
+                        tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
             if (!repo.description.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))

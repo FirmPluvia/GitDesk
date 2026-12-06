@@ -6,6 +6,7 @@ import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import starx.app.gitdesk.domain.model.BottomTabId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -26,16 +27,29 @@ sealed interface IncomingIntentAction {
         val target: GitHubDeepLinkTarget = GitHubDeepLinkTarget.Overview
     ) : IncomingIntentAction
     data class ImportSharedFile(val uri: Uri) : IncomingIntentAction
+    data class SwitchBottomTab(val tab: BottomTabId) : IncomingIntentAction
 }
 
 @Singleton
 class IncomingIntentBus @Inject constructor() {
+
+    companion object {
+        const val EXTRA_OPEN_TAB = "starx.app.gitdesk.EXTRA_OPEN_TAB"
+    }
 
     private val _pendingAction = MutableStateFlow<IncomingIntentAction?>(null)
     val pendingAction: StateFlow<IncomingIntentAction?> = _pendingAction.asStateFlow()
 
     fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        val tabExtra = intent.getStringExtra(EXTRA_OPEN_TAB)
+        if (!tabExtra.isNullOrBlank()) {
+            val targetTab = BottomTabId.entries.firstOrNull { it.name.equals(tabExtra, ignoreCase = true) }
+            if (targetTab != null) {
+                _pendingAction.value = IncomingIntentAction.SwitchBottomTab(targetTab)
+                return
+            }
+        }
         when (intent.action) {
             Intent.ACTION_VIEW -> {
                 val uri = intent.data ?: return

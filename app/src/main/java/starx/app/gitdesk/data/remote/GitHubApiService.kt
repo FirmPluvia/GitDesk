@@ -23,7 +23,9 @@ import starx.app.gitdesk.data.remote.dto.CreateCommitRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommitResponseDto
 import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
 import starx.app.gitdesk.data.remote.dto.CreatePullRequestDto
+import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewCommentDto
 import starx.app.gitdesk.data.remote.dto.CreatePullRequestReviewDto
+import starx.app.gitdesk.data.remote.dto.PullRequestReviewCommentDto
 import starx.app.gitdesk.data.remote.dto.IssueLabelDto
 import starx.app.gitdesk.data.remote.dto.CreateRefRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateRepoRequestDto
@@ -686,6 +688,22 @@ interface GitHubApiService {
         @Path("pull_number") pullNumber: Int,
         @Body body: CreatePullRequestReviewDto
     ): Response<Unit>
+
+    @GET("repos/{owner}/{repo}/pulls/{pull_number}/comments")
+    suspend fun listPullRequestReviewComments(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int,
+        @Query("per_page") perPage: Int = 100
+    ): Response<List<PullRequestReviewCommentDto>>
+
+    @POST("repos/{owner}/{repo}/pulls/{pull_number}/comments")
+    suspend fun createPullRequestReviewComment(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int,
+        @Body body: CreatePullRequestReviewCommentDto
+    ): Response<PullRequestReviewCommentDto>
 
     @GET("repos/{owner}/{repo}/labels")
     suspend fun listRepoLabels(

@@ -109,9 +109,12 @@ class RootViewModel @Inject constructor(
     private val _pendingSharedFileUri = MutableStateFlow<Uri?>(null)
     val pendingSharedFileUri: StateFlow<Uri?> = _pendingSharedFileUri.asStateFlow()
 
-    fun handleIncomingAction(action: IncomingIntentAction, onSwitchToPush: () -> Unit) {
+    fun handleIncomingAction(action: IncomingIntentAction, onSwitchTab: (BottomTabId) -> Unit) {
         incomingIntentBus.consume()
         when (action) {
+            is IncomingIntentAction.SwitchBottomTab -> {
+                onSwitchTab(action.tab)
+            }
             is IncomingIntentAction.OpenGitHubRepo -> {
                 viewModelScope.launch {
                     val detail = gitHubRepository.getRepositoryDetail(action.owner, action.repo).getOrNull()
@@ -154,7 +157,7 @@ class RootViewModel @Inject constructor(
             }
             is IncomingIntentAction.ImportSharedFile -> {
                 _pendingSharedFileUri.value = action.uri
-                onSwitchToPush()
+                onSwitchTab(BottomTabId.PUSH)
             }
         }
     }
@@ -317,9 +320,9 @@ fun GitDeskRoot(
     LaunchedEffect(pendingIntentAction, activeAccount?.id) {
         val action = pendingIntentAction
         if (action != null && activeAccount != null) {
-            rootViewModel.handleIncomingAction(action) {
-                val pushIdx = tabs.indexOf(BottomTabId.PUSH)
-                if (pushIdx >= 0) scope.launch { pagerState.animateScrollToPage(pushIdx) }
+            rootViewModel.handleIncomingAction(action) { targetTab ->
+                val idx = tabs.indexOf(targetTab)
+                if (idx >= 0) scope.launch { pagerState.animateScrollToPage(idx) }
             }
         }
     }

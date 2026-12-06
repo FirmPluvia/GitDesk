@@ -9,6 +9,7 @@ import starx.app.gitdesk.data.local.PushPresetStorage
 import starx.app.gitdesk.data.local.StagingWorkspaceManager
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.data.repository.GitSyncEngine
 import starx.app.gitdesk.domain.model.BrowserEntry
 import starx.app.gitdesk.domain.model.CreateRepoParams
@@ -65,6 +66,7 @@ data class PushUiState(
     val strategy: SyncStrategy = SyncStrategy.MERGE_UPDATE,
     val subdirectoryPrefix: String = "",
     val commitMessage: String = "feat: sync files via GitDesk",
+    val isGeneratingCommitMsg: Boolean = false,
     val isAnalyzingDiff: Boolean = false,
     val diffSummary: PushDiffSummary? = null,
     // Create new repo inline
@@ -82,6 +84,7 @@ class PushViewModel @Inject constructor(
     private val syncEngine: GitSyncEngine,
     private val pushTaskManager: PushTaskManager,
     private val pushPresetStorage: PushPresetStorage,
+    private val aiAssistantClient: AiAssistantClient,
     uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
 
@@ -345,6 +348,37 @@ class PushViewModel @Inject constructor(
 
     fun updateCommitMessage(message: String) {
         _uiState.update { it.copy(commitMessage = message) }
+    }
+
+    fun generateAiCommitMessage() {
+        val state = _uiState.value
+        val repoName = state.selectedRepo?.fullName ?: "repository"
+        val summaryText = state.diffSummary?.let { diff ->
+            diff.items
+                .filter { it.changeType != starx.app.gitdesk.domain.model.DiffChangeType.UNCHANGED }
+                .take(80)
+                .joinToString("\n") { "${it.changeType.name}: ${it.remotePath}" }
+        } ?: state.workspace?.includedFiles?.take(80)?.joinToString("\n") { "FILE: ${it.relativePath}" }.orEmpty()
+
+        if (summaryText.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "请先选择本地文件或分析 Diff 后再生成提交信息") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGeneratingCommitMsg = true, errorMessage = null) }
+            aiAssistantClient.generateCommitMessage(
+                filePath = repoName,
+                oldContent = "",
+                newContent = summaryText
+            ).fold(
+                onSuccess = { generated ->
+                    _uiState.update { it.copy(commitMessage = generated, isGeneratingCommitMsg = false) }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(isGeneratingCommitMsg = false, errorMessage = err.message ?: "AI 生成提交信息失败") }
+                }
+            )
+        }
     }
 
     fun analyzeDiff() {

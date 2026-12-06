@@ -62,6 +62,26 @@ data class CreatePullRequestReviewDto(
 )
 
 @Serializable
+data class PullRequestReviewCommentDto(
+    val id: Long,
+    val path: String = "",
+    val line: Int? = null,
+    @SerialName("original_line") val originalLine: Int? = null,
+    val body: String = "",
+    val user: RepoOwnerDto? = null,
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class CreatePullRequestReviewCommentDto(
+    val body: String,
+    @SerialName("commit_id") val commitId: String,
+    val path: String,
+    val line: Int,
+    val side: String = "RIGHT"
+)
+
+@Serializable
 data class CreateCommentRequestDto(
     val body: String
 )
@@ -86,7 +106,8 @@ data class PullRequestDto(
 
 @Serializable
 data class PrBranchRefDto(
-    val ref: String
+    val ref: String,
+    val sha: String = ""
 )
 
 @Serializable

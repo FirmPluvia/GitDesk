@@ -12,6 +12,7 @@ import starx.app.gitdesk.domain.model.RepoTag
 import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
+import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoComment
@@ -62,6 +63,8 @@ interface GitHubRepository {
     suspend fun listPullRequests(owner: String, repo: String, state: String, page: Int = 1): Result<List<RepoPullRequest>>
     suspend fun getPullRequestDetail(owner: String, repo: String, pullNumber: Int): Result<RepoPullRequest>
     suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>>
+    suspend fun listPullRequestReviewComments(owner: String, repo: String, pullNumber: Int): Result<List<PrReviewInlineComment>>
+    suspend fun createPullRequestReviewComment(owner: String, repo: String, pullNumber: Int, path: String, line: Int, body: String): Result<PrReviewInlineComment>
     suspend fun mergePullRequest(owner: String, repo: String, pullNumber: Int, commitTitle: String?, mergeMethod: String = "merge"): Result<Unit>
 
     // Actions & Releases
