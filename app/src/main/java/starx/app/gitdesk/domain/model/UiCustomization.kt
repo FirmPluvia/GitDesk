@@ -75,6 +75,7 @@ data class UiCustomizationConfig(
     val themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
     val dynamicColor: Boolean = true,
     val codeFontSizeSp: Int = 13,
+    val codeSoftWrap: Boolean = false,
     val defaultSyncStrategyName: String = SyncStrategy.MERGE_UPDATE.name,
     val downloadDirUri: String = "",
     val downloadDirDisplayName: String = "Download/GitDesk",

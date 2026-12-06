@@ -721,6 +721,106 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun uploadLocalFile(
+        owner: String,
+        repo: String,
+        path: String,
+        branch: String,
+        fileUri: Uri,
+        message: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanPath = path.trim('/')
+            val bytes = context.contentResolver.openInputStream(fileUri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("无法读取所选本地文件")
+            if (bytes.size > 20 * 1024 * 1024) {
+                throw IllegalStateException("单文件上传限制 20 MB 以内")
+            }
+            val existingSha = runCatching {
+                val cur = apiService.getContents(owner, repo, cleanPath, branch)
+                if (cur.isSuccessful) {
+                    val obj = cur.body() as? JsonObject
+                    obj?.get("sha")?.jsonPrimitive?.content
+                } else null
+            }.getOrNull()
+            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            val resp = apiService.updateFileContent(
+                owner = owner,
+                repo = repo,
+                path = cleanPath,
+                body = UpdateFileContentRequestDto(
+                    message = message.trim().ifBlank { "upload ${cleanPath.substringAfterLast('/')}" },
+                    content = b64,
+                    branch = branch,
+                    sha = existingSha
+                )
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "上传文件失败"))
+            }
+            resp.body()?.content?.sha.orEmpty()
+        }
+    }
+
+    override suspend fun renameOrMoveFile(
+        owner: String,
+        repo: String,
+        oldPath: String,
+        newPath: String,
+        branch: String,
+        oldSha: String,
+        message: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val cleanOld = oldPath.trim('/')
+            val cleanNew = newPath.trim('/')
+            if (cleanNew.isBlank() || cleanNew == cleanOld) {
+                throw IllegalStateException("请输入不同的目标路径")
+            }
+            val getResp = apiService.getContents(owner, repo, cleanOld, branch)
+            if (!getResp.isSuccessful) {
+                throw IllegalStateException(parseError(getResp, "读取原文件失败"))
+            }
+            val element = getResp.body() as? JsonObject
+                ?: throw IllegalStateException("目标不是文件")
+            val dto = json.decodeFromJsonElement<RepoFileContentDto>(element)
+            val rawB64 = dto.content?.replace("
+", "")?.replace("
+", "")
+                ?: throw IllegalStateException("原文件过大，暂不支持在线移动")
+
+            val putResp = apiService.updateFileContent(
+                owner = owner,
+                repo = repo,
+                path = cleanNew,
+                body = UpdateFileContentRequestDto(
+                    message = message.trim().ifBlank { "rename $cleanOld to $cleanNew" },
+                    content = rawB64,
+                    branch = branch,
+                    sha = null
+                )
+            )
+            if (!putResp.isSuccessful) {
+                throw IllegalStateException(parseError(putResp, "写入新路径失败"))
+            }
+            val newSha = putResp.body()?.content?.sha.orEmpty()
+            val delResp = apiService.deleteFileContent(
+                owner = owner,
+                repo = repo,
+                path = cleanOld,
+                body = DeleteFileRequestDto(
+                    message = message.trim().ifBlank { "rename $cleanOld to $cleanNew" },
+                    sha = oldSha.ifBlank { dto.sha },
+                    branch = branch
+                )
+            )
+            if (!delResp.isSuccessful) {
+                throw IllegalStateException(parseError(delResp, "已写入新文件，但删除旧文件失败"))
+            }
+            newSha
+        }
+    }
+
     override suspend fun listRepoSecrets(owner: String, repo: String): Result<List<RepoSecret>> {
         return runCatching {
             val resp = apiService.listRepoSecrets(owner, repo)

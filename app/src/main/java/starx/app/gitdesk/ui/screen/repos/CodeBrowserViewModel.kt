@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,7 +73,7 @@ data class CodeBrowserUiState(
 @HiltViewModel
 class CodeBrowserViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
-    uiPreferencesStorage: UiPreferencesStorage
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
 
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
@@ -119,6 +120,76 @@ class CodeBrowserViewModel @Inject constructor(
 
     fun dismissFileHistory() {
         _uiState.update { it.copy(showFileHistory = false) }
+    }
+
+    fun toggleSoftWrap() {
+        uiPreferencesStorage.update { it.copy(codeSoftWrap = !it.codeSoftWrap) }
+    }
+
+    fun uploadFileToCurrentDir(fileUri: Uri, fileName: String, commitMessage: String) {
+        val s = _uiState.value
+        val cleanName = fileName.trim()
+        if (s.owner.isBlank() || cleanName.isBlank()) return
+        val fullPath = if (s.currentPath.isBlank()) cleanName else "${s.currentPath.trim('/')}/$cleanName"
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
+            gitHubRepository.uploadLocalFile(
+                owner = s.owner,
+                repo = s.repoName,
+                path = fullPath,
+                branch = s.branch,
+                fileUri = fileUri,
+                message = commitMessage
+            ).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(isSaving = false, statusMessage = "已上传并提交 $fullPath")
+                    }
+                    loadDirectory(s.currentPath)
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(isSaving = false, errorMessage = e.message ?: "上传文件失败")
+                    }
+                }
+            )
+        }
+    }
+
+    fun renameOrMoveOpenFile(newPath: String, commitMessage: String) {
+        val s = _uiState.value
+        val file = s.openFile ?: return
+        val cleanNew = newPath.trim().trim('/')
+        if (cleanNew.isBlank() || cleanNew == file.path) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
+            gitHubRepository.renameOrMoveFile(
+                owner = s.owner,
+                repo = s.repoName,
+                oldPath = file.path,
+                newPath = cleanNew,
+                branch = s.branch,
+                oldSha = file.sha,
+                message = commitMessage
+            ).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            openFile = null,
+                            isEditMode = false,
+                            statusMessage = "已移动/重命名为 $cleanNew"
+                        )
+                    }
+                    loadDirectory(s.currentPath)
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(isSaving = false, errorMessage = e.message ?: "重命名/移动失败")
+                    }
+                }
+            )
+        }
     }
 
     fun toggleGlobalSearch(open: Boolean) {

@@ -82,6 +82,8 @@ interface GitHubRepository {
     suspend fun getFileContent(owner: String, repo: String, path: String, branch: String): Result<RepoFileContent>
     suspend fun saveFileContent(owner: String, repo: String, path: String, branch: String, content: String, message: String, sha: String?): Result<String>
     suspend fun deleteFile(owner: String, repo: String, path: String, branch: String, sha: String, message: String): Result<Unit>
+    suspend fun uploadLocalFile(owner: String, repo: String, path: String, branch: String, fileUri: Uri, message: String): Result<String>
+    suspend fun renameOrMoveFile(owner: String, repo: String, oldPath: String, newPath: String, branch: String, oldSha: String, message: String): Result<String>
 
     // Actions Secrets
     suspend fun listRepoSecrets(owner: String, repo: String): Result<List<RepoSecret>>

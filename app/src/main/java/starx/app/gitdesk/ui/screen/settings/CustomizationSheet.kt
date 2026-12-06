@@ -326,6 +326,26 @@ fun CustomizationSheet(
                                 }
                             )
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("代码阅读器自动换行（软换行）", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "开启后长代码行将自动折行，关闭时支持横向滚动",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = config.codeSoftWrap,
+                                onCheckedChange = { checked ->
+                                    onUpdateConfig { it.copy(codeSoftWrap = checked) }
+                                }
+                            )
+                        }
                         Text("代码阅读器字体大小: ${config.codeFontSizeSp} sp", style = MaterialTheme.typography.bodyMedium)
                         Slider(
                             value = config.codeFontSizeSp.toFloat(),

@@ -3,6 +3,9 @@ package starx.app.gitdesk.ui.screen.repos
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import coil.compose.AsyncImage
 
 import androidx.compose.foundation.background
@@ -49,7 +52,10 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.automirrored.filled.WrapText
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Save
@@ -115,6 +121,25 @@ fun CodeBrowserSheet(
     var showCommitDialog by remember { mutableStateOf(false) }
     var showNewFileDialog by remember { mutableStateOf(false) }
     var showDeleteFileDialog by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var pendingUploadUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingUploadName by remember { mutableStateOf("") }
+
+    val uploadFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            var name = uri.lastPathSegment?.substringAfterLast('/') ?: "upload.bin"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) name = c.getString(idx) ?: name
+                }
+            }
+            pendingUploadName = name
+            pendingUploadUri = uri
+        }
+    }
     var showDiffPreviewDialog by remember { mutableStateOf(false) }
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
@@ -189,12 +214,22 @@ fun CodeBrowserSheet(
                                 tint = if (state.isGlobalSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
                         }
+                        IconButton(onClick = { uploadFilePicker.launch(arrayOf("*/*")) }) {
+                            Icon(Icons.Default.UploadFile, contentDescription = "上传本地文件")
+                        }
                         IconButton(onClick = { showNewFileDialog = true }) {
                             Icon(Icons.Default.Add, contentDescription = "新建文件")
                         }
                     } else {
                         if (!file.isBinaryOrTooLarge && !file.isImage) {
                             if (!state.isEditMode) {
+                                IconButton(onClick = viewModel::toggleSoftWrap) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.WrapText,
+                                        contentDescription = "切换自动换行",
+                                        tint = if (uiConfig.codeSoftWrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
                                 IconButton(onClick = { viewModel.toggleInFileSearch(!state.isInFileSearchOpen) }) {
                                     Icon(
                                         Icons.Default.Search,
@@ -219,6 +254,9 @@ fun CodeBrowserSheet(
                                     Icon(Icons.Default.Save, contentDescription = "提交更改", tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
+                        }
+                        IconButton(onClick = { showRenameDialog = true }) {
+                            Icon(Icons.Default.DriveFileMove, contentDescription = "重命名或移动")
                         }
                         IconButton(onClick = viewModel::openFileHistory) {
                             Icon(Icons.Default.History, contentDescription = "文件提交历史")
@@ -531,7 +569,7 @@ fun CodeBrowserSheet(
                 } else {
                     val rawText = openFile.textContent ?: ""
                     val lines = remember(rawText) { rawText.lines() }
-                    val highlighted = remember(rawText, isDark) { CodeHighlighter.highlight(rawText, isDark) }
+                    val highlighted = remember(rawText, openFile.name, isDark) { CodeHighlighter.highlight(rawText, isDark, openFile.name) }
                     val lineNumberText = remember(lines.size) {
                         (1..lines.size).joinToString("\n")
                     }
@@ -581,23 +619,34 @@ fun CodeBrowserSheet(
                             .verticalScroll(rememberScrollState())
                             .padding(12.dp)
                     ) {
-                        Text(
-                            text = lineNumberText,
-                            style = TextStyle(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                lineHeight = 20.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            ),
-                            modifier = Modifier.padding(end = 12.dp)
-                        )
-                        Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        val codeFontSp = uiConfig.codeFontSizeSp.sp
+                        val codeLineHeightSp = (uiConfig.codeFontSizeSp + 7).sp
+                        if (!uiConfig.codeSoftWrap) {
                             Text(
-                                text = highlighted,
+                                text = lineNumberText,
                                 style = TextStyle(
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp
+                                    fontSize = (uiConfig.codeFontSizeSp - 1).coerceAtLeast(10).sp,
+                                    lineHeight = codeLineHeightSp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                ),
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
+                        }
+                        Box(
+                            modifier = if (uiConfig.codeSoftWrap) {
+                                Modifier.weight(1f)
+                            } else {
+                                Modifier.horizontalScroll(rememberScrollState())
+                            }
+                        ) {
+                            Text(
+                                text = highlighted,
+                                softWrap = uiConfig.codeSoftWrap,
+                                style = TextStyle(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = codeFontSp,
+                                    lineHeight = codeLineHeightSp
                                 )
                             )
                         }
@@ -791,6 +840,91 @@ fun CodeBrowserSheet(
             },
             confirmButton = {
                 TextButton(onClick = viewModel::dismissFileHistory) { Text("关闭") }
+            }
+        )
+    }
+
+    if (pendingUploadUri != null) {
+        val uri = pendingUploadUri!!
+        var targetName by remember(uri) { mutableStateOf(pendingUploadName) }
+        var commitMsg by remember(uri) { mutableStateOf("feat: upload $pendingUploadName") }
+        AlertDialog(
+            onDismissRequest = { pendingUploadUri = null },
+            title = { Text("上传文件到当前目录") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "目标目录：/${state.currentPath}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    OutlinedTextField(
+                        value = targetName,
+                        onValueChange = { targetName = it },
+                        label = { Text("保存文件名") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = commitMsg,
+                        onValueChange = { commitMsg = it },
+                        label = { Text("Commit Message") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingUploadUri = null
+                        viewModel.uploadFileToCurrentDir(uri, targetName, commitMsg)
+                    },
+                    enabled = targetName.isNotBlank()
+                ) { Text("上传并提交") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingUploadUri = null }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showRenameDialog && state.openFile != null) {
+        val current = state.openFile!!
+        var newPath by remember(current.path) { mutableStateOf(current.path) }
+        var commitMsg by remember(current.path) { mutableStateOf("refactor: move ${current.name}") }
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            title = { Text("重命名或移动文件") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newPath,
+                        onValueChange = { newPath = it },
+                        label = { Text("目标完整路径（含文件名）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = commitMsg,
+                        onValueChange = { commitMsg = it },
+                        label = { Text("Commit Message") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showRenameDialog = false
+                        viewModel.renameOrMoveOpenFile(newPath, commitMsg)
+                    },
+                    enabled = newPath.isNotBlank() && newPath.trim().trim('/') != current.path
+                ) { Text("确认移动") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) { Text("取消") }
             }
         )
     }
