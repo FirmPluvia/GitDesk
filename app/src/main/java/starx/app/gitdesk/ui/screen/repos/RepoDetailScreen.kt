@@ -308,15 +308,38 @@ fun RepoDetailScreen(
                 )
             }
 
+            val pagerState = rememberPagerState(
+                initialPage = visibleTabs.indexOf(activeTab).coerceAtLeast(0),
+                pageCount = { visibleTabs.size }
+            )
+            val pagerScope = rememberCoroutineScope()
+
+            LaunchedEffect(activeTab, visibleTabs) {
+                val idx = visibleTabs.indexOf(activeTab)
+                if (idx >= 0 && !pagerState.isScrollInProgress && pagerState.currentPage != idx) {
+                    pagerState.animateScrollToPage(idx)
+                }
+            }
+            LaunchedEffect(pagerState.currentPage, visibleTabs) {
+                val swipedTab = visibleTabs.getOrNull(pagerState.currentPage)
+                if (swipedTab != null && swipedTab != activeTab) {
+                    viewModel.selectTab(swipedTab)
+                }
+            }
+
             if (!isActiveTabHiddenInTopBar) {
+                val safeSelectedIndex = pagerState.currentPage.coerceIn(0, visibleTabs.lastIndex.coerceAtLeast(0))
                 ScrollableTabRow(
-                    selectedTabIndex = visibleTabs.indexOf(activeTab).coerceAtLeast(0),
+                    selectedTabIndex = safeSelectedIndex,
                     edgePadding = 12.dp
                 ) {
-                    visibleTabs.forEach { tab ->
+                    visibleTabs.forEachIndexed { idx, tab ->
                         Tab(
-                            selected = activeTab == tab,
-                            onClick = { viewModel.selectTab(tab) },
+                            selected = safeSelectedIndex == idx,
+                            onClick = {
+                                pagerScope.launch { pagerState.animateScrollToPage(idx) }
+                                viewModel.selectTab(tab)
+                            },
                             text = { Text(strings.repoTabLabel(tab)) }
                         )
                     }
@@ -417,22 +440,6 @@ fun RepoDetailScreen(
                     )
                 }
             } else {
-                val pagerState = rememberPagerState(
-                    initialPage = visibleTabs.indexOf(activeTab).coerceAtLeast(0),
-                    pageCount = { visibleTabs.size }
-                )
-                LaunchedEffect(activeTab) {
-                    val idx = visibleTabs.indexOf(activeTab)
-                    if (idx >= 0 && pagerState.currentPage != idx) {
-                        pagerState.animateScrollToPage(idx)
-                    }
-                }
-                LaunchedEffect(pagerState.settledPage) {
-                    val swipedTab = visibleTabs.getOrNull(pagerState.settledPage)
-                    if (swipedTab != null && swipedTab != activeTab) {
-                        viewModel.selectTab(swipedTab)
-                    }
-                }
                 HorizontalPager(
                     state = pagerState,
                     userScrollEnabled = uiConfig.enableRepoTopBarSwipe,
