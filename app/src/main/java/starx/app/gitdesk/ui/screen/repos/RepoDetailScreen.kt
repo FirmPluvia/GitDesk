@@ -30,7 +30,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -282,16 +284,21 @@ fun RepoDetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box {
-                        AssistChip(
-                            onClick = { branchMenuExpanded = true },
-                            label = { Text(state.activeBranch, maxLines = 1) },
-                            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                        CompactRepoActionChip(
+                            label = state.activeBranch,
+                            trailingIcon = Icons.Default.ArrowDropDown,
+                            onClick = { branchMenuExpanded = true }
                         )
                         DropdownMenu(expanded = branchMenuExpanded, onDismissRequest = { branchMenuExpanded = false }) {
                             val list = if (state.branches.isEmpty()) listOf(state.activeBranch) else state.branches.map { it.name }
@@ -306,40 +313,36 @@ fun RepoDetailScreen(
                             }
                         }
                     }
-                    AssistChip(
+                    CompactRepoActionChip(
+                        label = strings["repo.branch_tag"],
                         onClick = {
                             viewModel.loadBranchesAndTags()
                             showBranchTagManager = true
-                        },
-                        label = { Text(strings["repo.branch_tag"]) }
+                        }
                     )
-                    AssistChip(
+                    CompactRepoActionChip(
+                        label = strings["term.compare"],
+                        leadingIcon = Icons.Default.CompareArrows,
                         onClick = {
                             viewModel.loadBranchesAndTags()
                             showCompareSheet = true
-                        },
-                        leadingIcon = { Icon(Icons.Default.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        label = { Text("对比") }
+                        }
                     )
                     if (repo.isFork) {
-                        AssistChip(
-                            onClick = { viewModel.syncFork(state.activeBranch) },
-                            enabled = !state.isSyncingFork,
-                            leadingIcon = {
-                                if (state.isSyncingFork) {
-                                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                                } else {
-                                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                            },
-                            label = { Text(strings["repo.sync_fork"]) }
+                        CompactRepoActionChip(
+                            label = strings["repo.sync_fork"],
+                            leadingIcon = if (state.isSyncingFork) null else Icons.Default.Sync,
+                            isLoading = state.isSyncingFork,
+                            onClick = { if (!state.isSyncingFork) viewModel.syncFork(state.activeBranch) }
                         )
                     }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "${if (repo.isPrivate) "私有" else "公开"} • ★ ${repo.stargazersCount}",
+                    text = "${if (repo.isPrivate) "私有" else "公开"} ★${repo.stargazersCount}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
 
@@ -1008,7 +1011,7 @@ private fun OverviewTabContent(
             AssistChip(
                 onClick = onOpenDiscussions,
                 leadingIcon = { Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("Discussions") }
+                label = { Text(LocalStrings.current["term.discussions"]) }
             )
         }
 
@@ -2339,5 +2342,55 @@ private fun EnhancedCommentCard(
             },
             dismissButton = { TextButton(onClick = { showDelete = false }) { Text("取消") } }
         )
+    }
+}
+
+
+@Composable
+private fun CompactRepoActionChip(
+    label: String,
+    leadingIcon: ImageVector? = null,
+    trailingIcon: ImageVector? = null,
+    isLoading: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.height(28.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp)
+            } else if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (trailingIcon != null) {
+                Icon(
+                    imageVector = trailingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

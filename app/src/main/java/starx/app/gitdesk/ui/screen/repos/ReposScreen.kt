@@ -595,7 +595,7 @@ private fun RepoSettingsSheet(
                 ) {
                     Icon(Icons.Default.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("管理协作者与 Webhooks")
+                    Text(LocalStrings.current["repo.manage_access_webhooks"])
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))

@@ -121,6 +121,10 @@ object I18nCatalog {
         "term.gists" to "Gists",
         "term.contributors" to "贡献者",
         "term.overview" to "概览",
+        "term.compare" to "Compare",
+        "term.discussions" to "Discussions",
+        "term.webhooks" to "Webhooks",
+        "term.diff" to "Diff",
 
         // Bottom tabs
         "tab.repos" to "仓库",
@@ -184,20 +188,25 @@ object I18nCatalog {
         "settings.add_account" to "添加或切换 GitHub 账号",
         "settings.profile_title" to "个人资料与账号权限",
         "settings.profile_sub" to "查看/编辑昵称、简介、公司、地区、博客、头像入口与完整 Token 权限",
-        "settings.gists_title" to "我的 Gists (代码片段)",
+        "settings.gists_title" to "我的 Gists",
         "settings.gists_sub" to "查看、新建、编辑与删除公开或私密 Gist 代码片段",
         "settings.section_ui" to "界面与交互自定义",
         "settings.custom_ui_title" to "界面与布局自定义",
         "settings.language_title" to "语言与翻译配置",
         "settings.language_sub" to "中英双语、全量中文术语开关与自定义 JSON 翻译导入/导出",
         "settings.section_secrets" to "签名与密钥管理",
-        "settings.secret_templates_title" to "签名密钥模板 (Actions Secrets)",
+        "settings.secret_templates_title" to "Secrets 模板",
         "settings.section_sync" to "默认推送同步策略",
         "settings.section_file" to "文件选择",
         "settings.cache_title" to "临时解压与工作区缓存",
         "settings.clear_cache" to "清理",
         "settings.section_about" to "关于",
-        "settings.about_title" to "关于 GitDesk"
+        "settings.about_title" to "关于 GitDesk",
+        "settings.download_title" to "下载与加速设置",
+        "settings.section_notifications" to "通知与系统集成",
+        "settings.bg_notify_title" to "后台通知与 Actions 提醒",
+        "orgs.title" to "我的 Organizations",
+        "repo.manage_access_webhooks" to "管理协作者与 Webhooks"
     )
 
     private val zhFullTermsOverlay: Map<String, String> = mapOf(
@@ -224,7 +233,14 @@ object I18nCatalog {
         "repo.pr_sub" to "查看变更统计、代码审查与合并请求",
         "settings.gists_title" to "我的代码片段",
         "settings.gists_sub" to "查看、新建、编辑与删除公开或私密代码片段",
-        "settings.secret_templates_title" to "签名密钥模板"
+        "settings.secret_templates_title" to "签名密钥模板",
+        "term.compare" to "分支对比",
+        "term.discussions" to "讨论区",
+        "term.webhooks" to "网络钩子",
+        "term.diff" to "差异",
+        "settings.bg_notify_title" to "后台通知与构建状态提醒",
+        "orgs.title" to "我的组织",
+        "repo.manage_access_webhooks" to "管理协作者与网络钩子"
     )
 
     private val enBase: Map<String, String> = mapOf(
@@ -244,6 +260,10 @@ object I18nCatalog {
         "term.gists" to "Gists",
         "term.contributors" to "Contributors",
         "term.overview" to "Overview",
+        "term.compare" to "Compare",
+        "term.discussions" to "Discussions",
+        "term.webhooks" to "Webhooks",
+        "term.diff" to "Diff",
 
         // Bottom tabs
         "tab.repos" to "Repos",
@@ -314,13 +334,18 @@ object I18nCatalog {
         "settings.language_title" to "Language & Translation",
         "settings.language_sub" to "Bilingual, Full Chinese terms toggle & custom JSON overrides",
         "settings.section_secrets" to "Signing & Secrets",
-        "settings.secret_templates_title" to "Signing Keystore Templates",
+        "settings.secret_templates_title" to "Secrets Templates",
         "settings.section_sync" to "Default Sync Strategy",
         "settings.section_file" to "File Picker",
         "settings.cache_title" to "Staging & Workspace Cache",
         "settings.clear_cache" to "Clear",
         "settings.section_about" to "About",
-        "settings.about_title" to "About GitDesk"
+        "settings.about_title" to "About GitDesk",
+        "settings.download_title" to "Downloads & Proxy",
+        "settings.section_notifications" to "Notifications & System",
+        "settings.bg_notify_title" to "Background Notifications & CI Alerts",
+        "orgs.title" to "Organizations",
+        "repo.manage_access_webhooks" to "Collaborators & Webhooks"
     )
 
     fun resolve(

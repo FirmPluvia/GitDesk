@@ -355,7 +355,7 @@ fun SettingsScreen(
                     Icon(Icons.Default.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("下载与加速设置", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(strings["settings.download_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         val proxyTag = if (uiConfig.enableDownloadProxy) "加速已开启" else "直连"
                         Text(
                             text = "${uiConfig.downloadDirDisplayName.ifBlank { "Download/GitDesk" }} • ${uiConfig.releaseApkBehavior.label} • $proxyTag",
@@ -424,7 +424,7 @@ fun SettingsScreen(
                 }
             }
 
-            Text("通知与系统集成", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(strings["settings.section_notifications"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -440,7 +440,7 @@ fun SettingsScreen(
                             Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text("后台通知与构建状态提醒", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(strings["settings.bg_notify_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     text = "通过 WorkManager 定期检查未读通知与最近仓库 Actions 构建结果",
                                     style = MaterialTheme.typography.bodySmall,
@@ -500,7 +500,9 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings["settings.about_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} • FirmPluvia 开发 • 检查更新与项目地址",
+                            text = "v${BuildConfig.VERSION_NAME} · FirmPluvia · 检查更新与项目地址",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

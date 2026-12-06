@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -121,7 +122,7 @@ fun OrganizationsSheet(
             ),
             title = {
                 Text(
-                    text = state.selectedOrg?.login ?: "我的组织 (Organizations)",
+                    text = state.selectedOrg?.login ?: LocalStrings.current["orgs.title"],
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
