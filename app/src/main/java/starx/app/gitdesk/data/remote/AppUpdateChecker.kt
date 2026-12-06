@@ -1,6 +1,8 @@
 package starx.app.gitdesk.data.remote
 
 import starx.app.gitdesk.BuildConfig
+import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -17,7 +19,8 @@ data class AppUpdateInfo(
 
 @Singleton
 class AppUpdateChecker @Inject constructor(
-    private val gitHubRepository: GitHubRepository
+    private val gitHubRepository: GitHubRepository,
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) {
     suspend fun checkForUpdate(): Result<AppUpdateInfo> {
         return gitHubRepository.listReleases(REPO_OWNER, REPO_NAME).map { releases ->
@@ -40,12 +43,18 @@ class AppUpdateChecker @Inject constructor(
                 ?.downloadUrl
                 ?.takeIf { it.isNotBlank() }
             val pageUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/${latest.tagName}"
+            val cfg = uiPreferencesStorage.getConfigSync()
+            val effectiveDownloadUrl = if (apkAssetUrl != null) {
+                DownloadProxyHelper.applyProxyIfEnabled(apkAssetUrl, cfg)
+            } else {
+                pageUrl
+            }
             AppUpdateInfo(
                 currentVersion = current,
                 latestVersion = latestVer,
                 releaseTitle = latest.name.ifBlank { "GitDesk ${latest.tagName}" },
                 releaseNotes = latest.body.ifBlank { "包含功能增强与体验优化。" },
-                downloadUrl = apkAssetUrl ?: pageUrl,
+                downloadUrl = effectiveDownloadUrl,
                 releasePageUrl = pageUrl,
                 hasUpdate = compareSemVer(latestVer, current) > 0
             )

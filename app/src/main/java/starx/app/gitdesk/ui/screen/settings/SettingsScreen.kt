@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Key
@@ -91,6 +92,7 @@ fun SettingsScreen(
 
     var showGistsSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
+    var showDownloadSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCacheSize()
@@ -331,6 +333,32 @@ fun SettingsScreen(
 
             Text(strings["settings.section_file"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showDownloadSheet = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Download, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("下载与加速设置", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        val proxyTag = if (uiConfig.enableDownloadProxy) "加速已开启" else "直连"
+                        Text(
+                            text = "${uiConfig.downloadDirDisplayName.ifBlank { "Download/GitDesk" }} • ${uiConfig.releaseApkBehavior.label} • $proxyTag",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text("默认文件选择器", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -455,6 +483,14 @@ fun SettingsScreen(
             onExportTemplateJson = viewModel::exportTranslationTemplateJson,
             onClearCustomOverrides = viewModel::clearCustomTranslations,
             onDismiss = { showLanguageSheet = false }
+        )
+    }
+
+    if (showDownloadSheet) {
+        DownloadSettingsSheet(
+            config = uiConfig,
+            onUpdateConfig = viewModel::updateUiConfig,
+            onDismiss = { showDownloadSheet = false }
         )
     }
 

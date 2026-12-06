@@ -23,6 +23,13 @@ enum class ThemeStyle(val label: String) {
 }
 
 @Serializable
+enum class ReleaseApkBehavior(val label: String, val description: String) {
+    DOWNLOAD_AND_INSTALL("下载并自动调起安装", "下载完成后自动调用默认安装器（支持第三方安装器及退回策略）"),
+    DOWNLOAD_ONLY("仅下载到指定目录", "不自动调起安装，直接保存至自定义下载目录"),
+    OPEN_IN_BROWSER("使用浏览器下载", "将链接（开启加速时自动附带代理前缀）交给系统浏览器下载")
+}
+
+@Serializable
 enum class BottomTabId(val label: String) {
     REPOS("仓库"),
     EXPLORE("探索"),
@@ -67,5 +74,10 @@ data class UiCustomizationConfig(
     val themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
     val dynamicColor: Boolean = true,
     val codeFontSizeSp: Int = 13,
-    val defaultSyncStrategyName: String = SyncStrategy.MERGE_UPDATE.name
+    val defaultSyncStrategyName: String = SyncStrategy.MERGE_UPDATE.name,
+    val downloadDirUri: String = "",
+    val downloadDirDisplayName: String = "Download/GitDesk",
+    val releaseApkBehavior: ReleaseApkBehavior = ReleaseApkBehavior.DOWNLOAD_AND_INSTALL,
+    val enableDownloadProxy: Boolean = false,
+    val downloadProxyBaseUrl: String = "https://gh.dpik.top/"
 )

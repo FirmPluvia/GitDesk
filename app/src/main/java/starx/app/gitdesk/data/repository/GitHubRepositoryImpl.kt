@@ -14,7 +14,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import starx.app.gitdesk.data.local.DownloadFileWriter
+import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.data.local.SecretEncryptionHelper
+import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.data.remote.GitHubApiService
 import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
 import starx.app.gitdesk.data.remote.dto.UpsertRepoVariableRequestDto
@@ -91,7 +94,8 @@ class GitHubRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val apiService: GitHubApiService,
     private val json: Json,
-    private val secretEncryptionHelper: SecretEncryptionHelper
+    private val secretEncryptionHelper: SecretEncryptionHelper,
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) : GitHubRepository {
 
     override suspend fun listRepositories(page: Int, perPage: Int): Result<List<GitHubRepo>> {
@@ -788,38 +792,13 @@ class GitHubRepositoryImpl @Inject constructor(
             val safeName = artifactName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
             val fileName = if (safeName.endsWith(".zip", ignoreCase = true)) safeName else "$safeName.zip"
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val values = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-                    put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GitDesk")
-                    put(MediaStore.Downloads.IS_PENDING, 1)
-                }
-                val resolver = context.contentResolver
-                val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: throw IllegalStateException("无法创建系统下载文件")
-                try {
-                    resolver.openOutputStream(uri)?.use { out ->
-                        body.byteStream().use { input -> input.copyTo(out) }
-                    } ?: throw IllegalStateException("无法写入下载文件")
-                    values.clear()
-                    values.put(MediaStore.Downloads.IS_PENDING, 0)
-                    resolver.update(uri, values, null, null)
-                } catch (e: Exception) {
-                    resolver.delete(uri, null, null)
-                    throw e
-                }
-                "Download/GitDesk/$fileName"
-            } else {
-                @Suppress("DEPRECATION")
-                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
-                if (!dir.exists()) dir.mkdirs()
-                val outFile = File(dir, fileName)
-                outFile.outputStream().use { out ->
-                    body.byteStream().use { input -> input.copyTo(out) }
-                }
-                "Download/GitDesk/$fileName"
-            }
+            DownloadFileWriter.saveStream(
+                context = context,
+                inputStream = body.byteStream(),
+                fileName = fileName,
+                mimeType = "application/zip",
+                config = uiPreferencesStorage.getConfigSync()
+            )
         }
     }
 
@@ -1195,7 +1174,11 @@ class GitHubRepositoryImpl @Inject constructor(
     override suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val resp = apiService.downloadFileByUrl(downloadUrl)
+                val effectiveUrl = DownloadProxyHelper.applyProxyIfEnabled(
+                    downloadUrl,
+                    uiPreferencesStorage.getConfigSync()
+                )
+                val resp = apiService.downloadFileByUrl(effectiveUrl)
                 if (!resp.isSuccessful) {
                     throw IllegalStateException(parseError(resp, "下载 APK 失败"))
                 }
@@ -1213,44 +1196,25 @@ class GitHubRepositoryImpl @Inject constructor(
     override suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val resp = apiService.downloadFileByUrl(downloadUrl)
+                val cfg = uiPreferencesStorage.getConfigSync()
+                val effectiveUrl = DownloadProxyHelper.applyProxyIfEnabled(downloadUrl, cfg)
+                val resp = apiService.downloadFileByUrl(effectiveUrl)
                 if (!resp.isSuccessful) {
                     throw IllegalStateException(parseError(resp, "下载附件失败"))
                 }
                 val body = resp.body() ?: throw IllegalStateException("附件下载响应为空")
-                val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
-                        put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
-                        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GitDesk")
-                        put(MediaStore.Downloads.IS_PENDING, 1)
-                    }
-                    val resolver = context.contentResolver
-                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: throw IllegalStateException("无法创建系统下载文件")
-                    try {
-                        resolver.openOutputStream(uri)?.use { out ->
-                            body.byteStream().use { input -> input.copyTo(out) }
-                        } ?: throw IllegalStateException("无法写入下载文件")
-                        values.clear()
-                        values.put(MediaStore.Downloads.IS_PENDING, 0)
-                        resolver.update(uri, values, null, null)
-                    } catch (e: Exception) {
-                        resolver.delete(uri, null, null)
-                        throw e
-                    }
-                    "Download/GitDesk/$safeName"
+                val mime = if (fileName.endsWith(".apk", ignoreCase = true)) {
+                    "application/vnd.android.package-archive"
                 } else {
-                    @Suppress("DEPRECATION")
-                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
-                    if (!dir.exists()) dir.mkdirs()
-                    val outFile = File(dir, safeName)
-                    outFile.outputStream().use { out ->
-                        body.byteStream().use { input -> input.copyTo(out) }
-                    }
-                    "Download/GitDesk/$safeName"
+                    "application/octet-stream"
                 }
+                DownloadFileWriter.saveStream(
+                    context = context,
+                    inputStream = body.byteStream(),
+                    fileName = fileName,
+                    mimeType = mime,
+                    config = cfg
+                )
             }
         }
 
@@ -1526,44 +1490,25 @@ class GitHubRepositoryImpl @Inject constructor(
     override suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val resp = apiService.downloadRepoZipball(owner, repo, branch)
+                val cfg = uiPreferencesStorage.getConfigSync()
+                val resp = if (cfg.enableDownloadProxy) {
+                    val proxyZipUrl = DownloadProxyHelper.buildAcceleratedBranchZipUrl(owner, repo, branch, cfg)
+                    apiService.downloadFileByUrl(proxyZipUrl)
+                } else {
+                    apiService.downloadRepoZipball(owner, repo, branch)
+                }
                 if (!resp.isSuccessful) {
                     throw IllegalStateException(parseError(resp, "下载源码 ZIP 失败"))
                 }
                 val body = resp.body() ?: throw IllegalStateException("源码 ZIP 响应为空")
                 val safeName = "${repo}-${branch}".replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".zip"
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val values = ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
-                        put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GitDesk")
-                        put(MediaStore.Downloads.IS_PENDING, 1)
-                    }
-                    val resolver = context.contentResolver
-                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                        ?: throw IllegalStateException("无法创建系统下载文件")
-                    try {
-                        resolver.openOutputStream(uri)?.use { out ->
-                            body.byteStream().use { input -> input.copyTo(out) }
-                        } ?: throw IllegalStateException("无法写入下载文件")
-                        values.clear()
-                        values.put(MediaStore.Downloads.IS_PENDING, 0)
-                        resolver.update(uri, values, null, null)
-                    } catch (e: Exception) {
-                        resolver.delete(uri, null, null)
-                        throw e
-                    }
-                    "Download/GitDesk/$safeName"
-                } else {
-                    @Suppress("DEPRECATION")
-                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
-                    if (!dir.exists()) dir.mkdirs()
-                    val outFile = File(dir, safeName)
-                    outFile.outputStream().use { out ->
-                        body.byteStream().use { input -> input.copyTo(out) }
-                    }
-                    "Download/GitDesk/$safeName"
-                }
+                DownloadFileWriter.saveStream(
+                    context = context,
+                    inputStream = body.byteStream(),
+                    fileName = safeName,
+                    mimeType = "application/zip",
+                    config = cfg
+                )
             }
         }
 

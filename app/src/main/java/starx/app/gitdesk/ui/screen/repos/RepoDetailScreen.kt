@@ -5,7 +5,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.FileProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -116,7 +115,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import starx.app.gitdesk.data.local.ApkInstallerHelper
+import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.ReleaseApkBehavior
 import starx.app.gitdesk.domain.model.OverviewItemId
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
@@ -405,6 +407,7 @@ fun RepoDetailScreen(
                 when (activeTab) {
                     RepoTabId.OVERVIEW -> OverviewTabContent(
                         repo = repo,
+                        activeBranch = state.activeBranch,
                         uiConfig = uiConfig,
                         readmeText = state.readmeText,
                         isLoading = state.isLoadingOverview,
@@ -451,11 +454,13 @@ fun RepoDetailScreen(
                     )
                     RepoTabId.RELEASES -> ReleasesTabContent(
                         state = state,
+                        uiConfig = uiConfig,
                         onOpenCreate = { showCreateReleaseDialog = true },
                         onEditRelease = { editingRelease = it },
                         onUploadAsset = viewModel::uploadReleaseAsset,
                         onDeleteAsset = viewModel::deleteReleaseAsset,
-                        onDownloadAsset = viewModel::downloadReleaseAsset
+                        onDownloadAsset = viewModel::downloadReleaseAsset,
+                        onReportError = viewModel::reportError
                     )
                 }
             } else {
@@ -467,6 +472,7 @@ fun RepoDetailScreen(
                     when (visibleTabs[page]) {
                         RepoTabId.OVERVIEW -> OverviewTabContent(
                             repo = repo,
+                            activeBranch = state.activeBranch,
                             uiConfig = uiConfig,
                             readmeText = state.readmeText,
                             isLoading = state.isLoadingOverview,
@@ -513,11 +519,13 @@ fun RepoDetailScreen(
                         )
                         RepoTabId.RELEASES -> ReleasesTabContent(
                             state = state,
+                            uiConfig = uiConfig,
                             onOpenCreate = { showCreateReleaseDialog = true },
                             onEditRelease = { editingRelease = it },
                             onUploadAsset = viewModel::uploadReleaseAsset,
                             onDeleteAsset = viewModel::deleteReleaseAsset,
-                            onDownloadAsset = viewModel::downloadReleaseAsset
+                            onDownloadAsset = viewModel::downloadReleaseAsset,
+                            onReportError = viewModel::reportError
                         )
                     }
                 }
@@ -834,6 +842,7 @@ fun RepoDetailScreen(
 @Composable
 private fun OverviewTabContent(
     repo: GitHubRepo,
+    activeBranch: String,
     uiConfig: UiCustomizationConfig,
     readmeText: String?,
     isLoading: Boolean,
@@ -919,7 +928,7 @@ private fun OverviewTabContent(
                     } else {
                         MarkdownText(
                             markdown = readmeText,
-                            rawBaseUrl = "https://raw.githubusercontent.com/${repo.ownerLogin}/${repo.name}/${repo.defaultBranch}/",
+                            rawBaseUrl = DownloadProxyHelper.applyProxyIfEnabled("https://raw.githubusercontent.com/${repo.ownerLogin}/${repo.name}/$activeBranch/", uiConfig),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -1346,11 +1355,13 @@ private fun RunStatusIcon(status: String, conclusion: String?) {
 @Composable
 private fun ReleasesTabContent(
     state: RepoDetailUiState,
+    uiConfig: UiCustomizationConfig,
     onOpenCreate: () -> Unit,
     onEditRelease: (RepoRelease) -> Unit,
     onUploadAsset: (releaseId: Long, uri: Uri, fileName: String, mimeType: String) -> Unit,
     onDeleteAsset: (assetId: Long, assetName: String) -> Unit,
-    onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit) -> Unit
+    onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit, (String) -> Unit) -> Unit,
+    onReportError: (String) -> Unit
 ) {
     val context = LocalContext.current
     var pendingUploadReleaseId by remember { mutableStateOf<Long?>(null) }
@@ -1441,21 +1452,25 @@ private fun ReleasesTabContent(
                                 ) {
                                     OutlinedButton(
                                         onClick = {
-                                            onDownloadAsset(asset) { apkFile ->
-                                                runCatching {
-                                                    val contentUri = FileProvider.getUriForFile(
-                                                        context,
-                                                        "${context.packageName}.fileprovider",
-                                                        apkFile
-                                                    )
-                                                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                                        setDataAndType(contentUri, "application/vnd.android.package-archive")
-                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            onDownloadAsset(
+                                                asset,
+                                                { apkFile ->
+                                                    ApkInstallerHelper.installApk(context, apkFile)?.let(onReportError)
+                                                },
+                                                { url ->
+                                                    val opened = runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                            }
+                                                        )
+                                                        true
+                                                    }.getOrDefault(false)
+                                                    if (!opened) {
+                                                        onReportError("无法打开浏览器下载：$url")
                                                     }
-                                                    context.startActivity(installIntent)
                                                 }
-                                            }
+                                            )
                                         },
                                         enabled = state.downloadingAssetId == null,
                                         modifier = Modifier.weight(1f)
@@ -1466,8 +1481,14 @@ private fun ReleasesTabContent(
                                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                         }
                                         Spacer(modifier = Modifier.width(6.dp))
+                                        val actionPrefix = when {
+                                            !isApk -> "下载 "
+                                            uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL -> "安装 "
+                                            uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_ONLY -> "下载 "
+                                            else -> "浏览器下载 "
+                                        }
                                         Text(
-                                            text = if (isDownloading) "下载中…" else "${if (isApk) "安装 " else ""}${asset.name} (${formatBytes(asset.sizeBytes)})",
+                                            text = if (isDownloading) "下载中…" else "$actionPrefix${asset.name} (${formatBytes(asset.sizeBytes)})",
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )

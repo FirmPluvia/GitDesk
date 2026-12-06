@@ -4,11 +4,13 @@ import android.net.Uri
 import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.RepoContributor
+import starx.app.gitdesk.domain.model.ReleaseApkBehavior
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoComment
@@ -687,13 +689,30 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
-    fun downloadReleaseAsset(asset: RepoReleaseAsset, onApkReadyToInstall: (File) -> Unit) {
+    fun reportError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
+    }
+
+    fun downloadReleaseAsset(
+        asset: RepoReleaseAsset,
+        onApkReadyToInstall: (File) -> Unit,
+        onOpenInBrowser: (String) -> Unit
+    ) {
+        val cfg = uiPreferencesStorage.getConfigSync()
+        val isApk = asset.name.endsWith(".apk", ignoreCase = true)
+        if (isApk && cfg.releaseApkBehavior == ReleaseApkBehavior.OPEN_IN_BROWSER) {
+            val targetUrl = DownloadProxyHelper.applyProxyIfEnabled(asset.downloadUrl, cfg)
+            _uiState.update { it.copy(errorMessage = null, actionMessage = "正在通过浏览器打开下载链接…") }
+            onOpenInBrowser(targetUrl)
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(downloadingAssetId = asset.id, errorMessage = null, actionMessage = null) }
-            if (asset.name.endsWith(".apk", ignoreCase = true)) {
+            if (isApk && cfg.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL) {
                 gitHubRepository.downloadReleaseApkToCache(asset.downloadUrl, asset.name).fold(
                     onSuccess = { apkFile ->
-                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "APK 下载完成，正在调起安装…") }
+                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "APK 下载完成，正在调起默认安装器…") }
                         onApkReadyToInstall(apkFile)
                     },
                     onFailure = { e ->
@@ -703,7 +722,7 @@ class RepoDetailViewModel @Inject constructor(
             } else {
                 gitHubRepository.downloadReleaseAssetToDownloads(asset.downloadUrl, asset.name).fold(
                     onSuccess = { savedPath ->
-                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "已下载附件至 $savedPath") }
+                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "已下载文件至 $savedPath") }
                     },
                     onFailure = { e ->
                         _uiState.update { it.copy(downloadingAssetId = null, errorMessage = e.message ?: "下载附件失败") }
