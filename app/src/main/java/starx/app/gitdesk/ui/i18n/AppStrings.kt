@@ -123,6 +123,8 @@ object I18nCatalog {
         "term.overview" to "概览",
         "term.compare" to "Compare",
         "term.discussions" to "讨论区",
+        "repo.ask_ai" to "问 AI",
+        "repo.ask_ai_title" to "问 AI · 仓库问答",
         "term.webhooks" to "Webhooks",
         "term.diff" to "Diff",
 
@@ -261,6 +263,8 @@ object I18nCatalog {
         "settings.secret_templates_title" to "签名密钥模板",
         "term.compare" to "分支对比",
         "term.discussions" to "讨论区",
+        "repo.ask_ai" to "问 AI",
+        "repo.ask_ai_title" to "问 AI · 仓库问答",
         "term.webhooks" to "网络钩子",
         "term.diff" to "差异",
         "settings.bg_notify_title" to "后台通知与构建状态提醒",
@@ -287,6 +291,8 @@ object I18nCatalog {
         "term.overview" to "Overview",
         "term.compare" to "Compare",
         "term.discussions" to "Discussions",
+        "repo.ask_ai" to "Ask AI",
+        "repo.ask_ai_title" to "Ask AI · Repo Q&A",
         "term.webhooks" to "Webhooks",
         "term.diff" to "Diff",
 

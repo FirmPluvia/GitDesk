@@ -1,6 +1,8 @@
 package starx.app.gitdesk.domain.repository
 
 import starx.app.gitdesk.domain.model.CreateRepoParams
+import starx.app.gitdesk.domain.model.ActivityFeedItem
+import starx.app.gitdesk.domain.model.DashboardIssueItem
 import starx.app.gitdesk.domain.model.ExploreCodeItem
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubNotification
@@ -184,4 +186,9 @@ interface GitHubRepository {
     suspend fun listRepoDiscussions(owner: String, repo: String): Result<List<RepoDiscussion>>
     suspend fun listDiscussionComments(owner: String, repo: String, number: Int): Result<List<RepoDiscussionComment>>
     suspend fun addDiscussionComment(discussionId: String, body: String): Result<RepoDiscussionComment>
+
+    // Personal Dashboard, Activity Feed & Branch Merge
+    suspend fun searchDashboardIssues(query: String): Result<List<DashboardIssueItem>>
+    suspend fun listReceivedEvents(username: String): Result<List<ActivityFeedItem>>
+    suspend fun mergeBranches(owner: String, repo: String, base: String, head: String, commitMessage: String? = null): Result<String>
 }

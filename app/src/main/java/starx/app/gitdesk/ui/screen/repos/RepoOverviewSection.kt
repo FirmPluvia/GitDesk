@@ -238,7 +238,7 @@ internal fun OverviewTabContent(
                 AssistChip(
                     onClick = onOpenAskRepo,
                     leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Ask AI") }
+                    label = { Text(LocalStrings.current["repo.ask_ai"]) }
                 )
                 AssistChip(
                     onClick = onOpenInsights,

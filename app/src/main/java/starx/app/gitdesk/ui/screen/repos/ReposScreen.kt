@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Key
@@ -105,6 +106,7 @@ fun ReposScreen(
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showOrganizationsSheet by remember { mutableStateOf(false) }
     var showAccessWebhooksSheet by remember { mutableStateOf(false) }
+    var showDashboardSheet by remember { mutableStateOf(false) }
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 720
 
     val repoListContent: @Composable (Modifier) -> Unit = { listModifier ->
@@ -112,6 +114,9 @@ fun ReposScreen(
             TopAppBar(
                 title = { Text(strings["repos.title"], fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    IconButton(onClick = { showDashboardSheet = true }) {
+                        Icon(Icons.Default.Dashboard, contentDescription = "个人工作台")
+                    }
                     IconButton(onClick = {
                         viewModel.loadNotifications()
                         showNotificationsSheet = true
@@ -332,6 +337,36 @@ fun ReposScreen(
                 activeRepoDetail = repo
             },
             onDismiss = { showOrganizationsSheet = false }
+        )
+    }
+
+    if (showDashboardSheet) {
+        MyDashboardSheet(
+            onOpenRepo = { owner, repoName, initialTab ->
+                showDashboardSheet = false
+                val existing = (state.repos + state.starredRepos).firstOrNull {
+                    it.ownerLogin.equals(owner, ignoreCase = true) && it.name.equals(repoName, ignoreCase = true)
+                }
+                val targetRepo = existing ?: GitHubRepo(
+                    id = "$owner/$repoName".hashCode().toLong(),
+                    name = repoName,
+                    fullName = "$owner/$repoName",
+                    ownerLogin = owner,
+                    description = null,
+                    isPrivate = false,
+                    isFork = false,
+                    isArchived = false,
+                    defaultBranch = "main",
+                    language = null,
+                    stargazersCount = 0,
+                    updatedAt = "",
+                    htmlUrl = "https://github.com/$owner/$repoName"
+                )
+                detailViewModel.openRepo(targetRepo)
+                detailViewModel.selectTab(initialTab)
+                activeRepoDetail = targetRepo
+            },
+            onDismiss = { showDashboardSheet = false }
         )
     }
 

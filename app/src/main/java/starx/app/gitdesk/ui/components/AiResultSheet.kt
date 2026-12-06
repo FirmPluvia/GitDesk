@@ -86,6 +86,22 @@ class AiTaskViewModel @Inject constructor(
         }
     }
 
+    fun draftIssueOrPr(
+        repoName: String,
+        isPr: Boolean,
+        title: String,
+        briefNote: String,
+        onSuccess: (String) -> Unit,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            aiClient.draftIssueOrPr(repoName, isPr, title, briefNote).fold(
+                onSuccess = onSuccess,
+                onFailure = { err -> onError(err.message ?: "AI 起草失败") }
+            )
+        }
+    }
+
     fun dismiss() {
         activeJob?.cancel()
         _uiState.value = AiTaskUiState()

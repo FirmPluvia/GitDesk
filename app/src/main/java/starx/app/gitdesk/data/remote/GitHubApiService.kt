@@ -839,4 +839,25 @@ interface GitHubApiService {
 
     @POST("graphql")
     suspend fun graphql(@Body body: GraphQlRequestDto): Response<JsonElement>
+
+    @GET("search/issues")
+    suspend fun searchIssues(
+        @Query("q") query: String,
+        @Query("sort") sort: String = "updated",
+        @Query("order") order: String = "desc",
+        @Query("per_page") perPage: Int = 30
+    ): Response<JsonElement>
+
+    @GET("users/{username}/received_events")
+    suspend fun listReceivedEvents(
+        @Path("username") username: String,
+        @Query("per_page") perPage: Int = 30
+    ): Response<JsonElement>
+
+    @POST("repos/{owner}/{repo}/merges")
+    suspend fun mergeBranches(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: JsonElement
+    ): Response<JsonElement>
 }

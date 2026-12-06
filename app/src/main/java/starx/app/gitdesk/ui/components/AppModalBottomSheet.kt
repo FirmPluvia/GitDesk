@@ -3,6 +3,7 @@ package starx.app.gitdesk.ui.components
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
+import android.view.Gravity
 import android.view.Window
 import android.view.WindowManager
 import androidx.activity.BackEventCompat
@@ -115,8 +116,10 @@ private fun configureDialogWindow(
     window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
     if (fullScreenNoDim) {
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
         window.setDimAmount(0f)
         window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+        window.setGravity(Gravity.TOP or Gravity.START)
         window.setLayout(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT
@@ -133,6 +136,14 @@ private fun configureDialogWindow(
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         window.attributes = window.attributes.apply {
+            if (fullScreenNoDim) {
+                x = 0
+                y = 0
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    fitInsetsTypes = 0
+                    fitInsetsSides = 0
+                }
+            }
             layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             } else {

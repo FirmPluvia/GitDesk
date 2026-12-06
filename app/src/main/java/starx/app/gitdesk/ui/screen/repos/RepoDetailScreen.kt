@@ -728,6 +728,7 @@ fun RepoDetailScreen(
             onCreateTag = viewModel::createTag,
             onDeleteTag = viewModel::deleteTag,
             onSyncFork = viewModel::syncFork,
+            onMergeBranches = viewModel::mergeBranches,
             onDismiss = { showBranchTagManager = false }
         )
     }
@@ -744,12 +745,57 @@ fun RepoDetailScreen(
     if (showCreateIssueDialog) {
         var title by remember { mutableStateOf("") }
         var body by remember { mutableStateOf("") }
+        var isDraftingAi by remember { mutableStateOf(false) }
+        var aiDraftError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showCreateIssueDialog = false },
             title = { Text("新建 Issue") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("标题") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            enabled = title.isNotBlank() && !isDraftingAi,
+                            onClick = {
+                                isDraftingAi = true
+                                aiDraftError = null
+                                aiTaskViewModel.draftIssueOrPr(
+                                    repoName = repo.fullName,
+                                    isPr = false,
+                                    title = title,
+                                    briefNote = body,
+                                    onSuccess = { drafted ->
+                                        body = drafted
+                                        isDraftingAi = false
+                                    },
+                                    onError = { err ->
+                                        aiDraftError = err
+                                        isDraftingAi = false
+                                    }
+                                )
+                            }
+                        ) {
+                            if (isDraftingAi) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("AI 起草中…")
+                            } else {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("AI 一键起草正文")
+                            }
+                        }
+                    }
+                    if (!aiDraftError.isNullOrBlank()) {
+                        Text(aiDraftError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    }
                     MarkdownEditorField(value = body, onValueChange = { body = it }, label = "详细说明 (支持 Markdown)", minLines = 3, modifier = Modifier.fillMaxWidth())
                 }
             },
@@ -776,6 +822,8 @@ fun RepoDetailScreen(
         var baseBranch by remember(branchNames) { mutableStateOf(repo.defaultBranch) }
         var headExpanded by remember { mutableStateOf(false) }
         var baseExpanded by remember { mutableStateOf(false) }
+        var isDraftingPrAi by remember { mutableStateOf(false) }
+        var prAiDraftError by remember { mutableStateOf<String?>(null) }
 
         AlertDialog(
             onDismissRequest = { showCreatePrDialog = false },
@@ -815,6 +863,46 @@ fun RepoDetailScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            enabled = prTitle.isNotBlank() && !isDraftingPrAi,
+                            onClick = {
+                                isDraftingPrAi = true
+                                prAiDraftError = null
+                                aiTaskViewModel.draftIssueOrPr(
+                                    repoName = repo.fullName,
+                                    isPr = true,
+                                    title = prTitle,
+                                    briefNote = "分支合并：$headBranch -> $baseBranch\n$prBody",
+                                    onSuccess = { drafted ->
+                                        prBody = drafted
+                                        isDraftingPrAi = false
+                                    },
+                                    onError = { err ->
+                                        prAiDraftError = err
+                                        isDraftingPrAi = false
+                                    }
+                                )
+                            }
+                        ) {
+                            if (isDraftingPrAi) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("AI 起草中…")
+                            } else {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("AI 一键起草 PR 说明")
+                            }
+                        }
+                    }
+                    if (!prAiDraftError.isNullOrBlank()) {
+                        Text(prAiDraftError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    }
                     MarkdownEditorField(
                         value = prBody,
                         onValueChange = { prBody = it },
@@ -870,6 +958,8 @@ fun RepoDetailScreen(
         CommitDetailSheet(
             detail = state.selectedCommitDetail,
             isLoading = state.isLoadingCommitDetail,
+            onCreateBranchFromCommit = viewModel::createBranch,
+            onCreateTagFromCommit = viewModel::createTag,
             onDismiss = viewModel::dismissCommitDetail
         )
     }
@@ -1172,9 +1262,13 @@ private fun CommitsTabContent(
 private fun CommitDetailSheet(
     detail: RepoCommitDetail?,
     isLoading: Boolean,
+    onCreateBranchFromCommit: (branchName: String, sha: String) -> Unit,
+    onCreateTagFromCommit: (tagName: String, sha: String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val clipboard = LocalClipboardManager.current
+    var showBranchDialog by remember { mutableStateOf(false) }
+    var showTagDialog by remember { mutableStateOf(false) }
     AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
@@ -1204,6 +1298,16 @@ private fun CommitDetailSheet(
                         Text(detail.sha.take(7), fontFamily = FontFamily.Monospace)
                     }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AssistChip(
+                        onClick = { showBranchDialog = true },
+                        label = { Text("从此提交建分支", style = MaterialTheme.typography.labelSmall) }
+                    )
+                    AssistChip(
+                        onClick = { showTagDialog = true },
+                        label = { Text("从此提交打 Tag", style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
                 Text(
                     text = "变更 ${detail.files.size} 个文件：+${detail.additions} / -${detail.deletions}",
                     style = MaterialTheme.typography.labelMedium,
@@ -1216,6 +1320,60 @@ private fun CommitDetailSheet(
             }
         }
         }
+    }
+
+    if (showBranchDialog && detail != null) {
+        var newBranch by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showBranchDialog = false },
+            title = { Text("从此提交新建分支") },
+            text = {
+                OutlinedTextField(
+                    value = newBranch,
+                    onValueChange = { newBranch = it },
+                    label = { Text("新分支名称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showBranchDialog = false
+                        onCreateBranchFromCommit(newBranch.trim(), detail.sha)
+                    },
+                    enabled = newBranch.isNotBlank()
+                ) { Text("创建") }
+            },
+            dismissButton = { TextButton(onClick = { showBranchDialog = false }) { Text("取消") } }
+        )
+    }
+
+    if (showTagDialog && detail != null) {
+        var newTag by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showTagDialog = false },
+            title = { Text("从此提交创建 Tag") },
+            text = {
+                OutlinedTextField(
+                    value = newTag,
+                    onValueChange = { newTag = it },
+                    label = { Text("Tag 名称（如 v1.0.0）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showTagDialog = false
+                        onCreateTagFromCommit(newTag.trim(), detail.sha)
+                    },
+                    enabled = newTag.isNotBlank()
+                ) { Text("创建") }
+            },
+            dismissButton = { TextButton(onClick = { showTagDialog = false }) { Text("取消") } }
+        )
     }
 }
 

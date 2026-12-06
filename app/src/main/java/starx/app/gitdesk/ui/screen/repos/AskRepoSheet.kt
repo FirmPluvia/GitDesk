@@ -88,6 +88,7 @@ import starx.app.gitdesk.data.remote.AiChatMessage
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import starx.app.gitdesk.ui.components.MarkdownText
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import javax.inject.Inject
 
 data class AskRepoUiState(
@@ -341,7 +342,7 @@ fun AskRepoSheet(
                         title = {
                             Column {
                                 Text(
-                                    "Ask Repo · AI 问答",
+                                    LocalStrings.current["repo.ask_ai_title"],
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold
                                 )

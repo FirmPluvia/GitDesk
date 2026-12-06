@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,9 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -56,6 +61,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.AiAssistantConfig
 import starx.app.gitdesk.data.local.AiAssistantStorage
+import starx.app.gitdesk.data.local.SavedAiPreset
 import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import javax.inject.Inject
@@ -67,6 +73,7 @@ class AiSettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val config: StateFlow<AiAssistantConfig> = storage.config
+    val savedPresets: StateFlow<List<SavedAiPreset>> = storage.presets
 
     private val _isTesting = MutableStateFlow(false)
     val isTesting: StateFlow<Boolean> = _isTesting.asStateFlow()
@@ -81,6 +88,22 @@ class AiSettingsViewModel @Inject constructor(
         storage.saveConfig(config)
         _isError.value = false
         _statusMessage.value = "AI 配置已加密保存"
+    }
+
+    fun saveAsPreset(name: String, baseUrl: String, apiKey: String, model: String) {
+        storage.savePreset(name, baseUrl, apiKey, model)
+        _isError.value = false
+        _statusMessage.value = "已保存预设「${name.trim().ifBlank { model }}」"
+    }
+
+    fun applyPreset(presetId: String) {
+        val applied = storage.applyPreset(presetId) ?: return
+        _isError.value = false
+        _statusMessage.value = "已切换至预设「${applied.name}」"
+    }
+
+    fun deletePreset(presetId: String) {
+        storage.deletePreset(presetId)
     }
 
     fun testConnection(draftConfig: AiAssistantConfig) {
@@ -128,6 +151,7 @@ fun AiSettingsSheet(
     viewModel: AiSettingsViewModel = hiltViewModel()
 ) {
     val savedConfig by viewModel.config.collectAsStateWithLifecycle()
+    val savedPresets by viewModel.savedPresets.collectAsStateWithLifecycle()
     val isTesting by viewModel.isTesting.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
     val isError by viewModel.isError.collectAsStateWithLifecycle()
@@ -137,6 +161,7 @@ fun AiSettingsSheet(
     var apiKey by remember(savedConfig) { mutableStateOf(savedConfig.apiKey) }
     var model by remember(savedConfig) { mutableStateOf(savedConfig.model) }
     var showKey by remember { mutableStateOf(false) }
+    var showSavePresetDialog by remember { mutableStateOf(false) }
 
     AppModalBottomSheet(onDismissRequest = {
         viewModel.clearStatus()
@@ -297,6 +322,61 @@ fun AiSettingsSheet(
                     }
                 }
 
+                OutlinedButton(
+                    onClick = { showSavePresetDialog = true },
+                    enabled = baseUrl.isNotBlank() && apiKey.isNotBlank() && model.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("将当前配置存为模型预设")
+                }
+
+                if (savedPresets.isNotEmpty()) {
+                    Text(
+                        "我的已保存预设（点击一键切换）",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    savedPresets.forEach { preset ->
+                        val isActive = preset.baseUrl == savedConfig.baseUrl && preset.model == savedConfig.model
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.applyPreset(preset.id) }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isActive) "${preset.name}（当前）" else preset.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${preset.model} • ${preset.baseUrl}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.deletePreset(preset.id) }) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = "删除预设",
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "提示：所有 AI 请求直接由本机发往你填写的 API 端点，不会附带 GitHub Token。",
@@ -305,5 +385,34 @@ fun AiSettingsSheet(
                 )
             }
         }
+    }
+
+    if (showSavePresetDialog) {
+        var presetName by remember { mutableStateOf(model.substringAfterLast('/').ifBlank { "我的模型" }) }
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = { Text("保存模型预设") },
+            text = {
+                OutlinedTextField(
+                    value = presetName,
+                    onValueChange = { presetName = it },
+                    label = { Text("预设名称（如 DeepSeek / 本地 Ollama）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSavePresetDialog = false
+                        viewModel.saveAsPreset(presetName, baseUrl, apiKey, model)
+                    },
+                    enabled = presetName.isNotBlank()
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePresetDialog = false }) { Text("取消") }
+            }
+        )
     }
 }

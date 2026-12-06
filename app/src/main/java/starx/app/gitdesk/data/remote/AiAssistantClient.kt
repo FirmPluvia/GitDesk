@@ -117,6 +117,25 @@ class AiAssistantClient @Inject constructor(
         return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 1000, onDelta = onDelta)
     }
 
+    suspend fun draftIssueOrPr(
+        repoName: String,
+        isPr: Boolean,
+        title: String,
+        briefNote: String
+    ): Result<String> {
+        val systemPrompt = if (isPr) {
+            "你是资深开源维护者。请根据给定的 Pull Request 标题与简短说明，用清晰规范的中文 Markdown 生成结构化的 PR 描述（包含「### 变更背景」「### 主要改动」「### 验证清单」三部分），不要输出多余寒暄。"
+        } else {
+            "你是资深软件工程师。请根据给定的 Issue 标题与简短想法，用清晰规范的中文 Markdown 生成结构化的 Issue 正文（包含「### 问题描述 / 需求背景」「### 复现步骤 / 预期方案」「### 补充信息」），不要输出多余寒暄。"
+        }
+        val userPrompt = buildString {
+            appendLine("仓库：$repoName")
+            appendLine("标题：$title")
+            if (briefNote.isNotBlank()) appendLine("补充想法：$briefNote")
+        }
+        return chatCompletion(storage.config.value, systemPrompt, userPrompt, maxTokens = 900)
+    }
+
     suspend fun explainCodeFile(
         filePath: String,
         content: String,

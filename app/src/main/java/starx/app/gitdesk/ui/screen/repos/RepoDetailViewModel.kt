@@ -688,6 +688,29 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
+    fun mergeBranches(base: String, head: String, commitMessage: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.mergeBranches(
+                owner = repo.ownerLogin,
+                repo = repo.name,
+                base = base,
+                head = head,
+                commitMessage = commitMessage.trim().ifBlank { null }
+            ).fold(
+                onSuccess = { msg ->
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, actionMessage = msg) }
+                    loadBranchesAndTags()
+                    loadCommits(repo, _uiState.value.activeBranch)
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "合并分支失败") }
+                }
+            )
+        }
+    }
+
     fun deleteBranch(branchName: String) {
         val repo = _uiState.value.repo ?: return
         viewModelScope.launch {

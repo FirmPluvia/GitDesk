@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.RepoBranch
@@ -73,11 +74,13 @@ fun BranchTagManagerSheet(
     onCreateTag: (tagName: String, commitSha: String) -> Unit,
     onDeleteTag: (String) -> Unit,
     onSyncFork: (String) -> Unit,
+    onMergeBranches: (base: String, head: String, message: String) -> Unit = { _, _, _ -> },
     onDismiss: () -> Unit
 ) {
     var showTagsTab by remember { mutableStateOf(false) }
     var showCreateBranchDialog by remember { mutableStateOf(false) }
     var showCreateTagDialog by remember { mutableStateOf(false) }
+    var showMergeBranchDialog by remember { mutableStateOf(false) }
     var deletingBranch by remember { mutableStateOf<RepoBranch?>(null) }
     var deletingTag by remember { mutableStateOf<RepoTag?>(null) }
 
@@ -134,6 +137,16 @@ fun BranchTagManagerSheet(
                         onClick = { showTagsTab = true },
                         label = { Text("标签 (${tags.size})") }
                     )
+                }
+
+                if (!showTagsTab && branches.size >= 2) {
+                    OutlinedButton(
+                        onClick = { showMergeBranchDialog = true },
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("合并分支（将某分支直接合并到目标分支）")
+                    }
                 }
 
                 if (repo.isFork) {
@@ -289,6 +302,74 @@ fun BranchTagManagerSheet(
                 item { Spacer(modifier = Modifier.height(20.dp)) }
             }
         }
+    }
+
+    if (showMergeBranchDialog && branches.size >= 2) {
+        val branchNames = branches.map { it.name }
+        var baseBranch by remember { mutableStateOf(activeBranch.takeIf { it in branchNames } ?: branchNames.first()) }
+        var headBranch by remember { mutableStateOf(branchNames.firstOrNull { it != baseBranch } ?: branchNames.last()) }
+        var mergeMsg by remember { mutableStateOf("") }
+        var headMenu by remember { mutableStateOf(false) }
+        var baseMenu by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { showMergeBranchDialog = false },
+            title = { Text("合并分支") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { headMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("源: $headBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            androidx.compose.material3.DropdownMenu(expanded = headMenu, onDismissRequest = { headMenu = false }) {
+                                branchNames.forEach { b ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(b) },
+                                        onClick = { headBranch = b; headMenu = false }
+                                    )
+                                }
+                            }
+                        }
+                        Text("→")
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { baseMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text("目标: $baseBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            androidx.compose.material3.DropdownMenu(expanded = baseMenu, onDismissRequest = { baseMenu = false }) {
+                                branchNames.forEach { b ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(b) },
+                                        onClick = { baseBranch = b; baseMenu = false }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = mergeMsg,
+                        onValueChange = { mergeMsg = it },
+                        label = { Text("合并提交信息（可选）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showMergeBranchDialog = false
+                        onMergeBranches(baseBranch, headBranch, mergeMsg)
+                    },
+                    enabled = headBranch != baseBranch
+                ) { Text("确认合并") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMergeBranchDialog = false }) { Text("取消") }
+            }
+        )
     }
 
     if (showCreateBranchDialog && activeBranchObj != null) {

@@ -47,7 +47,9 @@ import starx.app.gitdesk.data.remote.dto.UpdateIssueRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateRepoRequestDto
 import starx.app.gitdesk.data.remote.dto.UpdateUserProfileRequestDto
 import starx.app.gitdesk.data.remote.dto.UpsertReleaseRequestDto
+import starx.app.gitdesk.domain.model.ActivityFeedItem
 import starx.app.gitdesk.domain.model.CreateRepoParams
+import starx.app.gitdesk.domain.model.DashboardIssueItem
 import starx.app.gitdesk.domain.model.ExploreCodeItem
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubNotification
@@ -2053,6 +2055,120 @@ class GitHubRepositoryImpl @Inject constructor(
     private fun isBinaryExtension(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
         return ext in setOf("png", "jpg", "jpeg", "gif", "webp", "ico", "pdf", "zip", "jar", "apk", "so", "ttf", "otf", "woff2", "mp4", "mp3", "exe", "bin", "class", "dex")
+    }
+
+    override suspend fun searchDashboardIssues(query: String): Result<List<DashboardIssueItem>> {
+        return runCatching {
+            val resp = apiService.searchIssues(query = query)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "查询待办失败"))
+            val items = resp.body()?.jsonObject?.get("items")?.jsonArray ?: return@runCatching emptyList()
+            items.mapNotNull { elem ->
+                val obj = elem.jsonObject
+                val id = obj["id"]?.jsonPrimitive?.content?.toLongOrNull() ?: return@mapNotNull null
+                val number = obj["number"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+                val title = obj["title"]?.jsonPrimitive?.content.orEmpty()
+                val repoUrl = obj["repository_url"]?.jsonPrimitive?.content.orEmpty()
+                val repoFullName = repoUrl.substringAfter("/repos/", "")
+                val state = obj["state"]?.jsonPrimitive?.content ?: "open"
+                val isPr = obj.containsKey("pull_request")
+                val author = obj["user"]?.jsonObject?.get("login")?.jsonPrimitive?.content.orEmpty()
+                val updatedAt = obj["updated_at"]?.jsonPrimitive?.content.orEmpty()
+                val comments = obj["comments"]?.jsonPrimitive?.content?.toIntOrNull() ?: 0
+                val htmlUrl = obj["html_url"]?.jsonPrimitive?.content.orEmpty()
+                DashboardIssueItem(
+                    id = id,
+                    number = number,
+                    title = title,
+                    repoFullName = repoFullName,
+                    state = state,
+                    isPullRequest = isPr,
+                    authorLogin = author,
+                    updatedAt = updatedAt,
+                    commentsCount = comments,
+                    htmlUrl = htmlUrl
+                )
+            }
+        }
+    }
+
+    override suspend fun listReceivedEvents(username: String): Result<List<ActivityFeedItem>> {
+        return runCatching {
+            val resp = apiService.listReceivedEvents(username = username)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取动态流失败"))
+            val arr = resp.body()?.jsonArray ?: return@runCatching emptyList()
+            arr.mapNotNull { elem ->
+                val obj = elem.jsonObject
+                val id = obj["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                val type = obj["type"]?.jsonPrimitive?.content.orEmpty()
+                val actor = obj["actor"]?.jsonObject
+                val actorLogin = actor?.get("login")?.jsonPrimitive?.content.orEmpty()
+                val actorAvatar = actor?.get("avatar_url")?.jsonPrimitive?.content
+                val repoName = obj["repo"]?.jsonObject?.get("name")?.jsonPrimitive?.content.orEmpty()
+                val payload = obj["payload"]?.jsonObject
+                val createdAt = obj["created_at"]?.jsonPrimitive?.content.orEmpty()
+                val summary = when (type) {
+                    "WatchEvent" -> "标星了仓库 $repoName"
+                    "ForkEvent" -> "Fork 了仓库 $repoName"
+                    "PushEvent" -> {
+                        val ref = payload?.get("ref")?.jsonPrimitive?.content.orEmpty().removePrefix("refs/heads/")
+                        val size = payload?.get("size")?.jsonPrimitive?.content?.toIntOrNull() ?: 1
+                        "向 $repoName ($ref) 推送了 $size 条提交"
+                    }
+                    "ReleaseEvent" -> {
+                        val tag = payload?.get("release")?.jsonObject?.get("tag_name")?.jsonPrimitive?.content.orEmpty()
+                        "发布了 $repoName $tag"
+                    }
+                    "IssuesEvent" -> {
+                        val action = payload?.get("action")?.jsonPrimitive?.content.orEmpty()
+                        val num = payload?.get("issue")?.jsonObject?.get("number")?.jsonPrimitive?.content.orEmpty()
+                        "$action Issue #$num · $repoName"
+                    }
+                    "PullRequestEvent" -> {
+                        val action = payload?.get("action")?.jsonPrimitive?.content.orEmpty()
+                        val num = payload?.get("pull_request")?.jsonObject?.get("number")?.jsonPrimitive?.content.orEmpty()
+                        "$action PR #$num · $repoName"
+                    }
+                    "CreateEvent" -> {
+                        val refType = payload?.get("ref_type")?.jsonPrimitive?.content.orEmpty()
+                        val ref = payload?.get("ref")?.jsonPrimitive?.content.orEmpty()
+                        "在 $repoName 创建了 $refType $ref".trim()
+                    }
+                    else -> "$type · $repoName"
+                }
+                ActivityFeedItem(
+                    id = id,
+                    type = type,
+                    actorLogin = actorLogin,
+                    actorAvatarUrl = actorAvatar,
+                    repoFullName = repoName,
+                    summary = summary,
+                    createdAt = createdAt
+                )
+            }
+        }
+    }
+
+    override suspend fun mergeBranches(
+        owner: String,
+        repo: String,
+        base: String,
+        head: String,
+        commitMessage: String?
+    ): Result<String> {
+        return runCatching {
+            val body = buildJsonObject {
+                put("base", JsonPrimitive(base))
+                put("head", JsonPrimitive(head))
+                if (!commitMessage.isNullOrBlank()) {
+                    put("commit_message", JsonPrimitive(commitMessage))
+                }
+            }
+            val resp = apiService.mergeBranches(owner, repo, body)
+            if (resp.code() == 204) return@runCatching "分支 $base 已包含 $head 的全部提交，无需合并"
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "合并分支失败"))
+            val sha = resp.body()?.jsonObject?.get("sha")?.jsonPrimitive?.content?.take(7).orEmpty()
+            "已成功将 $head 合并至 $base${if (sha.isNotBlank()) " ($sha)" else ""}"
+        }
     }
 
     private fun parseError(resp: Response<*>, fallback: String): String {

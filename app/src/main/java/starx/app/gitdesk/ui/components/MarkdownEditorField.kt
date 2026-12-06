@@ -5,18 +5,20 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +58,11 @@ fun MarkdownEditorField(
                     label = { Text("预览") }
                 )
             }
+            Text(
+                text = "${value.length} 字",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (!previewMode) {
@@ -63,22 +70,26 @@ fun MarkdownEditorField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val snippets = listOf(
+                    "H2" to "\n## ",
                     "B" to "**粗体**",
+                    "I" to "*斜体*",
                     "`Code`" to "`code`",
-                    "```" to "\n```\n\n```\n",
-                    "链接" to "[标题](https://)",
+                    "代码块" to "\n```\n\n```\n",
                     "清单" to "\n- [ ] ",
-                    "引用" to "\n> "
+                    "引用" to "\n> ",
+                    "链接" to "[标题](https://)",
+                    "表格" to "\n| 列1 | 列2 |\n| --- | --- |\n| 内容 | 内容 |\n",
+                    "折叠块" to "\n<details>\n<summary>点击展开</summary>\n\n</details>\n"
                 )
                 snippets.forEach { (btnLabel, snippet) ->
-                    TextButton(
-                        onClick = { onValueChange(value + snippet) }
-                    ) {
-                        Text(btnLabel, style = MaterialTheme.typography.labelMedium)
-                    }
+                    AssistChip(
+                        onClick = { onValueChange(value + snippet) },
+                        modifier = Modifier.height(30.dp),
+                        label = { Text(btnLabel, style = MaterialTheme.typography.labelSmall) }
+                    )
                 }
             }
             OutlinedTextField(
