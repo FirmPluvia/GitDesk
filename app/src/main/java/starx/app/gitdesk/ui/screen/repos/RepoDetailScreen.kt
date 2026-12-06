@@ -136,6 +136,8 @@ import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.ui.components.MarkdownEditorField
 import starx.app.gitdesk.ui.components.MarkdownText
+import starx.app.gitdesk.ui.components.markdownReadmeItems
+import starx.app.gitdesk.ui.components.rememberParsedMarkdown
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
@@ -973,88 +975,120 @@ private fun OverviewTabContent(
     val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
         uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
     }
+    val rawBaseUrl = remember(repo.ownerLogin, repo.name, activeBranch, uiConfig.enableDownloadProxy, uiConfig.downloadProxyBaseUrl) {
+        DownloadProxyHelper.applyProxyIfEnabled(
+            "https://raw.githubusercontent.com/${repo.ownerLogin}/${repo.name}/$activeBranch/",
+            uiConfig
+        )
+    }
+    val repoWebBaseUrl = remember(repo.ownerLogin, repo.name, activeBranch) {
+        "https://github.com/${repo.ownerLogin}/${repo.name}/blob/$activeBranch/"
+    }
+    val (parsedReadmeBlocks, isParsingReadme) = rememberParsedMarkdown(
+        markdown = if (uiConfig.showReadmeInOverview) readmeText.orEmpty() else "",
+        rawBaseUrl = rawBaseUrl,
+        repoWebBaseUrl = repoWebBaseUrl
+    )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!repo.description.isNullOrBlank()) {
-            Text(text = repo.description, style = MaterialTheme.typography.bodyMedium)
+            item(key = "ov_desc") {
+                Text(text = repo.description, style = MaterialTheme.typography.bodyMedium)
+            }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AssistChip(
-                onClick = { onOpenCommunity(0) },
-                leadingIcon = { Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text(LocalStrings.current["repo.community"]) }
-            )
-            AssistChip(
-                onClick = onDownloadSourceZip,
-                enabled = !isDownloadingSourceZip,
-                leadingIcon = {
-                    if (isDownloadingSourceZip) {
-                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
-                },
-                label = { Text(if (isDownloadingSourceZip) "…" else LocalStrings.current["repo.source_zip"]) }
-            )
-            AssistChip(
-                onClick = onOpenDiscussions,
-                leadingIcon = { Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text(LocalStrings.current["term.discussions"]) }
-            )
+        item(key = "ov_chips") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AssistChip(
+                    onClick = { onOpenCommunity(0) },
+                    leadingIcon = { Icon(Icons.Default.Group, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(LocalStrings.current["repo.community"]) }
+                )
+                AssistChip(
+                    onClick = onDownloadSourceZip,
+                    enabled = !isDownloadingSourceZip,
+                    leadingIcon = {
+                        if (isDownloadingSourceZip) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    },
+                    label = { Text(if (isDownloadingSourceZip) "…" else LocalStrings.current["repo.source_zip"]) }
+                )
+                AssistChip(
+                    onClick = onOpenDiscussions,
+                    leadingIcon = { Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(LocalStrings.current["term.discussions"]) }
+                )
+            }
         }
 
         if (visibleItems.isNotEmpty()) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    visibleItems.forEachIndexed { idx, item ->
-                        if (idx > 0) HorizontalDivider(thickness = 0.5.dp)
-                        OverviewMenuRow(
-                            icon = item.icon(),
-                            title = LocalStrings.current.overviewItemTitle(item),
-                            subtitle = LocalStrings.current.overviewItemSubtitle(item),
-                            onClick = {
-                                when (item) {
-                                    OverviewItemId.CODE -> onOpenCode()
-                                    OverviewItemId.COMMITS -> onSelectTab(RepoTabId.COMMITS)
-                                    OverviewItemId.ISSUES -> onSelectTab(RepoTabId.ISSUES)
-                                    OverviewItemId.PULL_REQUESTS -> onSelectTab(RepoTabId.PULL_REQUESTS)
-                                    OverviewItemId.ACTIONS -> onSelectTab(RepoTabId.ACTIONS)
-                                    OverviewItemId.RELEASES -> onSelectTab(RepoTabId.RELEASES)
+            item(key = "ov_menu") {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        visibleItems.forEachIndexed { idx, item ->
+                            if (idx > 0) HorizontalDivider(thickness = 0.5.dp)
+                            OverviewMenuRow(
+                                icon = item.icon(),
+                                title = LocalStrings.current.overviewItemTitle(item),
+                                subtitle = LocalStrings.current.overviewItemSubtitle(item),
+                                onClick = {
+                                    when (item) {
+                                        OverviewItemId.CODE -> onOpenCode()
+                                        OverviewItemId.COMMITS -> onSelectTab(RepoTabId.COMMITS)
+                                        OverviewItemId.ISSUES -> onSelectTab(RepoTabId.ISSUES)
+                                        OverviewItemId.PULL_REQUESTS -> onSelectTab(RepoTabId.PULL_REQUESTS)
+                                        OverviewItemId.ACTIONS -> onSelectTab(RepoTabId.ACTIONS)
+                                        OverviewItemId.RELEASES -> onSelectTab(RepoTabId.RELEASES)
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
             }
         }
 
         if (uiConfig.showReadmeInOverview) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "ov_readme_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text("README.md", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    if (isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    } else if (readmeText.isNullOrBlank()) {
-                        Text("该仓库暂无 README 文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        MarkdownText(
-                            markdown = readmeText,
-                            rawBaseUrl = DownloadProxyHelper.applyProxyIfEnabled("https://raw.githubusercontent.com/${repo.ownerLogin}/${repo.name}/$activeBranch/", uiConfig),
-                            modifier = Modifier.fillMaxWidth()
+                    if (isLoading || isParsingReadme) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    }
+                }
+            }
+            if (!isLoading && !isParsingReadme) {
+                if (readmeText.isNullOrBlank()) {
+                    item(key = "ov_readme_empty") {
+                        Text(
+                            "该仓库暂无 README 文件",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                } else {
+                    markdownReadmeItems(
+                        blocks = parsedReadmeBlocks,
+                        repoWebBaseUrl = repoWebBaseUrl
+                    )
                 }
             }
         }
