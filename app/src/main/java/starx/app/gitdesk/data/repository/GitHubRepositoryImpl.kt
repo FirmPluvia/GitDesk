@@ -784,9 +784,7 @@ class GitHubRepositoryImpl @Inject constructor(
             val element = getResp.body() as? JsonObject
                 ?: throw IllegalStateException("目标不是文件")
             val dto = json.decodeFromJsonElement<RepoFileContentDto>(element)
-            val rawB64 = dto.content?.replace("
-", "")?.replace("
-", "")
+            val rawB64 = dto.content?.replace("\n", "")?.replace("\r", "")
                 ?: throw IllegalStateException("原文件过大，暂不支持在线移动")
 
             val putResp = apiService.updateFileContent(
