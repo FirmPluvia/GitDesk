@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.data.local.IncomingIntentBus
 import starx.app.gitdesk.data.local.CustomTranslationStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.ui.components.LocalAllowSheetSwipeDismiss
 import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.domain.model.ThemeMode
@@ -81,7 +82,10 @@ class MainActivity : ComponentActivity() {
                 themeStyle = uiConfig.themeStyle,
                 dynamicColor = uiConfig.dynamicColor
             ) {
-                CompositionLocalProvider(LocalStrings provides appStrings) {
+                CompositionLocalProvider(
+                    LocalStrings provides appStrings,
+                    LocalAllowSheetSwipeDismiss provides uiConfig.allowSheetSwipeToDismiss
+                ) {
                     GitDeskRoot()
                 }
             }

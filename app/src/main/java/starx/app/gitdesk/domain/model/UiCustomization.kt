@@ -40,7 +40,7 @@ enum class BottomTabId(val label: String) {
 @Serializable
 enum class RepoTabId(val label: String) {
     OVERVIEW("概览"),
-    COMMITS("提交"),
+    COMMITS("Commits"),
     ISSUES("Issues"),
     PULL_REQUESTS("PR"),
     ACTIONS("Actions"),
@@ -68,6 +68,7 @@ data class UiCustomizationConfig(
     val showReadmeInOverview: Boolean = true,
     val enableBottomBarSwipe: Boolean = true,
     val enableRepoTopBarSwipe: Boolean = true,
+    val allowSheetSwipeToDismiss: Boolean = false,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val fullChineseTerms: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,

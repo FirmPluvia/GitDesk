@@ -110,7 +110,7 @@ object I18nCatalog {
         "term.issues" to "Issues",
         "term.pr" to "PR",
         "term.pr_full" to "Pull Requests",
-        "term.commits" to "提交",
+        "term.commits" to "Commits",
         "term.releases" to "Releases",
         "term.secrets" to "Secrets",
         "term.variables" to "Variables",
