@@ -1,5 +1,9 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import android.content.Intent
+import android.net.Uri
+import coil.compose.AsyncImage
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -25,6 +29,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardTab
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Undo
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -65,11 +76,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -88,12 +101,14 @@ fun CodeBrowserSheet(
     val codeLineHeight = (uiConfig.codeFontSizeSp + 7).sp
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
 
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var showCommitDialog by remember { mutableStateOf(false) }
     var showNewFileDialog by remember { mutableStateOf(false) }
     var showDeleteFileDialog by remember { mutableStateOf(false) }
+    var showDiffPreviewDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -164,11 +179,27 @@ fun CodeBrowserSheet(
                                 }
                             }
                         }
+                        IconButton(onClick = { viewModel.toggleGlobalSearch(!state.isGlobalSearchOpen) }) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = "全局搜索文件",
+                                tint = if (state.isGlobalSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                         IconButton(onClick = { showNewFileDialog = true }) {
                             Icon(Icons.Default.Add, contentDescription = "新建文件")
                         }
                     } else {
-                        if (!file.isBinaryOrTooLarge) {
+                        if (!file.isBinaryOrTooLarge && !file.isImage) {
+                            if (!state.isEditMode) {
+                                IconButton(onClick = { viewModel.toggleInFileSearch(!state.isInFileSearchOpen) }) {
+                                    Icon(
+                                        Icons.Default.Search,
+                                        contentDescription = "文件内查找",
+                                        tint = if (state.isInFileSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                             IconButton(onClick = {
                                 clipboard.setText(AnnotatedString(if (state.isEditMode) state.editedContent else (file.textContent ?: "")))
                             }) {
@@ -217,6 +248,60 @@ fun CodeBrowserSheet(
 
             val openFile = state.openFile
             if (openFile == null) {
+                if (state.isGlobalSearchOpen) {
+                    OutlinedTextField(
+                        value = state.globalSearchQuery,
+                        onValueChange = viewModel::updateGlobalSearchQuery,
+                        placeholder = { Text("全局搜索仓库内任意文件路径…") },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                    )
+                    if (state.isLoadingTree) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        val matches = state.filteredGlobalFiles
+                        if (matches.isEmpty()) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("未找到匹配文件", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        } else {
+                            LazyColumn(
+                                contentPadding = PaddingValues(16.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(matches, key = { it.path }) { item ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { viewModel.openFile(item) }
+                                            .padding(vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            text = item.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = item.path,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    HorizontalDivider(thickness = 0.5.dp)
+                                }
+                            }
+                        }
+                    }
+                } else {
                 // Breadcrumbs
                 CodeBreadcrumbBar(
                     currentPath = state.currentPath,
@@ -272,9 +357,45 @@ fun CodeBrowserSheet(
                         }
                     }
                 }
+                }
             } else {
                 // Code Viewer / Editor
-                if (openFile.isBinaryOrTooLarge) {
+                if (openFile.isImage && !openFile.downloadUrl.isNullOrBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AsyncImage(
+                            model = openFile.downloadUrl,
+                            contentDescription = openFile.name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(360.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                        )
+                        Text(
+                            text = "${openFile.name} • ${formatBytes(openFile.sizeBytes)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(openFile.downloadUrl)))
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("在浏览器查看原图")
+                        }
+                    }
+                } else if (openFile.isBinaryOrTooLarge) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
                             text = "该文件为二进制文件或超过 512 KB，暂不支持在线文本预览与编辑。",
@@ -296,11 +417,24 @@ fun CodeBrowserSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (state.hasUnsavedChanges) "编辑模式 • 有未提交的更改" else "编辑模式",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (state.hasUnsavedChanges) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = viewModel::undo, enabled = state.canUndo, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.Undo, contentDescription = "撤销", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(onClick = viewModel::redo, enabled = state.canRedo, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.Redo, contentDescription = "重做", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(onClick = viewModel::appendIndent, modifier = Modifier.size(34.dp)) {
+                                    Icon(Icons.Default.KeyboardTab, contentDescription = "插入缩进", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = { showDiffPreviewDialog = true },
+                                    enabled = state.hasUnsavedChanges,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(Icons.Default.CompareArrows, contentDescription = "预览 Diff", modifier = Modifier.size(18.dp))
+                                }
+                            }
                             Button(
                                 onClick = { showCommitDialog = true },
                                 enabled = state.hasUnsavedChanges && !state.isSaving
@@ -359,6 +493,45 @@ fun CodeBrowserSheet(
                     val lineNumberText = remember(lines.size) {
                         (1..lines.size).joinToString("\n")
                     }
+                    val matchingLineIndices = remember(lines, state.inFileSearchQuery) {
+                        val q = state.inFileSearchQuery.trim()
+                        if (q.isEmpty()) emptyList()
+                        else lines.mapIndexedNotNull { idx, line ->
+                            if (line.contains(q, ignoreCase = true)) idx + 1 else null
+                        }
+                    }
+
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (state.isInFileSearchOpen) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = state.inFileSearchQuery,
+                                    onValueChange = viewModel::updateInFileSearchQuery,
+                                    placeholder = { Text("在当前文件中查找…") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (state.inFileSearchQuery.isBlank()) "" else "${matchingLineIndices.size} 行",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (matchingLineIndices.isNotEmpty()) {
+                                Text(
+                                    text = "匹配行号: ${matchingLineIndices.take(12).joinToString(", ")}${if (matchingLineIndices.size > 12) " …" else ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
 
                     Row(
                         modifier = Modifier
@@ -387,9 +560,73 @@ fun CodeBrowserSheet(
                             )
                         }
                     }
+                    }
                 }
             }
         }
+    }
+
+    if (showDiffPreviewDialog && state.openFile != null) {
+        val diffLines = remember(state.openFile?.textContent, state.editedContent) {
+            buildSimpleLineDiff(state.openFile?.textContent.orEmpty(), state.editedContent)
+        }
+        AlertDialog(
+            onDismissRequest = { showDiffPreviewDialog = false },
+            title = { Text("修改对比 (Diff 预览)") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(340.dp)
+                        .verticalScroll(rememberScrollState())
+                        .horizontalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    if (diffLines.isEmpty()) {
+                        Text("内容未发生变化", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        diffLines.forEach { (prefix, line) ->
+                            val bg = when (prefix) {
+                                '+' -> Color(0x282EA043)
+                                '-' -> Color(0x28F85149)
+                                else -> Color.Transparent
+                            }
+                            val fg = when (prefix) {
+                                '+' -> Color(0xFF238636)
+                                '-' -> Color(0xFFDA3633)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            Text(
+                                text = "$prefix $line",
+                                style = TextStyle(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp,
+                                    color = fg
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(bg)
+                                    .padding(horizontal = 4.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showDiffPreviewDialog = false
+                    showCommitDialog = true
+                }) {
+                    Text("确认并提交")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiffPreviewDialog = false }) {
+                    Text("返回编辑")
+                }
+            }
+        )
     }
 
     if (showCommitDialog && state.openFile != null) {
@@ -536,4 +773,27 @@ private fun CodeBreadcrumbBar(
             )
         }
     }
+}
+
+private fun buildSimpleLineDiff(original: String, edited: String): List<Pair<Char, String>> {
+    val oldLines = original.lines()
+    val newLines = edited.lines()
+    val result = mutableListOf<Pair<Char, String>>()
+    val maxLen = maxOf(oldLines.size, newLines.size)
+    for (i in 0 until maxLen) {
+        val o = oldLines.getOrNull(i)
+        val n = newLines.getOrNull(i)
+        when {
+            o == n -> if (o != null && (i > 0 && oldLines.getOrNull(i - 1) != newLines.getOrNull(i - 1) || i + 1 < maxLen && oldLines.getOrNull(i + 1) != newLines.getOrNull(i + 1))) {
+                result.add(' ' to o)
+            }
+            o != null && n != null -> {
+                result.add('-' to o)
+                result.add('+' to n)
+            }
+            o != null -> result.add('-' to o)
+            n != null -> result.add('+' to n)
+        }
+    }
+    return result
 }

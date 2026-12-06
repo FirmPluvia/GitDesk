@@ -66,6 +66,7 @@ interface GitHubRepository {
 
     // Code viewer & editor
     suspend fun listDirectoryContents(owner: String, repo: String, path: String, branch: String): Result<List<RepoTreeItem>>
+    suspend fun listAllFilePaths(owner: String, repo: String, branch: String): Result<List<RepoTreeItem>>
     suspend fun getFileContent(owner: String, repo: String, path: String, branch: String): Result<RepoFileContent>
     suspend fun saveFileContent(owner: String, repo: String, path: String, branch: String, content: String, message: String, sha: String?): Result<String>
     suspend fun deleteFile(owner: String, repo: String, path: String, branch: String, sha: String, message: String): Result<Unit>

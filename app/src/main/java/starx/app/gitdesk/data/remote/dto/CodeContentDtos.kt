@@ -1,5 +1,6 @@
 package starx.app.gitdesk.data.remote.dto
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -19,7 +20,8 @@ data class RepoFileContentDto(
     val size: Long = 0L,
     val type: String = "file",
     val content: String? = null,
-    val encoding: String? = null
+    val encoding: String? = null,
+    @SerialName("download_url") val downloadUrl: String? = null
 )
 
 @Serializable

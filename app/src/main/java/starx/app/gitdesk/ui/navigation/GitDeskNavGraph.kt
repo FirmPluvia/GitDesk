@@ -32,8 +32,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.data.remote.AppUpdateChecker
+import starx.app.gitdesk.data.remote.AppUpdateInfo
 import starx.app.gitdesk.domain.model.BottomTabId
 import starx.app.gitdesk.domain.model.GitHubAccount
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
@@ -43,10 +46,13 @@ import starx.app.gitdesk.ui.screen.explore.ExploreScreen
 import starx.app.gitdesk.ui.screen.push.PushScreen
 import starx.app.gitdesk.ui.screen.repos.ReposScreen
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
+import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
 import starx.app.gitdesk.ui.screen.tasks.TasksScreen
 import starx.app.gitdesk.ui.theme.LocalIsMiuixStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -61,10 +67,32 @@ private fun BottomTabId.icon(): ImageVector = when (this) {
 @HiltViewModel
 class RootViewModel @Inject constructor(
     authRepository: AuthRepository,
-    uiPreferencesStorage: UiPreferencesStorage
+    uiPreferencesStorage: UiPreferencesStorage,
+    private val appUpdateChecker: AppUpdateChecker
 ) : ViewModel() {
     val activeAccount: StateFlow<GitHubAccount?> = authRepository.activeAccount
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
+
+    private val _startupUpdate = MutableStateFlow<AppUpdateInfo?>(null)
+    val startupUpdate: StateFlow<AppUpdateInfo?> = _startupUpdate.asStateFlow()
+
+    private var hasCheckedStartupUpdate = false
+
+    fun checkUpdateOnStartup() {
+        if (hasCheckedStartupUpdate) return
+        hasCheckedStartupUpdate = true
+        viewModelScope.launch {
+            appUpdateChecker.checkForUpdate().onSuccess { info ->
+                if (info.hasUpdate) {
+                    _startupUpdate.value = info
+                }
+            }
+        }
+    }
+
+    fun dismissStartupUpdate() {
+        _startupUpdate.value = null
+    }
 }
 
 @Composable
@@ -73,6 +101,7 @@ fun GitDeskRoot(
 ) {
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
     val uiConfig by rootViewModel.uiConfig.collectAsStateWithLifecycle()
+    val startupUpdate by rootViewModel.startupUpdate.collectAsStateWithLifecycle()
     val isMiuix = LocalIsMiuixStyle.current
     var showAddAccount by remember { mutableStateOf(false) }
 
@@ -96,6 +125,12 @@ fun GitDeskRoot(
 
     BackHandler(enabled = pagerState.currentPage != startIdx) {
         scope.launch { pagerState.animateScrollToPage(startIdx) }
+    }
+
+    LaunchedEffect(activeAccount?.id) {
+        if (activeAccount != null) {
+            rootViewModel.checkUpdateOnStartup()
+        }
     }
 
     LaunchedEffect(uiConfig.startTab) {
@@ -155,5 +190,12 @@ fun GitDeskRoot(
                 }
             }
         }
+    }
+
+    startupUpdate?.let { info ->
+        UpdateAvailableDialog(
+            updateInfo = info,
+            onDismiss = rootViewModel::dismissStartupUpdate
+        )
     }
 }

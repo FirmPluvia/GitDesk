@@ -592,14 +592,17 @@ class GitHubRepositoryImpl @Inject constructor(
                 throw IllegalStateException("目标路径不是文件")
             }
             val dto = json.decodeFromJsonElement<RepoFileContentDto>(element)
-            if (dto.size > 512 * 1024 || dto.content == null || isBinaryExtension(dto.name)) {
+            val isImg = isImageExtension(dto.name)
+            if (isImg || dto.size > 512 * 1024 || dto.content == null || isBinaryExtension(dto.name)) {
                 return@runCatching RepoFileContent(
                     name = dto.name,
                     path = dto.path,
                     sha = dto.sha,
                     sizeBytes = dto.size,
                     textContent = null,
-                    isBinaryOrTooLarge = true
+                    isBinaryOrTooLarge = !isImg,
+                    downloadUrl = dto.downloadUrl,
+                    isImage = isImg
                 )
             }
             val rawB64 = dto.content.replace("\n", "").replace("\r", "")
@@ -1065,6 +1068,31 @@ class GitHubRepositoryImpl @Inject constructor(
                 mergeType = body?.mergeType
             )
         }
+    }
+
+    override suspend fun listAllFilePaths(owner: String, repo: String, branch: String): Result<List<RepoTreeItem>> {
+        return runCatching {
+            val resp = apiService.getGitTree(owner, repo, branch, recursive = 1)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取仓库文件树失败"))
+            }
+            resp.body()?.tree.orEmpty()
+                .filter { it.type == "blob" }
+                .map { entry ->
+                    RepoTreeItem(
+                        name = entry.path.substringAfterLast('/'),
+                        path = entry.path,
+                        sha = entry.sha,
+                        sizeBytes = entry.size ?: 0L,
+                        isDirectory = false
+                    )
+                }
+        }
+    }
+
+    private fun isImageExtension(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "ico")
     }
 
     private fun isBinaryExtension(name: String): Boolean {

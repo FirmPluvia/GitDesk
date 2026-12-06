@@ -14,5 +14,7 @@ data class RepoFileContent(
     val sha: String,
     val sizeBytes: Long,
     val textContent: String?,
-    val isBinaryOrTooLarge: Boolean
+    val isBinaryOrTooLarge: Boolean,
+    val downloadUrl: String? = null,
+    val isImage: Boolean = false
 )

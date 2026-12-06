@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Tune
@@ -77,7 +78,12 @@ fun SettingsScreen(
     val profileErrorMessage by viewModel.profileErrorMessage.collectAsStateWithLifecycle()
 
     var showSecretTemplatesSheet by remember { mutableStateOf(false) }
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+    val updateStatusMessage by viewModel.updateStatusMessage.collectAsStateWithLifecycle()
+    val pendingUpdate by viewModel.pendingUpdate.collectAsStateWithLifecycle()
+
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showAboutSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCacheSize()
@@ -337,11 +343,30 @@ fun SettingsScreen(
                 }
             }
 
-            Text(
-                text = "GitDesk v${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Text("关于", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAboutSheet = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("关于 GitDesk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME} • FirmPluvia 开发 • 检查更新与项目地址",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
     }
 
@@ -374,6 +399,22 @@ fun SettingsScreen(
             onRefresh = viewModel::loadProfile,
             onSave = viewModel::saveProfile,
             onDismiss = { showProfileSheet = false }
+        )
+    }
+
+    if (showAboutSheet) {
+        AboutSheet(
+            isCheckingUpdate = isCheckingUpdate,
+            updateStatusMessage = updateStatusMessage,
+            onCheckUpdate = viewModel::checkForUpdate,
+            onDismiss = { showAboutSheet = false }
+        )
+    }
+
+    pendingUpdate?.let { info ->
+        UpdateAvailableDialog(
+            updateInfo = info,
+            onDismiss = viewModel::dismissPendingUpdate
         )
     }
 }

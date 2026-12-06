@@ -7,6 +7,8 @@ import starx.app.gitdesk.data.local.StagingWorkspaceManager
 import starx.app.gitdesk.data.local.SecretTemplateStorage
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.data.remote.AppUpdateChecker
+import starx.app.gitdesk.data.remote.AppUpdateInfo
 import starx.app.gitdesk.domain.model.GitHubAccount
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.SigningSecretTemplate
@@ -30,7 +32,8 @@ class SettingsViewModel @Inject constructor(
     private val stagingManager: StagingWorkspaceManager,
     private val uiPreferencesStorage: UiPreferencesStorage,
     private val secretTemplateStorage: SecretTemplateStorage,
-    private val gitHubRepository: GitHubRepository
+    private val gitHubRepository: GitHubRepository,
+    private val appUpdateChecker: AppUpdateChecker
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -68,6 +71,15 @@ class SettingsViewModel @Inject constructor(
 
     private val _profileErrorMessage = MutableStateFlow<String?>(null)
     val profileErrorMessage: StateFlow<String?> = _profileErrorMessage.asStateFlow()
+
+    private val _isCheckingUpdate = MutableStateFlow(false)
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    private val _updateStatusMessage = MutableStateFlow<String?>(null)
+    val updateStatusMessage: StateFlow<String?> = _updateStatusMessage.asStateFlow()
+
+    private val _pendingUpdate = MutableStateFlow<AppUpdateInfo?>(null)
+    val pendingUpdate: StateFlow<AppUpdateInfo?> = _pendingUpdate.asStateFlow()
 
     fun switchAccount(accountId: Long) {
         viewModelScope.launch { authRepository.switchAccount(accountId) }
@@ -157,5 +169,30 @@ class SettingsViewModel @Inject constructor(
                     _profileErrorMessage.value = e.message ?: "保存个人资料失败"
                 }
         }
+    }
+
+    fun checkForUpdate() {
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            _updateStatusMessage.value = null
+            appUpdateChecker.checkForUpdate()
+                .onSuccess { info ->
+                    _isCheckingUpdate.value = false
+                    if (info.hasUpdate) {
+                        _pendingUpdate.value = info
+                        _updateStatusMessage.value = "发现新版本 v${info.latestVersion}"
+                    } else {
+                        _updateStatusMessage.value = "当前已是最新版本 (v${info.currentVersion})"
+                    }
+                }
+                .onFailure { e ->
+                    _isCheckingUpdate.value = false
+                    _updateStatusMessage.value = "检查更新失败: ${e.message ?: "网络异常"}"
+                }
+        }
+    }
+
+    fun dismissPendingUpdate() {
+        _pendingUpdate.value = null
     }
 }

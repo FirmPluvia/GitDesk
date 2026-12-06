@@ -2,18 +2,18 @@ package starx.app.gitdesk.ui.screen.repos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import starx.app.gitdesk.domain.model.RepoBranch
-import starx.app.gitdesk.domain.model.RepoFileContent
-import starx.app.gitdesk.domain.model.RepoTreeItem
-import starx.app.gitdesk.data.local.UiPreferencesStorage
-import starx.app.gitdesk.domain.model.UiCustomizationConfig
-import starx.app.gitdesk.domain.repository.GitHubRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.domain.model.RepoBranch
+import starx.app.gitdesk.domain.model.RepoFileContent
+import starx.app.gitdesk.domain.model.RepoTreeItem
+import starx.app.gitdesk.domain.model.UiCustomizationConfig
+import starx.app.gitdesk.domain.repository.GitHubRepository
 import javax.inject.Inject
 
 data class CodeBrowserUiState(
@@ -25,15 +25,44 @@ data class CodeBrowserUiState(
     val entries: List<RepoTreeItem> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
+    // Global Jump-to-File search
+    val isGlobalSearchOpen: Boolean = false,
+    val globalSearchQuery: String = "",
+    val allFilePaths: List<RepoTreeItem> = emptyList(),
+    val isLoadingTree: Boolean = false,
     // File viewer & editor
     val openFile: RepoFileContent? = null,
     val editedContent: String = "",
+    val undoStack: List<String> = emptyList(),
+    val redoStack: List<String> = emptyList(),
     val isEditMode: Boolean = false,
+    val isInFileSearchOpen: Boolean = false,
+    val inFileSearchQuery: String = "",
     val isSaving: Boolean = false,
     val statusMessage: String? = null
 ) {
     val hasUnsavedChanges: Boolean
         get() = openFile != null && isEditMode && editedContent != (openFile.textContent ?: "")
+
+    val canUndo: Boolean
+        get() = undoStack.isNotEmpty()
+
+    val canRedo: Boolean
+        get() = redoStack.isNotEmpty()
+
+    val filteredGlobalFiles: List<RepoTreeItem>
+        get() {
+            val q = globalSearchQuery.trim()
+            if (q.isBlank()) return allFilePaths.take(60)
+            val terms = q.lowercase().split(" ").filter { it.isNotBlank() }
+            return allFilePaths
+                .filter { item ->
+                    val lower = item.path.lowercase()
+                    terms.all { lower.contains(it) }
+                }
+                .sortedBy { !it.name.lowercase().contains(q.lowercase()) }
+                .take(80)
+        }
 }
 
 @HiltViewModel
@@ -59,8 +88,51 @@ class CodeBrowserViewModel @Inject constructor(
     }
 
     fun switchBranch(branch: String) {
-        _uiState.update { it.copy(branch = branch, openFile = null, isEditMode = false, statusMessage = null) }
+        _uiState.update {
+            it.copy(
+                branch = branch,
+                openFile = null,
+                isEditMode = false,
+                isGlobalSearchOpen = false,
+                allFilePaths = emptyList(),
+                statusMessage = null
+            )
+        }
         loadDirectory("")
+    }
+
+    fun toggleGlobalSearch(open: Boolean) {
+        _uiState.update {
+            it.copy(
+                isGlobalSearchOpen = open,
+                globalSearchQuery = if (open) it.globalSearchQuery else ""
+            )
+        }
+        if (open && _uiState.value.allFilePaths.isEmpty()) {
+            loadAllFilePaths()
+        }
+    }
+
+    fun updateGlobalSearchQuery(query: String) {
+        _uiState.update { it.copy(globalSearchQuery = query) }
+    }
+
+    private fun loadAllFilePaths() {
+        val state = _uiState.value
+        if (state.owner.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingTree = true) }
+            gitHubRepository.listAllFilePaths(state.owner, state.repoName, state.branch).fold(
+                onSuccess = { files ->
+                    _uiState.update { it.copy(allFilePaths = files, isLoadingTree = false) }
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(isLoadingTree = false, errorMessage = err.message ?: "加载文件索引失败")
+                    }
+                }
+            )
+        }
     }
 
     fun loadDirectory(path: String) {
@@ -72,6 +144,9 @@ class CodeBrowserViewModel @Inject constructor(
                     currentPath = path,
                     openFile = null,
                     isEditMode = false,
+                    isGlobalSearchOpen = false,
+                    isInFileSearchOpen = false,
+                    inFileSearchQuery = "",
                     isLoading = true,
                     errorMessage = null,
                     statusMessage = null
@@ -82,7 +157,9 @@ class CodeBrowserViewModel @Inject constructor(
                     _uiState.update { it.copy(entries = list, isLoading = false) }
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(entries = emptyList(), isLoading = false, errorMessage = err.message ?: "加载目录失败") }
+                    _uiState.update {
+                        it.copy(entries = emptyList(), isLoading = false, errorMessage = err.message ?: "加载目录失败")
+                    }
                 }
             )
         }
@@ -95,13 +172,24 @@ class CodeBrowserViewModel @Inject constructor(
         }
         val state = _uiState.value
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null, statusMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    isGlobalSearchOpen = false,
+                    isInFileSearchOpen = false,
+                    inFileSearchQuery = "",
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
             gitHubRepository.getFileContent(state.owner, state.repoName, item.path, state.branch).fold(
                 onSuccess = { file ->
                     _uiState.update {
                         it.copy(
                             openFile = file,
                             editedContent = file.textContent ?: "",
+                            undoStack = emptyList(),
+                            redoStack = emptyList(),
                             isEditMode = false,
                             isLoading = false
                         )
@@ -115,7 +203,30 @@ class CodeBrowserViewModel @Inject constructor(
     }
 
     fun closeOpenFile() {
-        _uiState.update { it.copy(openFile = null, isEditMode = false, statusMessage = null) }
+        _uiState.update {
+            it.copy(
+                openFile = null,
+                isEditMode = false,
+                isInFileSearchOpen = false,
+                inFileSearchQuery = "",
+                undoStack = emptyList(),
+                redoStack = emptyList(),
+                statusMessage = null
+            )
+        }
+    }
+
+    fun toggleInFileSearch(open: Boolean) {
+        _uiState.update {
+            it.copy(
+                isInFileSearchOpen = open,
+                inFileSearchQuery = if (open) it.inFileSearchQuery else ""
+            )
+        }
+    }
+
+    fun updateInFileSearchQuery(query: String) {
+        _uiState.update { it.copy(inFileSearchQuery = query) }
     }
 
     fun toggleEditMode(enabled: Boolean) {
@@ -123,7 +234,43 @@ class CodeBrowserViewModel @Inject constructor(
     }
 
     fun updateEditedContent(text: String) {
-        _uiState.update { it.copy(editedContent = text) }
+        _uiState.update { state ->
+            if (text == state.editedContent) return@update state
+            val nextUndo = (state.undoStack + state.editedContent).takeLast(40)
+            state.copy(
+                editedContent = text,
+                undoStack = nextUndo,
+                redoStack = emptyList()
+            )
+        }
+    }
+
+    fun undo() {
+        _uiState.update { state ->
+            if (state.undoStack.isEmpty()) return@update state
+            val previous = state.undoStack.last()
+            state.copy(
+                editedContent = previous,
+                undoStack = state.undoStack.dropLast(1),
+                redoStack = (state.redoStack + state.editedContent).takeLast(40)
+            )
+        }
+    }
+
+    fun redo() {
+        _uiState.update { state ->
+            if (state.redoStack.isEmpty()) return@update state
+            val next = state.redoStack.last()
+            state.copy(
+                editedContent = next,
+                redoStack = state.redoStack.dropLast(1),
+                undoStack = (state.undoStack + state.editedContent).takeLast(40)
+            )
+        }
+    }
+
+    fun appendIndent() {
+        updateEditedContent(_uiState.value.editedContent + "    ")
     }
 
     fun commitFileChanges(commitMessage: String) {
@@ -145,10 +292,11 @@ class CodeBrowserViewModel @Inject constructor(
                         it.copy(
                             isSaving = false,
                             isEditMode = false,
+                            undoStack = emptyList(),
+                            redoStack = emptyList(),
                             statusMessage = "已提交更改 (${sha.take(7)})"
                         )
                     }
-                    // Refresh file SHA so consecutive edits work seamlessly
                     gitHubRepository.getFileContent(state.owner, state.repoName, file.path, state.branch)
                         .onSuccess { refreshed ->
                             _uiState.update {
@@ -183,7 +331,13 @@ class CodeBrowserViewModel @Inject constructor(
                 sha = null
             ).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(isSaving = false, statusMessage = "已创建 $cleanName") }
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            allFilePaths = emptyList(),
+                            statusMessage = "已创建 $cleanName"
+                        )
+                    }
                     loadDirectory(state.currentPath)
                 },
                 onFailure = { err ->
@@ -207,11 +361,19 @@ class CodeBrowserViewModel @Inject constructor(
                 message = commitMessage.ifBlank { "chore: delete ${file.name}" }
             ).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(isSaving = false, openFile = null, isEditMode = false) }
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            openFile = null,
+                            isEditMode = false,
+                            allFilePaths = emptyList(),
+                            statusMessage = "已删除 ${file.name}"
+                        )
+                    }
                     loadDirectory(state.currentPath)
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: "删除失败") }
+                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: "删除文件失败") }
                 }
             )
         }
