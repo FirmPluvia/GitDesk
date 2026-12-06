@@ -1,6 +1,7 @@
 package starx.app.gitdesk.ui.components
 
 import android.graphics.Color as AndroidColor
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -113,6 +116,7 @@ private fun configureDialogWindow(
     if (fullScreenNoDim) {
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0f)
+        window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
         window.setLayout(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT
@@ -139,6 +143,7 @@ private fun configureDialogWindow(
     val controller = WindowCompat.getInsetsController(window, window.decorView)
     controller.isAppearanceLightStatusBars = lightStatusBars
     controller.isAppearanceLightNavigationBars = lightNavigationBars
+    ViewCompat.requestApplyInsets(window.decorView)
 }
 
 @Composable
@@ -224,7 +229,12 @@ fun AppModalBottomSheet(
                 lightNavigationBars = lightContentBars,
                 fullScreenNoDim = false
             )
-            content()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
+                content = content
+            )
         }
     }
 }
