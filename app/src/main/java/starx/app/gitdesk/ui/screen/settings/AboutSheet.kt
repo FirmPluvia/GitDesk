@@ -30,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -201,11 +202,18 @@ fun AboutSheet(
 @Composable
 fun UpdateAvailableDialog(
     updateInfo: AppUpdateInfo,
+    isDownloading: Boolean = false,
+    downloadProgress: Float? = null,
+    downloadProgressText: String? = null,
+    downloadError: String? = null,
+    onDownloadAndInstall: (() -> Unit)? = null,
+    onCancelDownload: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val isApkLink = updateInfo.downloadUrl.contains(".apk", ignoreCase = true)
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isDownloading) onDismiss() },
         title = { Text("发现新版本 v${updateInfo.latestVersion}") },
         text = {
             Column(
@@ -223,23 +231,75 @@ fun UpdateAvailableDialog(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
+                if (isDownloading) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    if (downloadProgress != null) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    Text(
+                        text = downloadProgressText ?: "正在下载更新包…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (!downloadError.isNullOrBlank()) {
+                    Text(
+                        text = downloadError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.downloadUrl)))
-                    }
-                    onDismiss()
+            if (isDownloading) {
+                OutlinedButton(onClick = { onCancelDownload?.invoke() }) {
+                    Text("取消下载")
                 }
-            ) {
-                Text("立即下载")
+            } else if (isApkLink && onDownloadAndInstall != null) {
+                Button(onClick = onDownloadAndInstall) {
+                    Text("应用内更新")
+                }
+            } else {
+                Button(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.downloadUrl)))
+                        }
+                        onDismiss()
+                    }
+                ) {
+                    Text("浏览器下载")
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("稍后再说")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!isDownloading && isApkLink && onDownloadAndInstall != null) {
+                    TextButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateInfo.downloadUrl)))
+                            }
+                            onDismiss()
+                        }
+                    ) {
+                        Text("浏览器")
+                    }
+                }
+                TextButton(
+                    onClick = {
+                        if (isDownloading) onCancelDownload?.invoke()
+                        onDismiss()
+                    }
+                ) {
+                    Text("稍后再说")
+                }
             }
         }
     )

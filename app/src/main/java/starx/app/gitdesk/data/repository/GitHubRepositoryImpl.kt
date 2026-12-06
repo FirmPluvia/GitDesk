@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import starx.app.gitdesk.data.local.DownloadFileWriter
+import starx.app.gitdesk.data.local.copyStreamWithProgress
 import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.data.local.SecretEncryptionHelper
 import starx.app.gitdesk.data.local.UiPreferencesStorage
@@ -781,7 +782,8 @@ class GitHubRepositoryImpl @Inject constructor(
         owner: String,
         repo: String,
         artifactId: Long,
-        artifactName: String
+        artifactName: String,
+        onProgress: (Long, Long) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val resp = apiService.downloadWorkflowArtifact(owner, repo, artifactId)
@@ -797,7 +799,9 @@ class GitHubRepositoryImpl @Inject constructor(
                 inputStream = body.byteStream(),
                 fileName = fileName,
                 mimeType = "application/zip",
-                config = uiPreferencesStorage.getConfigSync()
+                config = uiPreferencesStorage.getConfigSync(),
+                totalBytes = body.contentLength(),
+                onProgress = onProgress
             )
         }
     }
@@ -1171,7 +1175,11 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String): Result<File> =
+    override suspend fun downloadReleaseApkToCache(
+        downloadUrl: String,
+        fileName: String,
+        onProgress: (Long, Long) -> Unit
+    ): Result<File> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val effectiveUrl = DownloadProxyHelper.applyProxyIfEnabled(
@@ -1186,14 +1194,25 @@ class GitHubRepositoryImpl @Inject constructor(
                 val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
                 val dir = File(context.cacheDir, "apk_downloads").apply { if (!exists()) mkdirs() }
                 val outFile = File(dir, safeName)
-                outFile.outputStream().use { out ->
-                    body.byteStream().use { input -> input.copyTo(out) }
+                try {
+                    outFile.outputStream().use { out ->
+                        body.byteStream().use { input ->
+                            copyStreamWithProgress(input, out, body.contentLength(), onProgress)
+                        }
+                    }
+                } catch (e: Exception) {
+                    runCatching { outFile.delete() }
+                    throw e
                 }
                 outFile
             }
         }
 
-    override suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String): Result<String> =
+    override suspend fun downloadReleaseAssetToDownloads(
+        downloadUrl: String,
+        fileName: String,
+        onProgress: (Long, Long) -> Unit
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val cfg = uiPreferencesStorage.getConfigSync()
@@ -1213,7 +1232,9 @@ class GitHubRepositoryImpl @Inject constructor(
                     inputStream = body.byteStream(),
                     fileName = fileName,
                     mimeType = mime,
-                    config = cfg
+                    config = cfg,
+                    totalBytes = body.contentLength(),
+                    onProgress = onProgress
                 )
             }
         }
@@ -1487,7 +1508,12 @@ class GitHubRepositoryImpl @Inject constructor(
             }
         }
 
-    override suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String): Result<String> =
+    override suspend fun downloadRepoSourceZip(
+        owner: String,
+        repo: String,
+        branch: String,
+        onProgress: (Long, Long) -> Unit
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val cfg = uiPreferencesStorage.getConfigSync()
@@ -1507,7 +1533,9 @@ class GitHubRepositoryImpl @Inject constructor(
                     inputStream = body.byteStream(),
                     fileName = safeName,
                     mimeType = "application/zip",
-                    config = cfg
+                    config = cfg,
+                    totalBytes = body.contentLength(),
+                    onProgress = onProgress
                 )
             }
         }

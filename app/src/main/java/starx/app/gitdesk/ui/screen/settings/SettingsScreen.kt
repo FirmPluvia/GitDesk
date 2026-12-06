@@ -54,6 +54,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import starx.app.gitdesk.BuildConfig
+import androidx.compose.ui.platform.LocalContext
+import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.ui.i18n.LocalStrings
@@ -84,6 +86,11 @@ fun SettingsScreen(
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val updateStatusMessage by viewModel.updateStatusMessage.collectAsStateWithLifecycle()
     val pendingUpdate by viewModel.pendingUpdate.collectAsStateWithLifecycle()
+    val isDownloadingUpdate by viewModel.isDownloadingUpdate.collectAsStateWithLifecycle()
+    val updateDownloadProgress by viewModel.updateDownloadProgress.collectAsStateWithLifecycle()
+    val updateDownloadProgressText by viewModel.updateDownloadProgressText.collectAsStateWithLifecycle()
+    val updateDownloadError by viewModel.updateDownloadError.collectAsStateWithLifecycle()
+    val settingsContext = LocalContext.current
 
     var showProfileSheet by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
@@ -513,6 +520,18 @@ fun SettingsScreen(
     pendingUpdate?.let { info ->
         UpdateAvailableDialog(
             updateInfo = info,
+            isDownloading = isDownloadingUpdate,
+            downloadProgress = updateDownloadProgress,
+            downloadProgressText = updateDownloadProgressText,
+            downloadError = updateDownloadError,
+            onDownloadAndInstall = {
+                viewModel.downloadAndInstallPendingUpdate { apkFile ->
+                    val err = ApkInstallerHelper.installApk(settingsContext, apkFile)
+                    if (err != null) viewModel.reportUpdateDownloadError(err)
+                    else viewModel.dismissPendingUpdate()
+                }
+            },
+            onCancelDownload = viewModel::cancelUpdateDownload,
             onDismiss = viewModel::dismissPendingUpdate
         )
     }

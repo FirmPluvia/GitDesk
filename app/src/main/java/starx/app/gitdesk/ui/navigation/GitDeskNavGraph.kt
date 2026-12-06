@@ -34,6 +34,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.IncomingIntentAction
 import starx.app.gitdesk.data.local.IncomingIntentBus
 import starx.app.gitdesk.data.local.UiPreferencesStorage
@@ -152,6 +157,20 @@ class RootViewModel @Inject constructor(
     private val _startupUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val startupUpdate: StateFlow<AppUpdateInfo?> = _startupUpdate.asStateFlow()
 
+    private val _isDownloadingUpdate = MutableStateFlow(false)
+    val isDownloadingUpdate: StateFlow<Boolean> = _isDownloadingUpdate.asStateFlow()
+
+    private val _updateDownloadProgress = MutableStateFlow<Float?>(null)
+    val updateDownloadProgress: StateFlow<Float?> = _updateDownloadProgress.asStateFlow()
+
+    private val _updateDownloadProgressText = MutableStateFlow<String?>(null)
+    val updateDownloadProgressText: StateFlow<String?> = _updateDownloadProgressText.asStateFlow()
+
+    private val _updateDownloadError = MutableStateFlow<String?>(null)
+    val updateDownloadError: StateFlow<String?> = _updateDownloadError.asStateFlow()
+
+    private var updateDownloadJob: Job? = null
+
     private var hasCheckedStartupUpdate = false
 
     fun checkUpdateOnStartup() {
@@ -166,7 +185,59 @@ class RootViewModel @Inject constructor(
         }
     }
 
+    fun downloadAndInstallStartupUpdate(onApkReady: (File) -> Unit) {
+        val info = _startupUpdate.value ?: return
+        updateDownloadJob?.cancel()
+        updateDownloadJob = viewModelScope.launch {
+            _isDownloadingUpdate.value = true
+            _updateDownloadProgress.value = null
+            _updateDownloadProgressText.value = "正在连接下载…"
+            _updateDownloadError.value = null
+            val fileName = "GitDesk-v${info.latestVersion}.apk"
+            gitHubRepository.downloadReleaseApkToCache(
+                downloadUrl = info.downloadUrl,
+                fileName = fileName,
+                onProgress = { read, total ->
+                    val ratio = if (total > 0L) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                    _updateDownloadProgress.value = ratio
+                    _updateDownloadProgressText.value = if (total > 0L) {
+                        val pct = ((ratio ?: 0f) * 100).toInt()
+                        String.format("%.2f MB / %.2f MB (%d%%)", read / 1048576.0, total / 1048576.0, pct)
+                    } else {
+                        String.format("已下载 %.2f MB", read / 1048576.0)
+                    }
+                }
+            ).fold(
+                onSuccess = { file ->
+                    _isDownloadingUpdate.value = false
+                    _updateDownloadProgress.value = null
+                    _updateDownloadProgressText.value = null
+                    onApkReady(file)
+                },
+                onFailure = { e ->
+                    if (e is CancellationException) return@fold
+                    _isDownloadingUpdate.value = false
+                    _updateDownloadError.value = e.message ?: "下载更新失败"
+                }
+            )
+        }
+    }
+
+    fun cancelStartupUpdateDownload() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        _isDownloadingUpdate.value = false
+        _updateDownloadProgress.value = null
+        _updateDownloadProgressText.value = null
+    }
+
+    fun reportStartupUpdateError(msg: String) {
+        _updateDownloadError.value = msg
+    }
+
     fun dismissStartupUpdate() {
+        cancelStartupUpdateDownload()
+        _updateDownloadError.value = null
         _startupUpdate.value = null
     }
 }
@@ -178,6 +249,11 @@ fun GitDeskRoot(
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
     val uiConfig by rootViewModel.uiConfig.collectAsStateWithLifecycle()
     val startupUpdate by rootViewModel.startupUpdate.collectAsStateWithLifecycle()
+    val isDownloadingUpdate by rootViewModel.isDownloadingUpdate.collectAsStateWithLifecycle()
+    val updateDownloadProgress by rootViewModel.updateDownloadProgress.collectAsStateWithLifecycle()
+    val updateDownloadProgressText by rootViewModel.updateDownloadProgressText.collectAsStateWithLifecycle()
+    val updateDownloadError by rootViewModel.updateDownloadError.collectAsStateWithLifecycle()
+    val rootContext = LocalContext.current
     val pendingIntentAction by rootViewModel.pendingIntentAction.collectAsStateWithLifecycle()
     val deepLinkRepo by rootViewModel.deepLinkRepo.collectAsStateWithLifecycle()
     val pendingSharedFileUri by rootViewModel.pendingSharedFileUri.collectAsStateWithLifecycle()
@@ -315,6 +391,18 @@ fun GitDeskRoot(
     startupUpdate?.let { info ->
         UpdateAvailableDialog(
             updateInfo = info,
+            isDownloading = isDownloadingUpdate,
+            downloadProgress = updateDownloadProgress,
+            downloadProgressText = updateDownloadProgressText,
+            downloadError = updateDownloadError,
+            onDownloadAndInstall = {
+                rootViewModel.downloadAndInstallStartupUpdate { apkFile ->
+                    val err = ApkInstallerHelper.installApk(rootContext, apkFile)
+                    if (err != null) rootViewModel.reportStartupUpdateError(err)
+                    else rootViewModel.dismissStartupUpdate()
+                }
+            },
+            onCancelDownload = rootViewModel::cancelStartupUpdateDownload,
             onDismiss = rootViewModel::dismissStartupUpdate
         )
     }

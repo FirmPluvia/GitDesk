@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -104,6 +106,9 @@ data class RepoDetailUiState(
     val isLoadingReleases: Boolean = false,
     val uploadingReleaseId: Long? = null,
     val downloadingAssetId: Long? = null,
+    val activeDownloadLabel: String? = null,
+    val downloadProgress: Float? = null,
+    val downloadProgressText: String? = null,
     // Global feedback
     val actionMessage: String? = null,
     val errorMessage: String? = null
@@ -120,6 +125,7 @@ class RepoDetailViewModel @Inject constructor(
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
 
     private val _uiState = MutableStateFlow(RepoDetailUiState())
+    private var activeDownloadJob: Job? = null
     val uiState: StateFlow<RepoDetailUiState> = _uiState.asStateFlow()
 
     fun updateUiConfig(transform: (UiCustomizationConfig) -> UiCustomizationConfig) {
@@ -434,28 +440,83 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
+    fun cancelActiveDownload() {
+        activeDownloadJob?.cancel()
+        activeDownloadJob = null
+        _uiState.update {
+            it.copy(
+                downloadingArtifactId = null,
+                downloadingAssetId = null,
+                isDownloadingSourceZip = false,
+                activeDownloadLabel = null,
+                downloadProgress = null,
+                downloadProgressText = null,
+                actionMessage = "已取消下载"
+            )
+        }
+    }
+
+    private fun updateDownloadProgress(label: String, readBytes: Long, totalBytes: Long) {
+        val ratio = if (totalBytes > 0L) (readBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else null
+        val text = if (totalBytes > 0L) {
+            val pct = ((ratio ?: 0f) * 100).toInt()
+            "${formatSizeShort(readBytes)} / ${formatSizeShort(totalBytes)} ($pct%)"
+        } else {
+            "已下载 ${formatSizeShort(readBytes)}"
+        }
+        _uiState.update {
+            it.copy(activeDownloadLabel = label, downloadProgress = ratio, downloadProgressText = text)
+        }
+    }
+
+    private fun formatSizeShort(bytes: Long): String {
+        return when {
+            bytes < 1024L -> "${bytes}B"
+            bytes < 1024L * 1024L -> String.format("%.1f KB", bytes / 1024.0)
+            else -> String.format("%.2f MB", bytes / (1024.0 * 1024.0))
+        }
+    }
+
     fun downloadArtifact(artifact: RepoWorkflowArtifact) {
         val repo = _uiState.value.repo ?: return
-        viewModelScope.launch {
-            _uiState.update { it.copy(downloadingArtifactId = artifact.id, errorMessage = null, actionMessage = null) }
+        activeDownloadJob?.cancel()
+        activeDownloadJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    downloadingArtifactId = artifact.id,
+                    activeDownloadLabel = artifact.name,
+                    downloadProgress = null,
+                    downloadProgressText = "准备下载…",
+                    errorMessage = null,
+                    actionMessage = null
+                )
+            }
             gitHubRepository.downloadWorkflowArtifactToDownloads(
                 owner = repo.ownerLogin,
                 repo = repo.name,
                 artifactId = artifact.id,
-                artifactName = artifact.name
+                artifactName = artifact.name,
+                onProgress = { read, total -> updateDownloadProgress(artifact.name, read, total) }
             ).fold(
                 onSuccess = { savedPath ->
                     _uiState.update {
                         it.copy(
                             downloadingArtifactId = null,
+                            activeDownloadLabel = null,
+                            downloadProgress = null,
+                            downloadProgressText = null,
                             actionMessage = "已下载构建产物到 $savedPath"
                         )
                     }
                 },
                 onFailure = { e ->
+                    if (e is CancellationException) return@fold
                     _uiState.update {
                         it.copy(
                             downloadingArtifactId = null,
+                            activeDownloadLabel = null,
+                            downloadProgress = null,
+                            downloadProgressText = null,
                             errorMessage = e.message ?: "下载构建产物失败"
                         )
                     }
@@ -707,25 +768,77 @@ class RepoDetailViewModel @Inject constructor(
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(downloadingAssetId = asset.id, errorMessage = null, actionMessage = null) }
+        activeDownloadJob?.cancel()
+        activeDownloadJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    downloadingAssetId = asset.id,
+                    activeDownloadLabel = asset.name,
+                    downloadProgress = null,
+                    downloadProgressText = "准备下载…",
+                    errorMessage = null,
+                    actionMessage = null
+                )
+            }
             if (isApk && cfg.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL) {
-                gitHubRepository.downloadReleaseApkToCache(asset.downloadUrl, asset.name).fold(
+                gitHubRepository.downloadReleaseApkToCache(
+                    downloadUrl = asset.downloadUrl,
+                    fileName = asset.name,
+                    onProgress = { read, total -> updateDownloadProgress(asset.name, read, total) }
+                ).fold(
                     onSuccess = { apkFile ->
-                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "APK 下载完成，正在调起默认安装器…") }
+                        _uiState.update {
+                            it.copy(
+                                downloadingAssetId = null,
+                                activeDownloadLabel = null,
+                                downloadProgress = null,
+                                downloadProgressText = null,
+                                actionMessage = "APK 下载完成，正在调起默认安装器…"
+                            )
+                        }
                         onApkReadyToInstall(apkFile)
                     },
                     onFailure = { e ->
-                        _uiState.update { it.copy(downloadingAssetId = null, errorMessage = e.message ?: "下载 APK 失败") }
+                        if (e is CancellationException) return@fold
+                        _uiState.update {
+                            it.copy(
+                                downloadingAssetId = null,
+                                activeDownloadLabel = null,
+                                downloadProgress = null,
+                                downloadProgressText = null,
+                                errorMessage = e.message ?: "下载 APK 失败"
+                            )
+                        }
                     }
                 )
             } else {
-                gitHubRepository.downloadReleaseAssetToDownloads(asset.downloadUrl, asset.name).fold(
+                gitHubRepository.downloadReleaseAssetToDownloads(
+                    downloadUrl = asset.downloadUrl,
+                    fileName = asset.name,
+                    onProgress = { read, total -> updateDownloadProgress(asset.name, read, total) }
+                ).fold(
                     onSuccess = { savedPath ->
-                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "已下载文件至 $savedPath") }
+                        _uiState.update {
+                            it.copy(
+                                downloadingAssetId = null,
+                                activeDownloadLabel = null,
+                                downloadProgress = null,
+                                downloadProgressText = null,
+                                actionMessage = "已下载文件至 $savedPath"
+                            )
+                        }
                     },
                     onFailure = { e ->
-                        _uiState.update { it.copy(downloadingAssetId = null, errorMessage = e.message ?: "下载附件失败") }
+                        if (e is CancellationException) return@fold
+                        _uiState.update {
+                            it.copy(
+                                downloadingAssetId = null,
+                                activeDownloadLabel = null,
+                                downloadProgress = null,
+                                downloadProgressText = null,
+                                errorMessage = e.message ?: "下载附件失败"
+                            )
+                        }
                     }
                 )
             }
@@ -931,17 +1044,46 @@ class RepoDetailViewModel @Inject constructor(
     fun downloadSourceZip() {
         val repo = _uiState.value.repo ?: return
         val branch = _uiState.value.activeBranch
-        viewModelScope.launch {
-            _uiState.update { it.copy(isDownloadingSourceZip = true, errorMessage = null, actionMessage = null) }
-            gitHubRepository.downloadRepoSourceZip(repo.ownerLogin, repo.name, branch).fold(
+        val label = "${repo.name}-$branch.zip"
+        activeDownloadJob?.cancel()
+        activeDownloadJob = viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isDownloadingSourceZip = true,
+                    activeDownloadLabel = label,
+                    downloadProgress = null,
+                    downloadProgressText = "准备下载…",
+                    errorMessage = null,
+                    actionMessage = null
+                )
+            }
+            gitHubRepository.downloadRepoSourceZip(
+                owner = repo.ownerLogin,
+                repo = repo.name,
+                branch = branch,
+                onProgress = { read, total -> updateDownloadProgress(label, read, total) }
+            ).fold(
                 onSuccess = { savedPath ->
                     _uiState.update {
-                        it.copy(isDownloadingSourceZip = false, actionMessage = "源码已下载至 $savedPath")
+                        it.copy(
+                            isDownloadingSourceZip = false,
+                            activeDownloadLabel = null,
+                            downloadProgress = null,
+                            downloadProgressText = null,
+                            actionMessage = "源码已下载至 $savedPath"
+                        )
                     }
                 },
                 onFailure = { e ->
+                    if (e is CancellationException) return@fold
                     _uiState.update {
-                        it.copy(isDownloadingSourceZip = false, errorMessage = e.message ?: "下载源码 ZIP 失败")
+                        it.copy(
+                            isDownloadingSourceZip = false,
+                            activeDownloadLabel = null,
+                            downloadProgress = null,
+                            downloadProgressText = null,
+                            errorMessage = e.message ?: "下载源码 ZIP 失败"
+                        )
                     }
                 }
             )

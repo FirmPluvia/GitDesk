@@ -84,7 +84,7 @@ interface GitHubRepository {
 
     // Actions Artifacts
     suspend fun listWorkflowArtifacts(owner: String, repo: String, runId: Long): Result<List<RepoWorkflowArtifact>>
-    suspend fun downloadWorkflowArtifactToDownloads(owner: String, repo: String, artifactId: Long, artifactName: String): Result<String>
+    suspend fun downloadWorkflowArtifactToDownloads(owner: String, repo: String, artifactId: Long, artifactName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<String>
 
     // User Profile
     suspend fun getMyProfile(): Result<GitHubUserProfile>
@@ -118,8 +118,8 @@ interface GitHubRepository {
     // Release Assets Upload / Delete / Download
     suspend fun uploadReleaseAsset(owner: String, repo: String, releaseId: Long, fileUri: Uri, fileName: String, mimeType: String): Result<Unit>
     suspend fun deleteReleaseAsset(owner: String, repo: String, assetId: Long): Result<Unit>
-    suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String): Result<File>
-    suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String): Result<String>
+    suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<File>
+    suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<String>
 
     // User Profile, Follow & Activity
     suspend fun getUserProfile(username: String): Result<GitHubUserProfile>
@@ -149,5 +149,5 @@ interface GitHubRepository {
 
     // Full Job Logs & Source ZIP
     suspend fun getWorkflowJobFullLog(owner: String, repo: String, jobId: Long): Result<String>
-    suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String): Result<String>
+    suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<String>
 }

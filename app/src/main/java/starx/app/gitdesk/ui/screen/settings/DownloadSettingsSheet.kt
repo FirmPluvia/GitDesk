@@ -202,6 +202,30 @@ fun DownloadSettingsSheet(
 
                         HorizontalDivider()
 
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("GitHub API 同步走代理", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "将 api.github.com 请求转发至下方代理节点；注意第三方代理会经手请求头，仅建议直连受限时开启",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = config.enableApiProxy,
+                                onCheckedChange = { enabled ->
+                                    onUpdateConfig { it.copy(enableApiProxy = enabled) }
+                                }
+                            )
+                        }
+
+                        HorizontalDivider()
+
                         OutlinedTextField(
                             value = proxyInput,
                             onValueChange = { proxyInput = it },

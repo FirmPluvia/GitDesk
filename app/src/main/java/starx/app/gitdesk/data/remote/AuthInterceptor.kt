@@ -1,6 +1,7 @@
 package starx.app.gitdesk.data.remote
 
 import starx.app.gitdesk.data.local.TokenStorage
+import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.GitHubAccount
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -10,7 +11,8 @@ import javax.inject.Singleton
 
 @Singleton
 class AuthInterceptor @Inject constructor(
-    private val tokenStorage: TokenStorage
+    private val tokenStorage: TokenStorage,
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) : Interceptor {
 
     @Volatile
@@ -31,20 +33,34 @@ class AuthInterceptor @Inject constructor(
             original.url.host == "uploads.github.com" ||
             (targetBaseUrl != null && original.url.host == targetBaseUrl.host)
 
-        val newUrl = if (targetBaseUrl != null && original.url.host == "api.github.com") {
-            val baseSegments = targetBaseUrl.pathSegments.filter { it.isNotEmpty() }
-            val originalSegments = original.url.pathSegments.filter { it.isNotEmpty() }
-            val builder = original.url.newBuilder()
-                .scheme(targetBaseUrl.scheme)
-                .host(targetBaseUrl.host)
-                .port(targetBaseUrl.port)
-            if (baseSegments.isNotEmpty()) {
-                val combined = (baseSegments + originalSegments).joinToString("/")
-                builder.encodedPath("/$combined")
+        val cfg = uiPreferencesStorage.getConfigSync()
+        val useApiProxy = cfg.enableApiProxy &&
+            original.url.host == "api.github.com" &&
+            (targetBaseUrl == null || targetBaseUrl.host == "api.github.com") &&
+            cfg.downloadProxyBaseUrl.isNotBlank()
+
+        val newUrl = when {
+            useApiProxy -> {
+                val proxyBase = cfg.downloadProxyBaseUrl.trim().let {
+                    if (it.endsWith("/")) it else "$it/"
+                }
+                val proxied = "${proxyBase}${original.url}".toHttpUrlOrNull()
+                proxied ?: original.url
             }
-            builder.build()
-        } else {
-            original.url
+            targetBaseUrl != null && original.url.host == "api.github.com" -> {
+                val baseSegments = targetBaseUrl.pathSegments.filter { it.isNotEmpty() }
+                val originalSegments = original.url.pathSegments.filter { it.isNotEmpty() }
+                val builder = original.url.newBuilder()
+                    .scheme(targetBaseUrl.scheme)
+                    .host(targetBaseUrl.host)
+                    .port(targetBaseUrl.port)
+                if (baseSegments.isNotEmpty()) {
+                    val combined = (baseSegments + originalSegments).joinToString("/")
+                    builder.encodedPath("/$combined")
+                }
+                builder.build()
+            }
+            else -> original.url
         }
 
         val requestBuilder = original.newBuilder().url(newUrl)

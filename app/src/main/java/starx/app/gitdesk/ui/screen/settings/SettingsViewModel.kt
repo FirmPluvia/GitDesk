@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -76,6 +79,20 @@ class SettingsViewModel @Inject constructor(
 
     private val _pendingUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val pendingUpdate: StateFlow<AppUpdateInfo?> = _pendingUpdate.asStateFlow()
+
+    private val _isDownloadingUpdate = MutableStateFlow(false)
+    val isDownloadingUpdate: StateFlow<Boolean> = _isDownloadingUpdate.asStateFlow()
+
+    private val _updateDownloadProgress = MutableStateFlow<Float?>(null)
+    val updateDownloadProgress: StateFlow<Float?> = _updateDownloadProgress.asStateFlow()
+
+    private val _updateDownloadProgressText = MutableStateFlow<String?>(null)
+    val updateDownloadProgressText: StateFlow<String?> = _updateDownloadProgressText.asStateFlow()
+
+    private val _updateDownloadError = MutableStateFlow<String?>(null)
+    val updateDownloadError: StateFlow<String?> = _updateDownloadError.asStateFlow()
+
+    private var updateDownloadJob: Job? = null
 
     fun switchAccount(accountId: Long) {
         viewModelScope.launch { authRepository.switchAccount(accountId) }
@@ -172,7 +189,59 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun downloadAndInstallPendingUpdate(onApkReady: (File) -> Unit) {
+        val info = _pendingUpdate.value ?: return
+        updateDownloadJob?.cancel()
+        updateDownloadJob = viewModelScope.launch {
+            _isDownloadingUpdate.value = true
+            _updateDownloadProgress.value = null
+            _updateDownloadProgressText.value = "正在连接下载…"
+            _updateDownloadError.value = null
+            val fileName = "GitDesk-v${info.latestVersion}.apk"
+            gitHubRepository.downloadReleaseApkToCache(
+                downloadUrl = info.downloadUrl,
+                fileName = fileName,
+                onProgress = { read, total ->
+                    val ratio = if (total > 0L) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                    _updateDownloadProgress.value = ratio
+                    _updateDownloadProgressText.value = if (total > 0L) {
+                        val pct = ((ratio ?: 0f) * 100).toInt()
+                        String.format("%.2f MB / %.2f MB (%d%%)", read / 1048576.0, total / 1048576.0, pct)
+                    } else {
+                        String.format("已下载 %.2f MB", read / 1048576.0)
+                    }
+                }
+            ).fold(
+                onSuccess = { file ->
+                    _isDownloadingUpdate.value = false
+                    _updateDownloadProgress.value = null
+                    _updateDownloadProgressText.value = null
+                    onApkReady(file)
+                },
+                onFailure = { e ->
+                    if (e is CancellationException) return@fold
+                    _isDownloadingUpdate.value = false
+                    _updateDownloadError.value = e.message ?: "下载更新失败"
+                }
+            )
+        }
+    }
+
+    fun cancelUpdateDownload() {
+        updateDownloadJob?.cancel()
+        updateDownloadJob = null
+        _isDownloadingUpdate.value = false
+        _updateDownloadProgress.value = null
+        _updateDownloadProgressText.value = null
+    }
+
+    fun reportUpdateDownloadError(msg: String) {
+        _updateDownloadError.value = msg
+    }
+
     fun dismissPendingUpdate() {
+        cancelUpdateDownload()
+        _updateDownloadError.value = null
         _pendingUpdate.value = null
     }
 

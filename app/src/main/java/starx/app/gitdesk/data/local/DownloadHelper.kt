@@ -11,9 +11,12 @@ import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 
 object DownloadProxyHelper {
     const val DEFAULT_PROXY_URL = "https://gh.dpik.top/"
@@ -52,34 +55,67 @@ object DownloadProxyHelper {
     }
 }
 
+suspend fun copyStreamWithProgress(
+    input: InputStream,
+    output: OutputStream,
+    totalBytes: Long,
+    onProgress: (bytesRead: Long, totalBytes: Long) -> Unit
+) {
+    val buffer = ByteArray(16 * 1024)
+    var readTotal = 0L
+    var lastReport = 0L
+    onProgress(0L, totalBytes)
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        val n = input.read(buffer)
+        if (n < 0) break
+        if (n > 0) {
+            output.write(buffer, 0, n)
+            readTotal += n
+            if (readTotal - lastReport >= 64 * 1024 || (totalBytes > 0 && readTotal >= totalBytes)) {
+                lastReport = readTotal
+                onProgress(readTotal, totalBytes)
+            }
+        }
+    }
+    output.flush()
+    onProgress(readTotal, totalBytes)
+}
+
 object DownloadFileWriter {
 
-    fun saveStream(
+    suspend fun saveStream(
         context: Context,
         inputStream: InputStream,
         fileName: String,
         mimeType: String,
-        config: UiCustomizationConfig
+        config: UiCustomizationConfig,
+        totalBytes: Long = -1L,
+        onProgress: (bytesRead: Long, totalBytes: Long) -> Unit = { _, _ -> }
     ): String {
         val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val customTreeUriStr = config.downloadDirUri.trim()
 
         // 1. Try user-selected SAF directory first if configured
         if (customTreeUriStr.isNotBlank()) {
-            val savedCustom = runCatching {
+            val customUri = runCatching {
                 val treeUri = Uri.parse(customTreeUriStr)
-                val parentDoc = DocumentFile.fromTreeUri(context, treeUri)
-                    ?: error("无法访问自定义下载目录")
+                val parentDoc = DocumentFile.fromTreeUri(context, treeUri) ?: return@runCatching null
                 parentDoc.findFile(safeName)?.delete()
-                val targetDoc = parentDoc.createFile(mimeType, safeName)
-                    ?: error("无法在自定义目录创建文件")
-                context.contentResolver.openOutputStream(targetDoc.uri)?.use { out ->
-                    inputStream.use { it.copyTo(out) }
-                } ?: error("无法写入自定义目录文件")
-                val dirLabel = config.downloadDirDisplayName.ifBlank { "自定义目录" }
-                "$dirLabel/$safeName"
+                parentDoc.createFile(mimeType, safeName)
             }.getOrNull()
-            if (savedCustom != null) return savedCustom
+            if (customUri != null) {
+                try {
+                    context.contentResolver.openOutputStream(customUri.uri)?.use { out ->
+                        inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, onProgress) }
+                    } ?: throw IllegalStateException("无法写入自定义目录文件")
+                    val dirLabel = config.downloadDirDisplayName.ifBlank { "自定义目录" }
+                    return "$dirLabel/$safeName"
+                } catch (e: Exception) {
+                    runCatching { customUri.delete() }
+                    throw e
+                }
+            }
         }
 
         // 2. Fallback / Default: Download/GitDesk
@@ -95,7 +131,7 @@ object DownloadFileWriter {
                 ?: throw IllegalStateException("无法创建系统下载文件")
             try {
                 resolver.openOutputStream(uri)?.use { out ->
-                    inputStream.use { it.copyTo(out) }
+                    inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, onProgress) }
                 } ?: throw IllegalStateException("无法写入下载文件")
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
@@ -110,8 +146,13 @@ object DownloadFileWriter {
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
             if (!dir.exists()) dir.mkdirs()
             val outFile = File(dir, safeName)
-            outFile.outputStream().use { out ->
-                inputStream.use { it.copyTo(out) }
+            try {
+                outFile.outputStream().use { out ->
+                    inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, onProgress) }
+                }
+            } catch (e: Exception) {
+                runCatching { outFile.delete() }
+                throw e
             }
             "Download/GitDesk/$safeName"
         }
@@ -121,13 +162,6 @@ object DownloadFileWriter {
 object ApkInstallerHelper {
     private const val APK_MIME = "application/vnd.android.package-archive"
 
-    /**
-     * Launch APK installation respecting the user's default installer app (system or third-party
-     * such as InstallerX / Shizuku installer), with explicit URI permission grants and multi-step
-     * fallback strategies.
-     *
-     * Returns null on success, or an actionable error message if all strategies fail.
-     */
     fun installApk(context: Context, apkFile: File): String? {
         val contentUri = runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
@@ -143,18 +177,14 @@ object ApkInstallerHelper {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
-        // Explicitly grant FileProvider read permission to all matched installer packages
-        // (essential for third-party default installers like InstallerX / Shizuku on Android 11+)
         grantUriToHandlers(context, viewIntent, contentUri)
 
-        // Strategy 1: Launch user's default installer directly via ACTION_VIEW
         val primaryLaunched = runCatching {
             context.startActivity(viewIntent)
             true
         }.getOrDefault(false)
         if (primaryLaunched) return null
 
-        // Strategy 2: Fallback to system chooser so user can pick any installed package installer
         val chooserLaunched = runCatching {
             val chooser = Intent.createChooser(viewIntent, "选择应用安装器").apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -165,7 +195,6 @@ object ApkInstallerHelper {
         }.getOrDefault(false)
         if (chooserLaunched) return null
 
-        // Strategy 3: Fallback to legacy ACTION_INSTALL_PACKAGE
         @Suppress("DEPRECATION")
         val legacyLaunched = runCatching {
             val legacyIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
