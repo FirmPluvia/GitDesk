@@ -146,4 +146,8 @@ interface GitHubRepository {
     suspend fun submitPullRequestReview(owner: String, repo: String, pullNumber: Int, event: String, body: String): Result<Unit>
     suspend fun listRepoLabels(owner: String, repo: String): Result<List<String>>
     suspend fun updateIssueLabelsAndAssignees(owner: String, repo: String, number: Int, labels: List<String>, assignees: List<String>): Result<Unit>
+
+    // Full Job Logs & Source ZIP
+    suspend fun getWorkflowJobFullLog(owner: String, repo: String, jobId: Long): Result<String>
+    suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String): Result<String>
 }

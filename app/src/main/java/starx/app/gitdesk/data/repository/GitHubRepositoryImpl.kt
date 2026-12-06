@@ -1504,6 +1504,69 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
+
+    override suspend fun getWorkflowJobFullLog(owner: String, repo: String, jobId: Long): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val resp = apiService.getJobLogs(owner, repo, jobId)
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException(parseError(resp, "获取 Job 全文日志失败"))
+                }
+                val raw = resp.body()?.string().orEmpty()
+                val cleaned = raw.replace(Regex("\u001B\[[;\d]*[ -/]*[@-~]"), "")
+                val lines = cleaned.lines()
+                if (lines.size > 3000) {
+                    "（日志共 ${lines.size} 行，仅展示最后 3000 行）\n" + lines.takeLast(3000).joinToString("\n")
+                } else {
+                    cleaned.ifBlank { "该 Job 暂无日志输出" }
+                }
+            }
+        }
+
+    override suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val resp = apiService.downloadRepoZipball(owner, repo, branch)
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException(parseError(resp, "下载源码 ZIP 失败"))
+                }
+                val body = resp.body() ?: throw IllegalStateException("源码 ZIP 响应为空")
+                val safeName = "${repo}-${branch}".replace(Regex("[^a-zA-Z0-9._-]"), "_") + ".zip"
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+                        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GitDesk")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("无法创建系统下载文件")
+                    try {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            body.byteStream().use { input -> input.copyTo(out) }
+                        } ?: throw IllegalStateException("无法写入下载文件")
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                    } catch (e: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw e
+                    }
+                    "Download/GitDesk/$safeName"
+                } else {
+                    @Suppress("DEPRECATION")
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
+                    if (!dir.exists()) dir.mkdirs()
+                    val outFile = File(dir, safeName)
+                    outFile.outputStream().use { out ->
+                        body.byteStream().use { input -> input.copyTo(out) }
+                    }
+                    "Download/GitDesk/$safeName"
+                }
+            }
+        }
+
     private fun isBinaryExtension(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
         return ext in setOf("png", "jpg", "jpeg", "gif", "webp", "ico", "pdf", "zip", "jar", "apk", "so", "ttf", "otf", "woff2", "mp4", "mp3", "exe", "bin", "class", "dex")

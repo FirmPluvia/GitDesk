@@ -684,4 +684,13 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Query("per_page") perPage: Int = 100
     ): Response<List<IssueLabelDto>>
+
+    // --- Repo Source Zipball ---
+    @Streaming
+    @GET("repos/{owner}/{repo}/zipball/{ref}")
+    suspend fun downloadRepoZipball(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("ref", encoded = true) ref: String
+    ): Response<ResponseBody>
 }

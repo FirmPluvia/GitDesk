@@ -2,6 +2,7 @@ package starx.app.gitdesk.ui.screen.repos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.GitHubNotification
 import starx.app.gitdesk.domain.model.GitHubRepo
@@ -59,7 +60,8 @@ data class ReposUiState(
 @HiltViewModel
 class ReposViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val offlineCacheStorage: OfflineCacheStorage
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReposUiState())
@@ -69,6 +71,18 @@ class ReposViewModel @Inject constructor(
         viewModelScope.launch {
             authRepository.activeAccount.collect { account ->
                 if (account != null) {
+                    val cachedMy = offlineCacheStorage.loadRepos("my_${account.id}")
+                    val cachedStarred = offlineCacheStorage.loadRepos("starred_${account.id}")
+                    if (cachedMy.isNotEmpty() || cachedStarred.isNotEmpty()) {
+                        _uiState.update { st ->
+                            val activeList = if (st.listScope == RepoListScope.MY_REPOS) cachedMy else cachedStarred
+                            st.copy(
+                                repos = cachedMy,
+                                starredRepos = cachedStarred,
+                                filteredRepos = applyFilters(activeList, st.searchQuery, st.selectedFilter)
+                            )
+                        }
+                    }
                     loadRepos()
                     loadNotifications(includeRead = false)
                 } else {
@@ -154,6 +168,9 @@ class ReposViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             gitHubRepository.listRepositories(page = 1, perPage = 100).fold(
                 onSuccess = { list ->
+                    authRepository.activeAccount.value?.let { acc ->
+                        offlineCacheStorage.saveRepos("my_${acc.id}", list)
+                    }
                     _uiState.update { state ->
                         val activeList = if (state.listScope == RepoListScope.MY_REPOS) list else state.starredRepos
                         state.copy(
@@ -179,6 +196,9 @@ class ReposViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             gitHubRepository.listStarredRepositories(page = 1, perPage = 100).fold(
                 onSuccess = { list ->
+                    authRepository.activeAccount.value?.let { acc ->
+                        offlineCacheStorage.saveRepos("starred_${acc.id}", list)
+                    }
                     _uiState.update { state ->
                         val activeList = if (state.listScope == RepoListScope.STARRED) list else state.repos
                         state.copy(

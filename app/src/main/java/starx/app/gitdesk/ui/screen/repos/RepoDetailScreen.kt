@@ -363,7 +363,9 @@ fun RepoDetailScreen(
                         onOpenCommunity = { tabIdx ->
                             viewModel.loadCommunity()
                             communityInitialTab = tabIdx
-                        }
+                        },
+                        isDownloadingSourceZip = state.isDownloadingSourceZip,
+                        onDownloadSourceZip = viewModel::downloadSourceZip
                     )
                     RepoTabId.COMMITS -> CommitsTabContent(
                         commits = state.commits,
@@ -439,7 +441,9 @@ fun RepoDetailScreen(
                             onOpenCommunity = { tabIdx ->
                                 viewModel.loadCommunity()
                                 communityInitialTab = tabIdx
-                            }
+                            },
+                            isDownloadingSourceZip = state.isDownloadingSourceZip,
+                            onDownloadSourceZip = viewModel::downloadSourceZip
                         )
                         RepoTabId.COMMITS -> CommitsTabContent(
                             commits = state.commits,
@@ -721,9 +725,71 @@ fun RepoDetailScreen(
             actionMessage = state.actionMessage,
             errorMessage = state.errorMessage,
             onDownloadArtifact = viewModel::downloadArtifact,
+            onOpenFullLog = viewModel::openJobFullLog,
             onRerun = { viewModel.rerunWorkflow(run.id) },
             onCancel = { viewModel.cancelWorkflow(run.id) },
             onDismiss = viewModel::dismissRunDetail
+        )
+    }
+
+    if (state.viewingJobLogTitle != null) {
+        val clipboard = LocalClipboardManager.current
+        var logQuery by remember(state.viewingJobLogTitle) { mutableStateOf("") }
+        val filteredLog = remember(state.viewingJobFullLog, logQuery) {
+            val full = state.viewingJobFullLog.orEmpty()
+            val q = logQuery.trim()
+            if (q.isEmpty()) full
+            else full.lines().filter { it.contains(q, ignoreCase = true) }.joinToString("\n")
+        }
+        AlertDialog(
+            onDismissRequest = viewModel::closeJobFullLog,
+            title = { Text("Job 全文日志: ${state.viewingJobLogTitle}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = logQuery,
+                        onValueChange = { logQuery = it },
+                        placeholder = { Text("过滤日志关键词（如 error / warning）…") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (state.isLoadingJobFullLog) {
+                        Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(360.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                                .verticalScroll(rememberScrollState())
+                                .horizontalScroll(rememberScrollState())
+                                .padding(8.dp)
+                        ) {
+                            Text(
+                                text = filteredLog.ifBlank { "无匹配日志行" },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    lineHeight = 16.sp
+                                )
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { clipboard.setText(AnnotatedString(filteredLog)) },
+                    enabled = !state.isLoadingJobFullLog && filteredLog.isNotBlank()
+                ) {
+                    Text("复制日志")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::closeJobFullLog) { Text("关闭") }
+            }
         )
     }
 }
@@ -736,7 +802,9 @@ private fun OverviewTabContent(
     isLoading: Boolean,
     onOpenCode: () -> Unit,
     onSelectTab: (RepoTabId) -> Unit,
-    onOpenCommunity: (Int) -> Unit
+    onOpenCommunity: (Int) -> Unit,
+    isDownloadingSourceZip: Boolean,
+    onDownloadSourceZip: () -> Unit
 ) {
     val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
         uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
@@ -754,12 +822,26 @@ private fun OverviewTabContent(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             AssistChip(onClick = { onOpenCommunity(0) }, label = { Text("贡献者") })
             AssistChip(onClick = { onOpenCommunity(1) }, label = { Text("Stargazers") })
             AssistChip(onClick = { onOpenCommunity(2) }, label = { Text("Forks") })
+            AssistChip(
+                onClick = onDownloadSourceZip,
+                enabled = !isDownloadingSourceZip,
+                leadingIcon = {
+                    if (isDownloadingSourceZip) {
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                },
+                label = { Text(if (isDownloadingSourceZip) "下载中…" else "源码 ZIP") }
+            )
         }
 
         if (visibleItems.isNotEmpty()) {
@@ -1782,6 +1864,7 @@ private fun WorkflowRunDetailSheet(
     actionMessage: String?,
     errorMessage: String?,
     onDownloadArtifact: (starx.app.gitdesk.domain.model.RepoWorkflowArtifact) -> Unit,
+    onOpenFullLog: (starx.app.gitdesk.domain.model.RepoWorkflowJob) -> Unit,
     onRerun: () -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit
@@ -1854,10 +1937,19 @@ private fun WorkflowRunDetailSheet(
                 jobs.forEach { job ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RunStatusIcon(job.status, job.conclusion)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(job.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    RunStatusIcon(job.status, job.conclusion)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(job.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                TextButton(onClick = { onOpenFullLog(job) }) {
+                                    Text("全文日志", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                             job.steps.forEach { step ->
                                 val stepFailed = step.status == "completed" && step.conclusion != "success" && step.conclusion != "skipped"

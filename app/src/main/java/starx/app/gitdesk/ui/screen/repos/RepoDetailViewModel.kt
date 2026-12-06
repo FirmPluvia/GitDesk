@@ -4,6 +4,7 @@ import android.net.Uri
 import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
@@ -87,6 +88,10 @@ data class RepoDetailUiState(
     val selectedRunArtifacts: List<RepoWorkflowArtifact> = emptyList(),
     val isLoadingJobs: Boolean = false,
     val downloadingArtifactId: Long? = null,
+    val viewingJobLogTitle: String? = null,
+    val viewingJobFullLog: String? = null,
+    val isLoadingJobFullLog: Boolean = false,
+    val isDownloadingSourceZip: Boolean = false,
     // Releases
     val releases: List<RepoRelease> = emptyList(),
     val isLoadingReleases: Boolean = false,
@@ -100,7 +105,8 @@ data class RepoDetailUiState(
 @HiltViewModel
 class RepoDetailViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
-    private val uiPreferencesStorage: UiPreferencesStorage
+    private val uiPreferencesStorage: UiPreferencesStorage,
+    private val offlineCacheStorage: OfflineCacheStorage
 ) : ViewModel() {
 
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
@@ -188,15 +194,24 @@ class RepoDetailViewModel @Inject constructor(
 
     private fun loadOverview(repo: GitHubRepo, branch: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingOverview = true) }
+            val cachedReadme = offlineCacheStorage.loadReadme(repo.ownerLogin, repo.name, branch)
+            _uiState.update {
+                it.copy(
+                    readmeText = cachedReadme ?: it.readmeText,
+                    isLoadingOverview = cachedReadme == null
+                )
+            }
             val branches = gitHubRepository.listBranches(repo.ownerLogin, repo.name).getOrDefault(emptyList())
             val starred = gitHubRepository.isStarred(repo.ownerLogin, repo.name)
             val readme = gitHubRepository.getReadmeText(repo.ownerLogin, repo.name, branch).getOrNull()
+            if (!readme.isNullOrBlank()) {
+                offlineCacheStorage.saveReadme(repo.ownerLogin, repo.name, branch, readme)
+            }
             _uiState.update {
                 it.copy(
                     branches = branches,
                     isStarred = starred,
-                    readmeText = readme,
+                    readmeText = readme ?: cachedReadme,
                     isLoadingOverview = false
                 )
             }
@@ -830,6 +845,56 @@ class RepoDetailViewModel @Inject constructor(
                 },
                 onFailure = { e ->
                     _uiState.update { it.copy(errorMessage = e.message ?: "更新标签与指派人失败") }
+                }
+            )
+        }
+    }
+
+    fun openJobFullLog(job: RepoWorkflowJob) {
+        val repo = _uiState.value.repo ?: return
+        _uiState.update {
+            it.copy(
+                viewingJobLogTitle = job.name,
+                viewingJobFullLog = null,
+                isLoadingJobFullLog = true
+            )
+        }
+        viewModelScope.launch {
+            gitHubRepository.getWorkflowJobFullLog(repo.ownerLogin, repo.name, job.id).fold(
+                onSuccess = { text ->
+                    _uiState.update { it.copy(viewingJobFullLog = text, isLoadingJobFullLog = false) }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            viewingJobFullLog = "读取日志失败: ${e.message ?: "未知错误"}",
+                            isLoadingJobFullLog = false
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun closeJobFullLog() {
+        _uiState.update { it.copy(viewingJobLogTitle = null, viewingJobFullLog = null, isLoadingJobFullLog = false) }
+    }
+
+    fun downloadSourceZip() {
+        val repo = _uiState.value.repo ?: return
+        val branch = _uiState.value.activeBranch
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDownloadingSourceZip = true, errorMessage = null, actionMessage = null) }
+            gitHubRepository.downloadRepoSourceZip(repo.ownerLogin, repo.name, branch).fold(
+                onSuccess = { savedPath ->
+                    _uiState.update {
+                        it.copy(isDownloadingSourceZip = false, actionMessage = "源码已下载至 $savedPath")
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(isDownloadingSourceZip = false, errorMessage = e.message ?: "下载源码 ZIP 失败")
+                    }
                 }
             )
         }
