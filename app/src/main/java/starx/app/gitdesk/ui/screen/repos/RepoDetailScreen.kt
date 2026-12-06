@@ -2,6 +2,10 @@ package starx.app.gitdesk.ui.screen.repos
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.FileProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,7 +43,9 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Error
@@ -357,7 +363,10 @@ fun RepoDetailScreen(
                     RepoTabId.RELEASES -> ReleasesTabContent(
                         state = state,
                         onOpenCreate = { showCreateReleaseDialog = true },
-                        onEditRelease = { editingRelease = it }
+                        onEditRelease = { editingRelease = it },
+                        onUploadAsset = viewModel::uploadReleaseAsset,
+                        onDeleteAsset = viewModel::deleteReleaseAsset,
+                        onDownloadAsset = viewModel::downloadReleaseAsset
                     )
                 }
             } else {
@@ -417,7 +426,10 @@ fun RepoDetailScreen(
                         RepoTabId.RELEASES -> ReleasesTabContent(
                             state = state,
                             onOpenCreate = { showCreateReleaseDialog = true },
-                            onEditRelease = { editingRelease = it }
+                            onEditRelease = { editingRelease = it },
+                            onUploadAsset = viewModel::uploadReleaseAsset,
+                            onDeleteAsset = viewModel::deleteReleaseAsset,
+                            onDownloadAsset = viewModel::downloadReleaseAsset
                         )
                     }
                 }
@@ -980,9 +992,33 @@ private fun RunStatusIcon(status: String, conclusion: String?) {
 private fun ReleasesTabContent(
     state: RepoDetailUiState,
     onOpenCreate: () -> Unit,
-    onEditRelease: (RepoRelease) -> Unit
+    onEditRelease: (RepoRelease) -> Unit,
+    onUploadAsset: (releaseId: Long, uri: Uri, fileName: String, mimeType: String) -> Unit,
+    onDeleteAsset: (assetId: Long, assetName: String) -> Unit,
+    onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
+    var pendingUploadReleaseId by remember { mutableStateOf<Long?>(null) }
+    var deletingAsset by remember { mutableStateOf<starx.app.gitdesk.domain.model.RepoReleaseAsset?>(null) }
+
+    val assetPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val relId = pendingUploadReleaseId
+        if (uri != null && relId != null) {
+            var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "asset.bin"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) displayName = c.getString(idx) ?: displayName
+                }
+            }
+            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            onUploadAsset(relId, uri, displayName, mime)
+        }
+        pendingUploadReleaseId = null
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -1006,7 +1042,7 @@ private fun ReleasesTabContent(
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(state.releases, key = { it.id }) { rel ->
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1020,6 +1056,19 @@ private fun ReleasesTabContent(
                                     Text(rel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     AssistChip(onClick = {}, label = { Text(rel.tagName) })
                                 }
+                                IconButton(
+                                    onClick = {
+                                        pendingUploadReleaseId = rel.id
+                                        assetPicker.launch(arrayOf("*/*"))
+                                    },
+                                    enabled = state.uploadingReleaseId == null
+                                ) {
+                                    if (state.uploadingReleaseId == rel.id) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Default.Upload, contentDescription = "上传附件", modifier = Modifier.size(18.dp))
+                                    }
+                                }
                                 IconButton(onClick = { onEditRelease(rel) }) {
                                     Icon(Icons.Default.Edit, contentDescription = "编辑 Release", modifier = Modifier.size(18.dp))
                                 }
@@ -1028,15 +1077,57 @@ private fun ReleasesTabContent(
                                 MarkdownText(markdown = rel.body, modifier = Modifier.fillMaxWidth())
                             }
                             rel.assets.forEach { asset ->
-                                OutlinedButton(
-                                    onClick = {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(asset.downloadUrl)))
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
+                                val isApk = asset.name.endsWith(".apk", ignoreCase = true)
+                                val isDownloading = state.downloadingAssetId == asset.id
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("${asset.name} (${formatBytes(asset.sizeBytes)})", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    OutlinedButton(
+                                        onClick = {
+                                            onDownloadAsset(asset) { apkFile ->
+                                                runCatching {
+                                                    val contentUri = FileProvider.getUriForFile(
+                                                        context,
+                                                        "${context.packageName}.fileprovider",
+                                                        apkFile
+                                                    )
+                                                    val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                        setDataAndType(contentUri, "application/vnd.android.package-archive")
+                                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    }
+                                                    context.startActivity(installIntent)
+                                                }
+                                            }
+                                        },
+                                        enabled = state.downloadingAssetId == null,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        if (isDownloading) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        }
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = if (isDownloading) "下载中…" else "${if (isApk) "安装 " else ""}${asset.name} (${formatBytes(asset.sizeBytes)})",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { deletingAsset = asset },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = "删除附件",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1044,6 +1135,27 @@ private fun ReleasesTabContent(
                 }
             }
         }
+    }
+
+    if (deletingAsset != null) {
+        val target = deletingAsset!!
+        AlertDialog(
+            onDismissRequest = { deletingAsset = null },
+            title = { Text("删除 Release 附件") },
+            text = { Text("确认删除附件「${target.name}」吗？") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteAsset(target.id, target.name)
+                        deletingAsset = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("删除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingAsset = null }) { Text("取消") }
+            }
+        )
     }
 }
 

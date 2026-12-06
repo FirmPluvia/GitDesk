@@ -28,6 +28,7 @@ class AuthInterceptor @Inject constructor(
 
         val targetBaseUrl = baseUrlStr.toHttpUrlOrNull()
         val isGitHubApiHost = original.url.host == "api.github.com" ||
+            original.url.host == "uploads.github.com" ||
             (targetBaseUrl != null && original.url.host == targetBaseUrl.host)
 
         val newUrl = if (targetBaseUrl != null && original.url.host == "api.github.com") {

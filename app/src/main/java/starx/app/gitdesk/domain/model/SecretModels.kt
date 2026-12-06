@@ -31,3 +31,9 @@ data class SecretMappingPreview(
     val keyPasswordName: String = "KEY_PASSWORD",
     val detectedPrefixes: List<String> = emptyList()
 )
+
+data class RepoVariable(
+    val name: String,
+    val value: String,
+    val updatedAt: String
+)

@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import android.net.Uri
+import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.UiPreferencesStorage
@@ -12,6 +14,7 @@ import starx.app.gitdesk.domain.model.RepoCommitSummary
 import starx.app.gitdesk.domain.model.RepoIssue
 import starx.app.gitdesk.domain.model.RepoPullRequest
 import starx.app.gitdesk.domain.model.RepoRelease
+import starx.app.gitdesk.domain.model.RepoReleaseAsset
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.RepoTag
 import starx.app.gitdesk.domain.model.RepoWorkflow
@@ -70,6 +73,8 @@ data class RepoDetailUiState(
     // Releases
     val releases: List<RepoRelease> = emptyList(),
     val isLoadingReleases: Boolean = false,
+    val uploadingReleaseId: Long? = null,
+    val downloadingAssetId: Long? = null,
     // Global feedback
     val actionMessage: String? = null,
     val errorMessage: String? = null
@@ -607,6 +612,63 @@ class RepoDetailViewModel @Inject constructor(
                     _uiState.update { it.copy(isSyncingFork = false, errorMessage = e.message ?: "同步上游失败") }
                 }
             )
+        }
+    }
+
+    fun uploadReleaseAsset(releaseId: Long, fileUri: Uri, fileName: String, mimeType: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(uploadingReleaseId = releaseId, errorMessage = null, actionMessage = null) }
+            gitHubRepository.uploadReleaseAsset(repo.ownerLogin, repo.name, releaseId, fileUri, fileName, mimeType).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(uploadingReleaseId = null, actionMessage = "已上传附件 $fileName") }
+                    loadReleases()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(uploadingReleaseId = null, errorMessage = e.message ?: "上传附件失败") }
+                }
+            )
+        }
+    }
+
+    fun deleteReleaseAsset(assetId: Long, assetName: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.deleteReleaseAsset(repo.ownerLogin, repo.name, assetId).fold(
+                onSuccess = {
+                    _uiState.update { it.copy(actionMessage = "已删除附件 $assetName") }
+                    loadReleases()
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(errorMessage = e.message ?: "删除附件失败") }
+                }
+            )
+        }
+    }
+
+    fun downloadReleaseAsset(asset: RepoReleaseAsset, onApkReadyToInstall: (File) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(downloadingAssetId = asset.id, errorMessage = null, actionMessage = null) }
+            if (asset.name.endsWith(".apk", ignoreCase = true)) {
+                gitHubRepository.downloadReleaseApkToCache(asset.downloadUrl, asset.name).fold(
+                    onSuccess = { apkFile ->
+                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "APK 下载完成，正在调起安装…") }
+                        onApkReadyToInstall(apkFile)
+                    },
+                    onFailure = { e ->
+                        _uiState.update { it.copy(downloadingAssetId = null, errorMessage = e.message ?: "下载 APK 失败") }
+                    }
+                )
+            } else {
+                gitHubRepository.downloadReleaseAssetToDownloads(asset.downloadUrl, asset.name).fold(
+                    onSuccess = { savedPath ->
+                        _uiState.update { it.copy(downloadingAssetId = null, actionMessage = "已下载附件至 $savedPath") }
+                    },
+                    onFailure = { e ->
+                        _uiState.update { it.copy(downloadingAssetId = null, errorMessage = e.message ?: "下载附件失败") }
+                    }
+                )
+            }
         }
     }
 }

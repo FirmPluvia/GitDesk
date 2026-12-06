@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Key
@@ -37,6 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,11 +55,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.domain.model.RepoSecret
+import starx.app.gitdesk.domain.model.RepoVariable
 import starx.app.gitdesk.ui.screen.settings.SecretTemplatesSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,6 +79,11 @@ fun RepoSecretsSheet(
     var editingSecretName by remember { mutableStateOf<String?>(null) }
     var showCreateSecretDialog by remember { mutableStateOf(false) }
     var deletingSecret by remember { mutableStateOf<RepoSecret?>(null) }
+    var showVariablesTab by remember { mutableStateOf(false) }
+    var showCreateVarDialog by remember { mutableStateOf(false) }
+    var editingVariable by remember { mutableStateOf<RepoVariable?>(null) }
+    var deletingVariable by remember { mutableStateOf<RepoVariable?>(null) }
+    val clipboard = LocalClipboardManager.current
 
     val existingNames = remember(state.secrets) { state.secrets.map { it.name }.toSet() }
 
@@ -89,7 +101,7 @@ fun RepoSecretsSheet(
                 title = {
                     Column {
                         Text(
-                            text = "Actions Secrets",
+                            text = "Secrets & Variables",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -108,8 +120,10 @@ fun RepoSecretsSheet(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showCreateSecretDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "新建 Secret")
+                    IconButton(onClick = {
+                        if (showVariablesTab) showCreateVarDialog = true else showCreateSecretDialog = true
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = if (showVariablesTab) "新建 Variable" else "新建 Secret")
                     }
                     IconButton(onClick = viewModel::refresh) {
                         Icon(Icons.Default.Refresh, contentDescription = "刷新")
@@ -121,6 +135,82 @@ fun RepoSecretsSheet(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                SegmentedButton(
+                    selected = !showVariablesTab,
+                    onClick = { showVariablesTab = false },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2)
+                ) {
+                    Text("Secrets (${state.secrets.size})")
+                }
+                SegmentedButton(
+                    selected = showVariablesTab,
+                    onClick = { showVariablesTab = true },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2)
+                ) {
+                    Text("Variables (${state.variables.size})")
+                }
+            }
+
+            if (showVariablesTab) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (state.errorMessage != null) {
+                        item { Text(state.errorMessage!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (state.statusMessage != null) {
+                        item { Text(state.statusMessage!!, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium) }
+                    }
+                    if (state.variables.isEmpty()) {
+                        item {
+                            Text(
+                                text = "该仓库暂无 Actions Variables（明文环境变量），可点击右上角 + 新建。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(state.variables, key = { it.name }) { variable ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(variable.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = variable.value,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(onClick = { clipboard.setText(AnnotatedString(variable.value)) }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "复制值", modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(onClick = { editingVariable = variable }) {
+                                        Icon(Icons.Default.Edit, contentDescription = "编辑", modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(onClick = { deletingVariable = variable }) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item { Spacer(modifier = Modifier.height(24.dp)) }
+                }
+            } else
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -433,6 +523,77 @@ fun RepoSecretsSheet(
                 TextButton(onClick = { deletingSecret = null }) {
                     Text("取消")
                 }
+            }
+        )
+    }
+
+    if (showCreateVarDialog || editingVariable != null) {
+        val isEdit = editingVariable != null
+        var varName by remember(editingVariable?.name) { mutableStateOf(editingVariable?.name ?: "") }
+        var varVal by remember(editingVariable?.name) { mutableStateOf(editingVariable?.value ?: "") }
+
+        AlertDialog(
+            onDismissRequest = {
+                showCreateVarDialog = false
+                editingVariable = null
+            },
+            title = { Text(if (isEdit) "编辑 Variable: ${editingVariable?.name}" else "新建 Actions Variable") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = varName,
+                        onValueChange = { varName = it.uppercase().replace(" ", "_") },
+                        label = { Text("变量名称 (Name)") },
+                        enabled = !isEdit,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = varVal,
+                        onValueChange = { varVal = it },
+                        label = { Text("变量值 (Value)") },
+                        minLines = 2,
+                        maxLines = 5,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.upsertVariable(varName, varVal, isEdit)
+                        showCreateVarDialog = false
+                        editingVariable = null
+                    },
+                    enabled = varName.isNotBlank()
+                ) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showCreateVarDialog = false
+                    editingVariable = null
+                }) { Text("取消") }
+            }
+        )
+    }
+
+    if (deletingVariable != null) {
+        val target = deletingVariable!!
+        AlertDialog(
+            onDismissRequest = { deletingVariable = null },
+            title = { Text("删除 Variable") },
+            text = { Text("确认删除环境变量「${target.name}」吗？") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteVariable(target.name)
+                        deletingVariable = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("删除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingVariable = null }) { Text("取消") }
             }
         )
     }

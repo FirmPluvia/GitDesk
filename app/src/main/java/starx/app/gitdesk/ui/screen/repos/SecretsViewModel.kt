@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.SecretTemplateStorage
 import starx.app.gitdesk.domain.model.RepoSecret
+import starx.app.gitdesk.domain.model.RepoVariable
 import starx.app.gitdesk.domain.model.SecretMappingPreview
 import starx.app.gitdesk.domain.model.SigningSecretTemplate
 import starx.app.gitdesk.domain.repository.GitHubRepository
@@ -19,6 +20,7 @@ data class SecretsUiState(
     val owner: String = "",
     val repoName: String = "",
     val secrets: List<RepoSecret> = emptyList(),
+    val variables: List<RepoVariable> = emptyList(),
     val isLoading: Boolean = false,
     val isSubmitting: Boolean = false,
     val selectedTemplateId: String? = null,
@@ -56,12 +58,14 @@ class SecretsViewModel @Inject constructor(
             selectedTemplateId = defaultTplId
         )
         loadSecrets(owner, repoName)
+        loadVariables(owner, repoName)
     }
 
     fun refresh() {
         val s = _uiState.value
         if (s.owner.isBlank() || s.repoName.isBlank()) return
         loadSecrets(s.owner, s.repoName)
+        loadVariables(s.owner, s.repoName)
     }
 
     private fun loadSecrets(owner: String, repoName: String) {
@@ -231,5 +235,52 @@ class SecretsViewModel @Inject constructor(
 
     fun deleteTemplate(id: String) {
         secretTemplateStorage.deleteTemplate(id)
+    }
+
+    private fun loadVariables(owner: String, repoName: String) {
+        viewModelScope.launch {
+            gitHubRepository.listRepoVariables(owner, repoName)
+                .onSuccess { list ->
+                    _uiState.update { it.copy(variables = list) }
+                }
+        }
+    }
+
+    fun upsertVariable(name: String, value: String, isEdit: Boolean) {
+        val s = _uiState.value
+        val trimmed = name.trim()
+        if (trimmed.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Variable 名称不能为空") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, statusMessage = null, errorMessage = null) }
+            val result = if (isEdit) {
+                gitHubRepository.updateRepoVariable(s.owner, s.repoName, trimmed, value)
+            } else {
+                gitHubRepository.createRepoVariable(s.owner, s.repoName, trimmed, value)
+            }
+            result.onSuccess {
+                _uiState.update { it.copy(isSubmitting = false, statusMessage = "已保存 Variable: $trimmed") }
+                loadVariables(s.owner, s.repoName)
+            }.onFailure { err ->
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = err.message ?: "保存 Variable 失败") }
+            }
+        }
+    }
+
+    fun deleteVariable(name: String) {
+        val s = _uiState.value
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, statusMessage = null, errorMessage = null) }
+            gitHubRepository.deleteRepoVariable(s.owner, s.repoName, name)
+                .onSuccess {
+                    _uiState.update { it.copy(isSubmitting = false, statusMessage = "已删除 Variable: $name") }
+                    loadVariables(s.owner, s.repoName)
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isSubmitting = false, errorMessage = err.message ?: "删除 Variable 失败") }
+                }
+        }
     }
 }

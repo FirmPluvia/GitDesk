@@ -2,6 +2,10 @@ package starx.app.gitdesk.data.repository
 
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.URLEncoder
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -13,6 +17,7 @@ import java.io.File
 import starx.app.gitdesk.data.local.SecretEncryptionHelper
 import starx.app.gitdesk.data.remote.GitHubApiService
 import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
+import starx.app.gitdesk.data.remote.dto.UpsertRepoVariableRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateIssueRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateRefRequestDto
@@ -51,6 +56,7 @@ import starx.app.gitdesk.domain.model.RepoIssue
 import starx.app.gitdesk.domain.model.RepoPullRequest
 import starx.app.gitdesk.domain.model.RepoRelease
 import starx.app.gitdesk.domain.model.RepoSecret
+import starx.app.gitdesk.domain.model.RepoVariable
 import starx.app.gitdesk.domain.model.RepoReleaseAsset
 import starx.app.gitdesk.domain.model.RepoTreeItem
 import starx.app.gitdesk.domain.model.RepoWorkflow
@@ -1094,6 +1100,149 @@ class GitHubRepositoryImpl @Inject constructor(
         val ext = name.substringAfterLast('.', "").lowercase()
         return ext in setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "ico")
     }
+
+
+    override suspend fun listRepoVariables(owner: String, repo: String): Result<List<RepoVariable>> {
+        return runCatching {
+            val resp = apiService.listRepoVariables(owner, repo)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "获取 Variables 列表失败"))
+            }
+            resp.body()?.variables.orEmpty().map { dto ->
+                RepoVariable(name = dto.name, value = dto.value, updatedAt = dto.updatedAt)
+            }
+        }
+    }
+
+    override suspend fun createRepoVariable(owner: String, repo: String, name: String, value: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.createRepoVariable(
+                owner = owner,
+                repo = repo,
+                body = UpsertRepoVariableRequestDto(name = name.trim(), value = value)
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "创建 Variable 失败"))
+            }
+        }
+    }
+
+    override suspend fun updateRepoVariable(owner: String, repo: String, name: String, value: String): Result<Unit> {
+        return runCatching {
+            val trimmed = name.trim()
+            val resp = apiService.updateRepoVariable(
+                owner = owner,
+                repo = repo,
+                name = trimmed,
+                body = UpsertRepoVariableRequestDto(name = trimmed, value = value)
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "更新 Variable 失败"))
+            }
+        }
+    }
+
+    override suspend fun deleteRepoVariable(owner: String, repo: String, name: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteRepoVariable(owner, repo, name.trim())
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除 Variable 失败"))
+            }
+        }
+    }
+
+    override suspend fun uploadReleaseAsset(
+        owner: String,
+        repo: String,
+        releaseId: Long,
+        fileUri: Uri,
+        fileName: String,
+        mimeType: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = context.contentResolver.openInputStream(fileUri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("无法读取所选文件")
+            val encodedName = URLEncoder.encode(fileName, "UTF-8").replace("+", "%20")
+            val uploadUrl = "https://uploads.github.com/repos/$owner/$repo/releases/$releaseId/assets?name=$encodedName"
+            val effectiveMime = mimeType.ifBlank { "application/octet-stream" }
+            val body = bytes.toRequestBody(effectiveMime.toMediaTypeOrNull())
+            val resp = apiService.uploadReleaseAsset(uploadUrl, effectiveMime, body)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "上传 Release 附件失败"))
+            }
+        }
+    }
+
+    override suspend fun deleteReleaseAsset(owner: String, repo: String, assetId: Long): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteReleaseAsset(owner, repo, assetId)
+            if (!resp.isSuccessful) {
+                throw IllegalStateException(parseError(resp, "删除 Release 附件失败"))
+            }
+        }
+    }
+
+    override suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String): Result<File> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val resp = apiService.downloadFileByUrl(downloadUrl)
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException(parseError(resp, "下载 APK 失败"))
+                }
+                val body = resp.body() ?: throw IllegalStateException("APK 下载响应为空")
+                val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val dir = File(context.cacheDir, "apk_downloads").apply { if (!exists()) mkdirs() }
+                val outFile = File(dir, safeName)
+                outFile.outputStream().use { out ->
+                    body.byteStream().use { input -> input.copyTo(out) }
+                }
+                outFile
+            }
+        }
+
+    override suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val resp = apiService.downloadFileByUrl(downloadUrl)
+                if (!resp.isSuccessful) {
+                    throw IllegalStateException(parseError(resp, "下载附件失败"))
+                }
+                val body = resp.body() ?: throw IllegalStateException("附件下载响应为空")
+                val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                        put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GitDesk")
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = context.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                        ?: throw IllegalStateException("无法创建系统下载文件")
+                    try {
+                        resolver.openOutputStream(uri)?.use { out ->
+                            body.byteStream().use { input -> input.copyTo(out) }
+                        } ?: throw IllegalStateException("无法写入下载文件")
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                    } catch (e: Exception) {
+                        resolver.delete(uri, null, null)
+                        throw e
+                    }
+                    "Download/GitDesk/$safeName"
+                } else {
+                    @Suppress("DEPRECATION")
+                    val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
+                    if (!dir.exists()) dir.mkdirs()
+                    val outFile = File(dir, safeName)
+                    outFile.outputStream().use { out ->
+                        body.byteStream().use { input -> input.copyTo(out) }
+                    }
+                    "Download/GitDesk/$safeName"
+                }
+            }
+        }
 
     private fun isBinaryExtension(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()

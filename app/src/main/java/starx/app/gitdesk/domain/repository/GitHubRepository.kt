@@ -18,7 +18,10 @@ import starx.app.gitdesk.domain.model.RepoFileContent
 import starx.app.gitdesk.domain.model.RepoIssue
 import starx.app.gitdesk.domain.model.RepoPullRequest
 import starx.app.gitdesk.domain.model.RepoRelease
+import android.net.Uri
+import java.io.File
 import starx.app.gitdesk.domain.model.RepoSecret
+import starx.app.gitdesk.domain.model.RepoVariable
 import starx.app.gitdesk.domain.model.RepoTreeItem
 import starx.app.gitdesk.domain.model.RepoWorkflow
 import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
@@ -102,4 +105,16 @@ interface GitHubRepository {
     suspend fun createTag(owner: String, repo: String, tagName: String, commitSha: String): Result<Unit>
     suspend fun deleteTag(owner: String, repo: String, tagName: String): Result<Unit>
     suspend fun syncFork(owner: String, repo: String, branch: String): Result<SyncForkResult>
+
+    // Actions Variables
+    suspend fun listRepoVariables(owner: String, repo: String): Result<List<RepoVariable>>
+    suspend fun createRepoVariable(owner: String, repo: String, name: String, value: String): Result<Unit>
+    suspend fun updateRepoVariable(owner: String, repo: String, name: String, value: String): Result<Unit>
+    suspend fun deleteRepoVariable(owner: String, repo: String, name: String): Result<Unit>
+
+    // Release Assets Upload / Delete / Download
+    suspend fun uploadReleaseAsset(owner: String, repo: String, releaseId: Long, fileUri: Uri, fileName: String, mimeType: String): Result<Unit>
+    suspend fun deleteReleaseAsset(owner: String, repo: String, assetId: Long): Result<Unit>
+    suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String): Result<File>
+    suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String): Result<String>
 }

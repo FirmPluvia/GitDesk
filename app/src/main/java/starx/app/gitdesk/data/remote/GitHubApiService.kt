@@ -36,6 +36,9 @@ import starx.app.gitdesk.data.remote.dto.PutFileContentResponseDto
 import starx.app.gitdesk.data.remote.dto.PutRepoSecretRequestDto
 import starx.app.gitdesk.data.remote.dto.RepoPublicKeyDto
 import starx.app.gitdesk.data.remote.dto.RepoSecretsResponseDto
+import starx.app.gitdesk.data.remote.dto.RepoVariablesResponseDto
+import starx.app.gitdesk.data.remote.dto.UpsertRepoVariableRequestDto
+import starx.app.gitdesk.data.remote.dto.ReleaseAssetDto
 import starx.app.gitdesk.data.remote.dto.ReleaseDto
 import starx.app.gitdesk.data.remote.dto.ReplaceTopicsRequestDto
 import starx.app.gitdesk.data.remote.dto.ReplaceTopicsResponseDto
@@ -54,6 +57,7 @@ import starx.app.gitdesk.data.remote.dto.WorkflowArtifactsResponseDto
 import starx.app.gitdesk.data.remote.dto.WorkflowRunsResponseDto
 import starx.app.gitdesk.data.remote.dto.WorkflowsResponseDto
 import kotlinx.serialization.json.JsonElement
+import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
@@ -65,7 +69,9 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Header
 import retrofit2.http.Streaming
+import retrofit2.http.Url
 
 interface GitHubApiService {
     @GET("user")
@@ -520,4 +526,53 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Body body: MergeUpstreamRequestDto
     ): Response<MergeUpstreamResponseDto>
+
+    // --- GitHub Actions Variables ---
+    @GET("repos/{owner}/{repo}/actions/variables")
+    suspend fun listRepoVariables(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 100
+    ): Response<RepoVariablesResponseDto>
+
+    @POST("repos/{owner}/{repo}/actions/variables")
+    suspend fun createRepoVariable(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: UpsertRepoVariableRequestDto
+    ): Response<Unit>
+
+    @PATCH("repos/{owner}/{repo}/actions/variables/{name}")
+    suspend fun updateRepoVariable(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("name") name: String,
+        @Body body: UpsertRepoVariableRequestDto
+    ): Response<Unit>
+
+    @DELETE("repos/{owner}/{repo}/actions/variables/{name}")
+    suspend fun deleteRepoVariable(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("name") name: String
+    ): Response<Unit>
+
+    // --- Release Assets Upload / Delete / Download ---
+    @POST
+    suspend fun uploadReleaseAsset(
+        @Url uploadUrl: String,
+        @Header("Content-Type") contentType: String,
+        @Body body: RequestBody
+    ): Response<ReleaseAssetDto>
+
+    @DELETE("repos/{owner}/{repo}/releases/assets/{asset_id}")
+    suspend fun deleteReleaseAsset(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("asset_id") assetId: Long
+    ): Response<Unit>
+
+    @Streaming
+    @GET
+    suspend fun downloadFileByUrl(@Url url: String): Response<ResponseBody>
 }
