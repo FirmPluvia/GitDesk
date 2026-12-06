@@ -123,6 +123,7 @@ import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.ui.components.MarkdownEditorField
 import starx.app.gitdesk.ui.components.MarkdownText
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
 import starx.app.gitdesk.ui.screen.explore.UserProfileViewModel
@@ -140,6 +141,7 @@ fun RepoDetailScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
+    val strings = LocalStrings.current
     val repo = state.repo ?: return
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var showCreateIssueDialog by remember { mutableStateOf(false) }
@@ -281,7 +283,7 @@ fun RepoDetailScreen(
                             viewModel.loadBranchesAndTags()
                             showBranchTagManager = true
                         },
-                        label = { Text("分支/标签") }
+                        label = { Text(strings["repo.branch_tag"]) }
                     )
                     if (repo.isFork) {
                         AssistChip(
@@ -294,7 +296,7 @@ fun RepoDetailScreen(
                                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
                                 }
                             },
-                            label = { Text("同步上游") }
+                            label = { Text(strings["repo.sync_fork"]) }
                         )
                     }
                 }
@@ -314,7 +316,7 @@ fun RepoDetailScreen(
                         Tab(
                             selected = activeTab == tab,
                             onClick = { viewModel.selectTab(tab) },
-                            text = { Text(tab.label) }
+                            text = { Text(strings.repoTabLabel(tab)) }
                         )
                     }
                 }
@@ -832,9 +834,9 @@ private fun OverviewTabContent(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            AssistChip(onClick = { onOpenCommunity(0) }, label = { Text("贡献者") })
-            AssistChip(onClick = { onOpenCommunity(1) }, label = { Text("Stargazers") })
-            AssistChip(onClick = { onOpenCommunity(2) }, label = { Text("Forks") })
+            AssistChip(onClick = { onOpenCommunity(0) }, label = { Text(LocalStrings.current.termContributors) })
+            AssistChip(onClick = { onOpenCommunity(1) }, label = { Text(LocalStrings.current.termStargazers) })
+            AssistChip(onClick = { onOpenCommunity(2) }, label = { Text(LocalStrings.current.termForks) })
             AssistChip(
                 onClick = onDownloadSourceZip,
                 enabled = !isDownloadingSourceZip,
@@ -845,7 +847,7 @@ private fun OverviewTabContent(
                         Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                 },
-                label = { Text(if (isDownloadingSourceZip) "下载中…" else "源码 ZIP") }
+                label = { Text(if (isDownloadingSourceZip) "…" else LocalStrings.current["repo.source_zip"]) }
             )
         }
 
@@ -856,8 +858,8 @@ private fun OverviewTabContent(
                         if (idx > 0) HorizontalDivider(thickness = 0.5.dp)
                         OverviewMenuRow(
                             icon = item.icon(),
-                            title = item.title,
-                            subtitle = item.subtitle,
+                            title = LocalStrings.current.overviewItemTitle(item),
+                            subtitle = LocalStrings.current.overviewItemSubtitle(item),
                             onClick = {
                                 when (item) {
                                     OverviewItemId.CODE -> onOpenCode()
@@ -1176,7 +1178,7 @@ private fun PullRequestsTabContent(
             OutlinedButton(onClick = onOpenCreatePr) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("新建 PR")
+                Text(LocalStrings.current["repo.new_pr"])
             }
         }
         if (state.isLoadingPrs) {
@@ -1235,7 +1237,7 @@ private fun ActionsTabContent(
                 ) {
                     Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("管理仓库 Secrets & Variables")
+                    Text(LocalStrings.current["repo.manage_secrets_vars"])
                 }
             }
         }
@@ -1352,7 +1354,7 @@ private fun ReleasesTabContent(
             OutlinedButton(onClick = onOpenCreate) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("新建 Release")
+                Text(LocalStrings.current["repo.new_release"])
             }
         }
         if (state.isLoadingReleases) {

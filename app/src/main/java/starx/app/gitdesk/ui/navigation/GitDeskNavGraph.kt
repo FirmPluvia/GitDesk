@@ -57,6 +57,7 @@ import starx.app.gitdesk.ui.screen.repos.ReposScreen
 import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.theme.LocalIsMiuixStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,6 +187,7 @@ fun GitDeskRoot(
     var showDeepLinkCode by remember { mutableStateOf(false) }
     var showDeepLinkSecrets by remember { mutableStateOf(false) }
     val isMiuix = LocalIsMiuixStyle.current
+    val strings = LocalStrings.current
     var showAddAccount by remember { mutableStateOf(false) }
 
     if (activeAccount == null || showAddAccount) {
@@ -250,7 +252,7 @@ fun GitDeskRoot(
                         selected = pagerState.currentPage == idx,
                         onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
                         icon = { Icon(tab.icon(), contentDescription = tab.label) },
-                        label = { Text(tab.label) },
+                        label = { Text(strings.bottomTabLabel(tab)) },
                         colors = if (isMiuix) {
                             NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,

@@ -8,11 +8,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import java.util.Locale
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.data.local.IncomingIntentBus
+import starx.app.gitdesk.data.local.CustomTranslationStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.ui.i18n.I18nCatalog
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.ui.navigation.GitDeskRoot
 import starx.app.gitdesk.ui.theme.GitDeskTheme
@@ -28,12 +34,25 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var incomingIntentBus: IncomingIntentBus
 
+    @Inject
+    lateinit var customTranslationStorage: CustomTranslationStorage
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         incomingIntentBus.handleIntent(intent)
         setContent {
             val uiConfig by uiPreferencesStorage.config.collectAsStateWithLifecycle()
+            val customOverrides by customTranslationStorage.overrides.collectAsStateWithLifecycle()
+            val systemIsChinese = remember { Locale.getDefault().language.startsWith("zh", ignoreCase = true) }
+            val appStrings = remember(uiConfig.appLanguage, uiConfig.fullChineseTerms, customOverrides, systemIsChinese) {
+                I18nCatalog.resolve(
+                    language = uiConfig.appLanguage,
+                    fullChineseTerms = uiConfig.fullChineseTerms,
+                    customOverrides = customOverrides,
+                    systemIsChinese = systemIsChinese
+                )
+            }
             val systemDark = isSystemInDarkTheme()
             val isDark = when (uiConfig.themeMode) {
                 ThemeMode.SYSTEM -> systemDark
@@ -62,7 +81,9 @@ class MainActivity : ComponentActivity() {
                 themeStyle = uiConfig.themeStyle,
                 dynamicColor = uiConfig.dynamicColor
             ) {
-                GitDeskRoot()
+                CompositionLocalProvider(LocalStrings provides appStrings) {
+                    GitDeskRoot()
+                }
             }
         }
     }

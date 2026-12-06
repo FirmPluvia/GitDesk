@@ -3,6 +3,7 @@ package starx.app.gitdesk.ui.screen.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.StagingWorkspaceManager
+import starx.app.gitdesk.data.local.CustomTranslationStorage
 import starx.app.gitdesk.data.local.SecretTemplateStorage
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
@@ -31,7 +32,8 @@ class SettingsViewModel @Inject constructor(
     private val uiPreferencesStorage: UiPreferencesStorage,
     private val secretTemplateStorage: SecretTemplateStorage,
     private val gitHubRepository: GitHubRepository,
-    private val appUpdateChecker: AppUpdateChecker
+    private val appUpdateChecker: AppUpdateChecker,
+    private val customTranslationStorage: CustomTranslationStorage
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -42,6 +44,7 @@ class SettingsViewModel @Inject constructor(
 
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
     val secretTemplates: StateFlow<List<SigningSecretTemplate>> = secretTemplateStorage.templates
+    val customTranslations: StateFlow<Map<String, String>> = customTranslationStorage.overrides
 
     private val _pickerMode = MutableStateFlow(tokenStorage.getDefaultPickerMode())
     val pickerMode: StateFlow<String> = _pickerMode.asStateFlow()
@@ -171,5 +174,15 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissPendingUpdate() {
         _pendingUpdate.value = null
+    }
+
+    fun importCustomTranslationJson(rawJson: String): Result<Int> =
+        customTranslationStorage.importFromJson(rawJson)
+
+    fun exportTranslationTemplateJson(entries: Map<String, String>): String =
+        customTranslationStorage.exportAsJson(entries)
+
+    fun clearCustomTranslations() {
+        customTranslationStorage.clear()
     }
 }

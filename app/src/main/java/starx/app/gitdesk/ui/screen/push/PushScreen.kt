@@ -67,6 +67,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.domain.model.PickerMode
 import starx.app.gitdesk.domain.model.SyncStrategy
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.repos.CreateRepositoryDialog
 import starx.app.gitdesk.ui.screen.tasks.TasksContent
 import starx.app.gitdesk.ui.screen.tasks.TasksViewModel
@@ -82,6 +83,7 @@ fun PushScreen(
     tasksViewModel: TasksViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val strings = LocalStrings.current
     var pushSectionTab by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
 
@@ -122,7 +124,7 @@ fun PushScreen(
         TopAppBar(
             title = {
                 Text(
-                    text = when { pushSectionTab == 1 -> "推送任务"; state.wizardStep == PushWizardStep.SOURCE_AND_PREVIEW -> "发布与同步"; else -> "配置目标仓库" },
+                    text = when { pushSectionTab == 1 -> strings["push.tasks_title"]; state.wizardStep == PushWizardStep.SOURCE_AND_PREVIEW -> strings["push.title"]; else -> strings["push.target_title"] },
                     fontWeight = FontWeight.SemiBold
                 )
             },
@@ -152,14 +154,14 @@ fun PushScreen(
                 onClick = { pushSectionTab = 0 },
                 shape = SegmentedButtonDefaults.itemShape(0, 2)
             ) {
-                Text("发布与同步")
+                Text(strings["push.title"])
             }
             SegmentedButton(
                 selected = pushSectionTab == 1,
                 onClick = { pushSectionTab = 1 },
                 shape = SegmentedButtonDefaults.itemShape(1, 2)
             ) {
-                Text("推送任务")
+                Text(strings["push.tasks_title"])
             }
         }
 
@@ -187,7 +189,7 @@ fun PushScreen(
 
             if (state.wizardStep == PushWizardStep.SOURCE_AND_PREVIEW) {
                 if (state.workspace == null) {
-                    Text("选择文件方式", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(strings["push.picker_mode"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         PickerMode.entries.forEachIndexed { index, mode ->
@@ -209,7 +211,7 @@ fun PushScreen(
                         ) {
                             Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("选择本地文件夹 (SAF)")
+                            Text(strings["push.choose_folder"])
                         }
                         OutlinedButton(
                             onClick = { safArchiveLauncher.launch(arrayOf("*/*")) },
@@ -218,7 +220,7 @@ fun PushScreen(
                         ) {
                             Icon(Icons.Default.Archive, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("选择压缩包 (.zip / .tar.gz / .7z)")
+                            Text(strings["push.choose_archive"])
                         }
                     } else {
                         Button(
@@ -228,7 +230,7 @@ fun PushScreen(
                         ) {
                             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("打开内置文件管理器（支持多选）")
+                            Text(strings["push.open_builtin_browser"])
                         }
                     }
 
@@ -247,7 +249,7 @@ fun PushScreen(
                         enabled = state.workspace!!.includedFiles.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("下一步：选择目标仓库与同步策略")
+                        Text(strings["push.next_step"])
                     }
                 }
             } else {

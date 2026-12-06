@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
@@ -54,6 +55,7 @@ import coil.compose.AsyncImage
 import starx.app.gitdesk.BuildConfig
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.domain.model.SyncStrategy
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.push.formatBytes
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,14 +86,18 @@ fun SettingsScreen(
 
     var showProfileSheet by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
+    val customTranslations by viewModel.customTranslations.collectAsStateWithLifecycle()
+    val strings = LocalStrings.current
+
     var showGistsSheet by remember { mutableStateOf(false) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshCacheSize()
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("设置", fontWeight = FontWeight.SemiBold) })
+        TopAppBar(title = { Text(strings["settings.title"], fontWeight = FontWeight.SemiBold) })
 
         Column(
             modifier = Modifier
@@ -100,7 +106,7 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("GitHub 账号", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(strings["settings.section_account"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             accounts.forEach { account ->
                 val isActive = account.id == activeAccount?.id
@@ -160,7 +166,7 @@ fun SettingsScreen(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("添加或切换 GitHub 账号")
+                Text(strings["settings.add_account"])
             }
 
             if (activeAccount != null) {
@@ -179,7 +185,7 @@ fun SettingsScreen(
                         Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("个人资料与账号权限", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(strings["settings.profile_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = "查看/编辑昵称、简介、公司、地区、博客、头像入口与完整 Token 权限",
                                 style = MaterialTheme.typography.bodySmall,
@@ -205,7 +211,7 @@ fun SettingsScreen(
                         Icon(Icons.Default.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("我的 Gists (代码片段)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(strings["settings.gists_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = "查看、新建、编辑与删除公开或私密 Gist 代码片段",
                                 style = MaterialTheme.typography.bodySmall,
@@ -217,7 +223,7 @@ fun SettingsScreen(
                 }
             }
 
-            Text("界面与交互自定义", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(strings["settings.section_ui"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(
                 modifier = Modifier
@@ -231,7 +237,7 @@ fun SettingsScreen(
                     Icon(Icons.Default.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("界面与布局自定义", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(strings["settings.custom_ui_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = "顶栏/底栏/概览顺序、显隐开关、主题与代码字号 (${uiConfig.themeMode.label})",
                             style = MaterialTheme.typography.bodySmall,
@@ -242,7 +248,35 @@ fun SettingsScreen(
                 }
             }
 
-            Text("签名与密钥管理", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showLanguageSheet = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Translate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(strings["settings.language_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        val modeDesc = buildString {
+                            append(uiConfig.appLanguage.label)
+                            if (uiConfig.fullChineseTerms) append(" • 全量中文")
+                            if (customTranslations.isNotEmpty()) append(" • 自定义 ${customTranslations.size} 项")
+                        }
+                        Text(
+                            text = modeDesc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            Text(strings["settings.section_secrets"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(
                 modifier = Modifier
@@ -256,7 +290,7 @@ fun SettingsScreen(
                     Icon(Icons.Default.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("签名密钥模板 (Actions Secrets)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(strings["settings.secret_templates_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = "已保存 ${secretTemplates.size} 套 .jks/.keystore 签名模板，可在仓库一键加密写入",
                             style = MaterialTheme.typography.bodySmall,
@@ -267,7 +301,7 @@ fun SettingsScreen(
                 }
             }
 
-            Text("默认推送同步策略", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(strings["settings.section_sync"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -295,7 +329,7 @@ fun SettingsScreen(
                 }
             }
 
-            Text("文件选择", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(strings["settings.section_file"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -337,7 +371,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("临时解压与工作区缓存", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(strings["settings.cache_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = "当前占用：${formatBytes(cacheSizeBytes)}",
                             style = MaterialTheme.typography.bodySmall,
@@ -347,12 +381,12 @@ fun SettingsScreen(
                     TextButton(onClick = viewModel::clearCache) {
                         Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("清理")
+                        Text(strings["settings.clear_cache"])
                     }
                 }
             }
 
-            Text("关于", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(strings["settings.section_about"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(
                 modifier = Modifier
@@ -366,7 +400,7 @@ fun SettingsScreen(
                     Icon(Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("关于 GitDesk", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(strings["settings.about_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
                             text = "v${BuildConfig.VERSION_NAME} • FirmPluvia 开发 • 检查更新与项目地址",
                             style = MaterialTheme.typography.bodySmall,
@@ -408,6 +442,19 @@ fun SettingsScreen(
             onRefresh = viewModel::loadProfile,
             onSave = viewModel::saveProfile,
             onDismiss = { showProfileSheet = false }
+        )
+    }
+
+    if (showLanguageSheet) {
+        LanguageSettingsSheet(
+            config = uiConfig,
+            customOverridesCount = customTranslations.size,
+            onSelectLanguage = { lang -> viewModel.updateUiConfig { it.copy(appLanguage = lang) } },
+            onToggleFullChineseTerms = { enabled -> viewModel.updateUiConfig { it.copy(fullChineseTerms = enabled) } },
+            onImportCustomJson = viewModel::importCustomTranslationJson,
+            onExportTemplateJson = viewModel::exportTranslationTemplateJson,
+            onClearCustomOverrides = viewModel::clearCustomTranslations,
+            onDismiss = { showLanguageSheet = false }
         )
     }
 

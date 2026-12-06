@@ -79,6 +79,7 @@ import starx.app.gitdesk.domain.model.RepoFilter
 import starx.app.gitdesk.domain.model.RepoListScope
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.UpdateRepoParams
+import starx.app.gitdesk.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,6 +90,7 @@ fun ReposScreen(
     secretsViewModel: SecretsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val strings = LocalStrings.current
     var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
     var showCodeBrowser by remember { mutableStateOf(false) }
     var showRepoSecrets by remember { mutableStateOf(false) }
@@ -118,7 +120,7 @@ fun ReposScreen(
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
-                title = { Text("GitHub 仓库", fontWeight = FontWeight.SemiBold) },
+                title = { Text(strings["repos.title"], fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = {
                         viewModel.loadNotifications()
@@ -158,7 +160,7 @@ fun ReposScreen(
                         onClick = { viewModel.selectListScope(scope) },
                         shape = SegmentedButtonDefaults.itemShape(idx, RepoListScope.entries.size)
                     ) {
-                        Text(scope.label)
+                        Text(strings.repoScopeLabel(scope))
                     }
                 }
             }
@@ -166,7 +168,7 @@ fun ReposScreen(
             OutlinedTextField(
                 value = state.searchQuery,
                 onValueChange = viewModel::updateSearchQuery,
-                placeholder = { Text("搜索仓库名称或简介…") },
+                placeholder = { Text(strings["repos.search_hint"]) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier
@@ -182,7 +184,7 @@ fun ReposScreen(
                     FilterChip(
                         selected = state.selectedFilter == filter,
                         onClick = { viewModel.selectFilter(filter) },
-                        label = { Text(filter.label) }
+                        label = { Text(strings.repoFilterLabel(filter)) }
                     )
                 }
             }
@@ -204,7 +206,7 @@ fun ReposScreen(
                     }
                     state.filteredRepos.isEmpty() && !state.isLoading -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("暂无匹配的仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(strings["repos.empty"], color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     else -> {
@@ -230,7 +232,7 @@ fun ReposScreen(
                                         enabled = !state.isLoadingMore,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text(if (state.isLoadingMore) "正在加载更多…" else "加载更多仓库")
+                                        Text(if (state.isLoadingMore) strings["repos.loading_more"] else strings["repos.load_more"])
                                     }
                                 }
                             }

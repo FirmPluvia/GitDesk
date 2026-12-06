@@ -10,6 +10,13 @@ enum class ThemeMode(val label: String) {
 }
 
 @Serializable
+enum class AppLanguage(val label: String) {
+    SYSTEM("跟随系统 / System"),
+    ZH("简体中文"),
+    EN("English")
+}
+
+@Serializable
 enum class ThemeStyle(val label: String) {
     MATERIAL("Material 3"),
     MIUIX("Miuix 风格")
@@ -54,6 +61,8 @@ data class UiCustomizationConfig(
     val showReadmeInOverview: Boolean = true,
     val enableBottomBarSwipe: Boolean = true,
     val enableRepoTopBarSwipe: Boolean = true,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val fullChineseTerms: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
     val dynamicColor: Boolean = true,

@@ -76,6 +76,7 @@ import starx.app.gitdesk.domain.model.ExploreSearchType
 import starx.app.gitdesk.domain.model.ExploreSortOrder
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserSheet
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserViewModel
 import starx.app.gitdesk.ui.screen.repos.RepoDetailScreen
@@ -93,6 +94,7 @@ fun ExploreScreen(
     userProfileViewModel: UserProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val strings = LocalStrings.current
     var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
     var showCodeBrowser by remember { mutableStateOf(false) }
     var showRepoSecrets by remember { mutableStateOf(false) }
@@ -200,7 +202,7 @@ fun ExploreScreen(
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
-                title = { Text("探索 GitHub", fontWeight = FontWeight.SemiBold) },
+                title = { Text(strings["explore.title"], fontWeight = FontWeight.SemiBold) },
                 actions = {
                     if (state.searchType == ExploreSearchType.REPOS) {
                         Box {
@@ -232,9 +234,9 @@ fun ExploreScreen(
                 placeholder = {
                     Text(
                         when (state.searchType) {
-                            ExploreSearchType.REPOS -> "搜索公开仓库（留空展示热门项目）…"
-                            ExploreSearchType.USERS -> "搜索 GitHub 用户或组织…"
-                            ExploreSearchType.CODE -> "搜索在线公开代码片段…"
+                            ExploreSearchType.REPOS -> strings["explore.search_repos_hint"]
+                            ExploreSearchType.USERS -> strings["explore.search_users_hint"]
+                            ExploreSearchType.CODE -> strings["explore.search_code_hint"]
                         }
                     )
                 },
@@ -383,7 +385,7 @@ fun ExploreScreen(
                                             enabled = !state.isLoadingMore,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(if (state.isLoadingMore) "正在加载更多…" else "加载更多结果")
+                                            Text(if (state.isLoadingMore) strings["repos.loading_more"] else strings["explore.load_more"])
                                         }
                                     }
                                 }
@@ -433,7 +435,7 @@ fun ExploreScreen(
                                             }
                                             AssistChip(
                                                 onClick = { userProfileViewModel.loadUser(user.login); showUserProfileSheet = true },
-                                                label = { Text("查看主页") }
+                                                label = { Text(strings["explore.view_profile"]) }
                                             )
                                         }
                                     }
