@@ -224,15 +224,28 @@ private fun MarkdownSimpleBlock(
                     val clickMod = if (!badge.linkUrl.isNullOrBlank()) {
                         Modifier.clickable { openExternalUrl(context, badge.linkUrl) }
                     } else Modifier
-                    AsyncImage(
-                        model = badge.url,
-                        contentDescription = badge.alt.ifBlank { null },
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .heightIn(min = 18.dp, max = 26.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .then(clickMod)
-                    )
+                    val isLikelySvg = remember(badge.url) {
+                        val u = badge.url.lowercase()
+                        u.contains("img.shields.io") || u.contains("badgen.net") || u.substringBefore('?').endsWith(".svg")
+                    }
+                    var imageFailed by remember(badge.url) { mutableStateOf(false) }
+                    if (isLikelySvg || imageFailed) {
+                        NativeShieldBadge(
+                            badge = badge,
+                            modifier = clickMod
+                        )
+                    } else {
+                        AsyncImage(
+                            model = badge.url,
+                            contentDescription = badge.alt.ifBlank { null },
+                            contentScale = ContentScale.Fit,
+                            onError = { imageFailed = true },
+                            modifier = Modifier
+                                .heightIn(min = 18.dp, max = 26.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .then(clickMod)
+                        )
+                    }
                 }
             }
         }
@@ -262,61 +275,70 @@ private fun MarkdownSimpleBlock(
             }
         }
         is MdBlock.CodeBlock -> {
-            var copied by remember(block.code) { mutableStateOf(false) }
-            val highlighted = remember(block.code, block.language, isDark) {
-                val hintFile = if (block.language.isNotBlank()) "snippet.${block.language}" else ""
-                CodeHighlighter.highlight(block.code, isDark, hintFile)
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            ) {
-                Row(
+            if (block.language.equals("mermaid", ignoreCase = true)) {
+                MermaidDiagramBlock(
+                    code = block.code,
+                    isDark = isDark,
+                    primaryColor = primaryColor,
+                    onCopy = { clipboard.setText(AnnotatedString(block.code)) }
+                )
+            } else {
+                var copied by remember(block.code) { mutableStateOf(false) }
+                val highlighted = remember(block.code, block.language, isDark) {
+                    val hintFile = if (block.language.isNotBlank()) "snippet.${block.language}" else ""
+                    CodeHighlighter.highlight(block.code, isDark, hintFile)
+                }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
                 ) {
-                    Text(
-                        text = block.language.ifBlank { "code" },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    IconButton(
-                        onClick = {
-                            clipboard.setText(AnnotatedString(block.code))
-                            copied = true
-                        },
-                        modifier = Modifier.size(28.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(
-                            imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                            contentDescription = "复制代码块",
-                            tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp)
+                        Text(
+                            text = block.language.ifBlank { "code" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        IconButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(block.code))
+                                copied = true
+                            },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                contentDescription = "复制代码块",
+                                tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = highlighted,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
+                            )
                         )
                     }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(10.dp)
-                ) {
-                    Text(
-                        text = highlighted,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp
-                        )
-                    )
                 }
             }
         }
@@ -945,6 +967,284 @@ private fun FullScreenTableSheet(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+private data class ParsedShieldBadge(
+    val left: String,
+    val right: String?,
+    val accentColor: Color?
+)
+
+private fun parseHexColorOrNull(raw: String?): Color? {
+    val clean = raw?.trim()?.removePrefix("#") ?: return null
+    if (clean.length != 6 && clean.length != 8) return null
+    return runCatching {
+        val hex = if (clean.length == 6) "FF$clean" else clean
+        Color(hex.toLong(16))
+    }.getOrNull()
+}
+
+private fun decodeBadgeSegment(raw: String): String {
+    return runCatching {
+        java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8")
+    }.getOrDefault(raw)
+        .replace("--", "-")
+        .replace("__", "_")
+        .replace("_", " ")
+        .trim()
+}
+
+private fun parseShieldBadge(badge: MdBlock.Image): ParsedShieldBadge {
+    val url = badge.url
+    val uri = runCatching { Uri.parse(url) }.getOrNull()
+    val queryColor = parseHexColorOrNull(uri?.getQueryParameter("color"))
+    val queryLabel = uri?.getQueryParameter("label")?.takeIf { it.isNotBlank() }
+
+    val badgeMarker = "/badge/"
+    val markerIdx = url.indexOf(badgeMarker, ignoreCase = true)
+    if (markerIdx >= 0) {
+        val spec = url.substring(markerIdx + badgeMarker.length).substringBefore('?').substringBefore(".svg")
+        // Split on single hyphen (not double hyphen --)
+        val placeholder = "\u0000"
+        val parts = spec.replace("--", placeholder).split("-")
+            .map { decodeBadgeSegment(it.replace(placeholder, "--")) }
+        if (parts.size >= 3) {
+            val color = parseHexColorOrNull(parts.last()) ?: queryColor
+            val left = queryLabel ?: parts.first()
+            val right = parts.subList(1, parts.lastIndex).joinToString("-")
+            return ParsedShieldBadge(left = left, right = right, accentColor = color)
+        } else if (parts.size == 2) {
+            return ParsedShieldBadge(left = queryLabel ?: parts[0], right = parts[1], accentColor = queryColor)
+        }
+    }
+
+    val label = queryLabel ?: badge.alt.ifBlank { "Badge" }
+    val rightHint = when {
+        url.contains("/v/release", ignoreCase = true) -> "latest"
+        url.contains("/actions/workflow/status", ignoreCase = true) -> "passing"
+        url.contains("/downloads/", ignoreCase = true) -> "GitHub"
+        else -> null
+    }
+    return ParsedShieldBadge(left = label, right = rightHint, accentColor = queryColor)
+}
+
+@Composable
+private fun NativeShieldBadge(
+    badge: MdBlock.Image,
+    modifier: Modifier = Modifier
+) {
+    val parsed = remember(badge.url, badge.alt) { parseShieldBadge(badge) }
+    val accent = parsed.accentColor ?: MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(5.dp))
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(5.dp)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = parsed.left,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            color = Color.White,
+            modifier = Modifier
+                .background(Color(0xFF475569))
+                .padding(horizontal = 7.dp, vertical = 3.dp)
+        )
+        if (!parsed.right.isNullOrBlank()) {
+            Text(
+                text = parsed.right,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                color = Color.White,
+                modifier = Modifier
+                    .background(accent)
+                    .padding(horizontal = 7.dp, vertical = 3.dp)
+            )
+        }
+    }
+}
+
+private data class MermaidFlowGraph(
+    val layers: List<List<Pair<String, String>>>
+)
+
+private val mermaidEdgeRegex = Regex("""^\s*([A-Za-z0-9_]+)(?:\["([^"]+)"\]|\[([^\]]+)\])?\s*--+>?\s*([A-Za-z0-9_]+)(?:\["([^"]+)"\]|\[([^\]]+)\])?""")
+
+private fun parseMermaidFlowchart(code: String): MermaidFlowGraph? {
+    val labels = linkedMapOf<String, String>()
+    val adj = linkedMapOf<String, MutableList<String>>()
+    val inDegree = linkedMapOf<String, Int>()
+
+    code.lines().forEach { line ->
+        val m = mermaidEdgeRegex.find(line) ?: return@forEach
+        val fromId = m.groupValues[1]
+        val fromLabel = (m.groupValues[2].ifBlank { m.groupValues[3] }).trim()
+        val toId = m.groupValues[4]
+        val toLabel = (m.groupValues[5].ifBlank { m.groupValues[6] }).trim()
+        if (fromLabel.isNotBlank()) labels[fromId] = fromLabel else labels.putIfAbsent(fromId, fromId)
+        if (toLabel.isNotBlank()) labels[toId] = toLabel else labels.putIfAbsent(toId, toId)
+        adj.getOrPut(fromId) { mutableListOf() }.add(toId)
+        inDegree.putIfAbsent(fromId, 0)
+        inDegree[toId] = (inDegree[toId] ?: 0) + 1
+    }
+    if (labels.isEmpty()) return null
+
+    val layers = mutableListOf<List<Pair<String, String>>>()
+    val visited = mutableSetOf<String>()
+    var frontier = inDegree.filterValues { it == 0 }.keys.toList().ifEmpty { listOf(labels.keys.first()) }
+    while (frontier.isNotEmpty() && layers.size < 12) {
+        val currentLayer = frontier.filter { visited.add(it) }
+        if (currentLayer.isEmpty()) break
+        layers.add(currentLayer.map { id ->
+            val raw = (labels[id] ?: id)
+                .replace("<br/>", "\n", ignoreCase = true)
+                .replace("<br>", "\n", ignoreCase = true)
+                .replace("\\n", "\n")
+            val firstLine = raw.substringBefore("\n").trim()
+            val rest = raw.substringAfter("\n", "").trim()
+            firstLine to rest
+        })
+        frontier = currentLayer.flatMap { adj[it].orEmpty() }.distinct().filter { it !in visited }
+    }
+    val remaining = labels.keys.filter { it !in visited }
+    if (remaining.isNotEmpty()) {
+        layers.add(remaining.map { id ->
+            val raw = (labels[id] ?: id)
+                .replace("<br/>", "\n", ignoreCase = true)
+                .replace("<br>", "\n", ignoreCase = true)
+                .replace("\\n", "\n")
+            raw.substringBefore("\n").trim() to raw.substringAfter("\n", "").trim()
+        })
+    }
+    return if (layers.isEmpty()) null else MermaidFlowGraph(layers)
+}
+
+@Composable
+private fun MermaidDiagramBlock(
+    code: String,
+    isDark: Boolean,
+    primaryColor: Color,
+    onCopy: () -> Unit
+) {
+    var showSource by remember(code) { mutableStateOf(false) }
+    var copied by remember(code) { mutableStateOf(false) }
+    val parsedGraph = remember(code) { parseMermaidFlowchart(code) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+                .padding(horizontal = 10.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (parsedGraph != null && !showSource) "mermaid · 架构流程图" else "mermaid",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontFamily = FontFamily.Monospace
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (parsedGraph != null) {
+                    TextButton(
+                        onClick = { showSource = !showSource },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text(if (showSource) "图表" else "源码", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        onCopy()
+                        copied = true
+                    },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                        contentDescription = "复制 Mermaid",
+                        tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+            }
+        }
+
+        if (parsedGraph != null && !showSource) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                parsedGraph.layers.forEachIndexed { idx, nodes ->
+                    if (idx > 0) {
+                        Text(
+                            text = "↓",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = primaryColor,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    ) {
+                        nodes.forEach { (title, subtitle) ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(1.dp, primaryColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primaryColor
+                                )
+                                if (subtitle.isNotBlank()) {
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val highlighted = remember(code, isDark) { CodeHighlighter.highlight(code, isDark, "diagram.mmd") }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = highlighted,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                )
             }
         }
     }

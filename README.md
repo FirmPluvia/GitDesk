@@ -13,7 +13,7 @@
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203%20%2F%20Miuix-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Downloads](https://img.shields.io/github/downloads/FirmPluvia/GitDesk/total?style=flat-square&color=10B981)](https://github.com/FirmPluvia/GitDesk/releases)
 
-**[简体中文](#-简体中文)** · **[English](#-english)** · **[更新日志 / Changelog](CHANGELOG.md)** · **[下载最新 APK](https://github.com/FirmPluvia/GitDesk/releases/latest)**
+**[简体中文](#简体中文)** · **[English](#english)** · **[更新日志 / Changelog](CHANGELOG.md)** · **[下载最新 APK](https://github.com/FirmPluvia/GitDesk/releases/latest)**
 
 </div>
 
@@ -69,13 +69,13 @@
 ### 架构与技术栈
 
 ```mermaid
-flowchart LR
-    UI["Jetpack Compose UI\nMaterial 3 / Miuix · Predictive Back"] --> VM["ViewModels\nStateFlow · Coroutines"]
-    VM --> Domain["Domain Layer\nModels · Repository Interfaces"]
-    Domain --> Data["Data Layer\nRetrofit / OkHttp · Room · Offline Cache"]
-    Data --> GH["GitHub REST & GraphQL API\nOptional API / Download Proxy"]
-    Data --> AI["OpenAI-Compatible AI Endpoints\nDirect SSE Streaming"]
-    Data --> Sec["Security Layer\nAndroid Keystore AES-256-GCM\nBiometricPrompt · PBKDF2 Backup"]
+flowchart TD
+    UI["UI 表现层<br/>Jetpack Compose · Material 3 / Miuix · Predictive Back"] --> VM["状态管理层<br/>ViewModels · StateFlow · Coroutines"]
+    VM --> Domain["领域层<br/>Domain Models · Repository Interfaces"]
+    Domain --> Data["数据与本地引擎<br/>Retrofit / OkHttp · Room · Offline Cache · Push Engine"]
+    Data --> GH["GitHub REST & GraphQL API<br/>可选 API / 下载加速代理"]
+    Data --> AI["OpenAI 兼容 AI 接口<br/>本机直连 · SSE 流式输出"]
+    Data --> Sec["安全与加密层<br/>Android Keystore AES-256-GCM · BiometricPrompt · PBKDF2"]
 ```
 
 | 模块 | 技术方案 |
