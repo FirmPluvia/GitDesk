@@ -535,6 +535,7 @@ fun RepoDetailScreen(
                         uiConfig = uiConfig,
                         onOpenCreate = { showCreateReleaseDialog = true },
                         onEditRelease = { editingRelease = it },
+                        onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches) },
                         onUploadAsset = viewModel::uploadReleaseAsset,
                         onDeleteAsset = viewModel::deleteReleaseAsset,
                         onDownloadAsset = viewModel::downloadReleaseAsset,
@@ -610,6 +611,7 @@ fun RepoDetailScreen(
                             uiConfig = uiConfig,
                             onOpenCreate = { showCreateReleaseDialog = true },
                             onEditRelease = { editingRelease = it },
+                            onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches) },
                             onUploadAsset = viewModel::uploadReleaseAsset,
                             onDeleteAsset = viewModel::deleteReleaseAsset,
                             onDownloadAsset = viewModel::downloadReleaseAsset,
@@ -899,63 +901,151 @@ fun RepoDetailScreen(
     if (state.viewingJobLogTitle != null) {
         val clipboard = LocalClipboardManager.current
         var logQuery by remember(state.viewingJobLogTitle) { mutableStateOf("") }
-        val filteredLog = remember(state.viewingJobFullLog, logQuery) {
-            val full = state.viewingJobFullLog.orEmpty()
+        var onlyErrorsAndWarnings by remember(state.viewingJobLogTitle) { mutableStateOf(false) }
+        val logLines = remember(state.viewingJobFullLog, logQuery, onlyErrorsAndWarnings) {
+            val allLines = state.viewingJobFullLog.orEmpty().lines()
             val q = logQuery.trim()
-            if (q.isEmpty()) full
-            else full.lines().filter { it.contains(q, ignoreCase = true) }.joinToString("\n")
+            allLines.filter { line ->
+                val matchesQuery = q.isEmpty() || line.contains(q, ignoreCase = true)
+                val matchesLevel = !onlyErrorsAndWarnings || isLogErrorLine(line) || isLogWarningLine(line)
+                matchesQuery && matchesLevel
+            }
         }
-        AlertDialog(
-            onDismissRequest = viewModel::closeJobFullLog,
-            title = { Text("Job 全文日志: ${state.viewingJobLogTitle}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppModalBottomSheet(onDismissRequest = viewModel::closeJobFullLog) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
+                    ),
+                    title = {
+                        Column {
+                            Text(
+                                text = state.viewingJobLogTitle ?: "Job 日志",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${logLines.size} 行日志",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = viewModel::closeJobFullLog) {
+                            Icon(Icons.Default.Close, contentDescription = "关闭")
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { clipboard.setText(AnnotatedString(logLines.joinToString("\n"))) },
+                            enabled = !state.isLoadingJobFullLog && logLines.isNotEmpty()
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "复制日志")
+                        }
+                    }
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     OutlinedTextField(
                         value = logQuery,
                         onValueChange = { logQuery = it },
                         placeholder = { Text("过滤日志关键词（如 error / warning）…") },
                         singleLine = true,
+                        trailingIcon = {
+                            if (logQuery.isNotEmpty()) {
+                                IconButton(onClick = { logQuery = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "清除")
+                                }
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (state.isLoadingJobFullLog) {
-                        Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(360.dp)
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                                .verticalScroll(rememberScrollState())
-                                .horizontalScroll(rememberScrollState())
-                                .padding(8.dp)
-                        ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !onlyErrorsAndWarnings,
+                            onClick = { onlyErrorsAndWarnings = false },
+                            label = { Text("全部日志") }
+                        )
+                        FilterChip(
+                            selected = onlyErrorsAndWarnings,
+                            onClick = { onlyErrorsAndWarnings = !onlyErrorsAndWarnings },
+                            label = { Text("仅错误 / 警告") }
+                        )
+                    }
+                }
+
+                if (state.isLoadingJobFullLog) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else if (logLines.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("无匹配日志行", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                } else {
+                    val hScroll = rememberScrollState()
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                            .horizontalScroll(hScroll),
+                        contentPadding = PaddingValues(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        items(logLines.size) { idx ->
+                            val line = logLines[idx]
+                            val isErr = isLogErrorLine(line)
+                            val isWarn = !isErr && isLogWarningLine(line)
+                            val lineBg = when {
+                                isErr -> Color(0xFFF85149).copy(alpha = 0.16f)
+                                isWarn -> Color(0xFFD29922).copy(alpha = 0.16f)
+                                else -> Color.Transparent
+                            }
+                            val lineColor = when {
+                                isErr -> MaterialTheme.colorScheme.error
+                                isWarn -> Color(0xFFB57614)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            }
                             Text(
-                                text = filteredLog.ifBlank { "无匹配日志行" },
+                                text = line,
+                                color = lineColor,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp
-                                )
+                                ),
+                                modifier = Modifier
+                                    .background(lineBg)
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { clipboard.setText(AnnotatedString(filteredLog)) },
-                    enabled = !state.isLoadingJobFullLog && filteredLog.isNotBlank()
-                ) {
-                    Text("复制日志")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::closeJobFullLog) { Text("关闭") }
             }
-        )
+        }
     }
+}
+
+private fun isLogErrorLine(line: String): Boolean {
+    val l = line.lowercase()
+    return l.contains("error:") || l.contains("##[error]") || l.contains("exception") ||
+        l.contains("failed") || l.contains("fatal:") || l.contains("e: ")
+}
+
+private fun isLogWarningLine(line: String): Boolean {
+    val l = line.lowercase()
+    return l.contains("warning:") || l.contains("##[warning]") || l.contains("w: ") || l.contains("deprecated")
 }
 
 @Composable
@@ -1297,6 +1387,13 @@ private fun IssuesTabContent(
     onSelectIssue: (RepoIssue) -> Unit,
     onLoadMore: () -> Unit
 ) {
+    var selectedLabel by remember(state.issueFilterState) { mutableStateOf<String?>(null) }
+    val displayedIssues = remember(state.issues, selectedLabel) {
+        val lbl = selectedLabel
+        if (lbl.isNullOrBlank()) state.issues
+        else state.issues.filter { it.labels.any { l -> l.equals(lbl, ignoreCase = true) } }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -1315,20 +1412,46 @@ private fun IssuesTabContent(
                 Text("新建")
             }
         }
+        selectedLabel?.let { activeLabel ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = true,
+                    onClick = { selectedLabel = null },
+                    label = { Text("标签: $activeLabel") },
+                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = "清除筛选", modifier = Modifier.size(14.dp)) }
+                )
+                Text(
+                    text = "${displayedIssues.size} 条",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         if (state.isLoadingIssues) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        } else if (state.issues.isEmpty()) {
+        } else if (displayedIssues.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Issues") }
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(state.issues, key = { it.id }) { issue ->
+                items(displayedIssues, key = { it.id }) { issue ->
                     Card(onClick = { onSelectIssue(issue) }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("#${issue.number} ${issue.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             if (issue.labels.isNotEmpty()) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     issue.labels.forEach { label ->
-                                        AssistChip(onClick = {}, label = { Text(label, style = MaterialTheme.typography.labelSmall) })
+                                        val isPicked = selectedLabel.equals(label, ignoreCase = true)
+                                        FilterChip(
+                                            selected = isPicked,
+                                            onClick = { selectedLabel = if (isPicked) null else label },
+                                            label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                        )
                                     }
                                 }
                             }
@@ -1514,6 +1637,7 @@ private fun ReleasesTabContent(
     uiConfig: UiCustomizationConfig,
     onOpenCreate: () -> Unit,
     onEditRelease: (RepoRelease) -> Unit,
+    onOpenTagCode: (String) -> Unit,
     onUploadAsset: (releaseId: Long, uri: Uri, fileName: String, mimeType: String) -> Unit,
     onDeleteAsset: (assetId: Long, assetName: String) -> Unit,
     onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit, (String) -> Unit) -> Unit,
@@ -1576,7 +1700,11 @@ private fun ReleasesTabContent(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(rel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    AssistChip(onClick = {}, label = { Text(rel.tagName) })
+                                    AssistChip(
+                                        onClick = { if (rel.tagName.isNotBlank()) onOpenTagCode(rel.tagName) },
+                                        leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                        label = { Text(rel.tagName) }
+                                    )
                                 }
                                 IconButton(
                                     onClick = {

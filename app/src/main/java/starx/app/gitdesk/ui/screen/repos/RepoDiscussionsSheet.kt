@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -157,22 +159,56 @@ fun RepoDiscussionsSheet(
 
         val active = state.selectedDiscussion
         if (active == null) {
+            var selectedCategory by remember { mutableStateOf<String?>(null) }
+            val displayedDiscussions = remember(state.discussions, selectedCategory) {
+                val cat = selectedCategory
+                if (cat.isNullOrBlank()) state.discussions
+                else state.discussions.filter { it.categoryName.equals(cat, ignoreCase = true) }
+            }
             when {
                 state.isLoading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 state.discussions.isEmpty() -> Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text("该仓库暂无 Discussions（或未开启讨论区）", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                else -> LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.discussions, key = { it.id }) { disc ->
-                        Card(onClick = { viewModel.selectDiscussion(disc) }, modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("#${disc.number} ${disc.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                    if (disc.categoryName.isNotBlank()) {
-                                        AssistChip(onClick = {}, label = { Text(disc.categoryName, style = MaterialTheme.typography.labelSmall) })
+                else -> Column(modifier = Modifier.fillMaxSize()) {
+                    selectedCategory?.let { cat ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { selectedCategory = null },
+                                label = { Text("分类: $cat") },
+                                trailingIcon = { Icon(Icons.Default.Close, contentDescription = "清除筛选", modifier = Modifier.size(14.dp)) }
+                            )
+                            Text(
+                                text = "${displayedDiscussions.size} 条",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(displayedDiscussions, key = { it.id }) { disc ->
+                            Card(onClick = { viewModel.selectDiscussion(disc) }, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("#${disc.number} ${disc.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                        if (disc.categoryName.isNotBlank()) {
+                                            val isPicked = selectedCategory.equals(disc.categoryName, ignoreCase = true)
+                                            FilterChip(
+                                                selected = isPicked,
+                                                onClick = { selectedCategory = if (isPicked) null else disc.categoryName },
+                                                label = { Text(disc.categoryName, style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
                                     }
+                                    Text("${disc.authorLogin} • ${disc.commentsCount} 条回复 • ${disc.createdAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Text("${disc.authorLogin} • ${disc.commentsCount} 条回复 • ${disc.createdAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

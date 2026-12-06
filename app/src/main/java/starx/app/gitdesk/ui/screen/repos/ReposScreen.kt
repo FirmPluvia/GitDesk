@@ -446,7 +446,7 @@ fun CreateRepositoryDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RepoSettingsSheet(
+fun RepoSettingsSheet(
     detail: GitHubRepoDetail?,
     branches: List<RepoBranch>,
     isLoading: Boolean,

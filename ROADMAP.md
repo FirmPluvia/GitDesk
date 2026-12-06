@@ -1,0 +1,63 @@
+# GitDesk 功能优化与演进路线（Roadmap）
+
+> 起始版本：`v2.8.2`  
+> 目标：在稳固现有全量移动工作台能力的基础上，按四大模块分阶段补全功能闭环、深化核心体验、治理代码架构并构建移动端差异化优势。
+
+---
+
+## 第一大块：现存功能缺口与断链补全（P0）
+
+- [x] **DeepLink 全路径直达与空回调修复**
+  - 修复 `GitDeskNavGraph` 中深度链接进入仓库后 `onOpenSettings = {}` 无响应的问题。
+  - 扩展 `IncomingIntentBus` 解析 `issues/{num}`、`pull/{num}`、`releases(/tag/{tag})`、`blob/{branch}/{path}`、`tree/{branch}/{path}`、`actions`、`commits` 等路径并直达对应页面/Tab。
+- [x] **标签与分类芯片交互补全**
+  - `RepoDetailScreen`：点击 Issue Label 芯片支持按 Label 筛选（带清除筛选条）；点击 Release Tag 芯片直接以该 Tag 打开代码浏览器。
+  - `RepoDiscussionsSheet`：点击分类芯片支持按分类过滤 Discussions（带清除筛选条）。
+- [x] **Actions 日志排查能力补强**
+  - 日志查看器升级为全屏页面，支持关键词实时搜索、`LazyColumn` 虚拟化按行渲染、错误/警告行高亮、「仅错误 / 警告」筛选开关与一键复制日志。
+- [x] **国际化（i18n）覆盖率提升（首批核心页面）**
+  - 在 `AppStrings` 中补全代码浏览器、日志查看、表格浏览器与筛选通用中/英键值，并接入 `CodeBrowserSheet`、`MarkdownText` 等高频二级界面（其余次要页面后续持续补齐）。
+
+---
+
+## 第二大块：核心体验深度优化（P1）
+
+- [ ] **README / Markdown 渲染增强**
+  - 页内 `#anchor` 锚点定位滚动跳转（不再跳外部浏览器）。
+  - 连续 Badge 徽章横向 `FlowRow` 紧凑排列。
+  - 支持 HTML `<details>/<summary>` 折叠块与任务列表 `- [x]`。
+  - 代码块一键复制 + 复用 `CodeHighlighter` 语法高亮。
+  - README 图片点击全屏双指缩放预览。
+- [ ] **代码阅读与编辑增强**
+  - 大文件按行 `LazyColumn` 虚拟化阅读与「跳转到指定行号（Go to Line）」。
+  - 代码浏览器内 Markdown 文件支持「源码 / 渲染预览」一键切换。
+  - 代理/镜像加速扩展覆盖 Release、Artifact 与 Raw 文件下载。
+- [ ] **离线缓存扩展**
+  - 扩展 `OfflineCacheStorage` 缓存最近浏览的文件树、代码文件与通知列表，并提供离线状态提示。
+
+---
+
+## 第三大块：架构与工程健康度（P1/P2）
+
+- [ ] **拆分超大单文件**
+  - 将 `RepoDetailScreen`（2400+ 行）、`RepoDetailViewModel`、`CodeBrowserSheet`、`GitHubRepositoryImpl` 按领域模块拆分，降低维护复杂度。
+- [ ] **建立单元测试与 CI 门禁**
+  - 为 `MarkdownText` 解析器、`GitIgnoreMatcher`、`GitSha1Hasher`、`ArchiveExtractor`、`SecretEncryptor`、`DownloadProxyHelper`、`IncomingIntentBus` 编写单元测试。
+  - 在 `.github/workflows/build-apk.yml` 加入 `:app:testDebugUnitTest` 自动检查。
+- [ ] **路由与返回栈统一**
+  - 逐步将多层嵌套 `Dialog`/`AppModalBottomSheet` 迁移为 `Navigation Compose` 统一返回栈管理。
+
+---
+
+## 第四大块：差异化产品演进方向（P2）
+
+- [ ] **移动端「发版与运维控制台」**
+  - 基于 WorkManager 的关注仓库 Actions 失败通知提醒。
+  - 一键发版闭环：bump 版本号 → 打 Tag → 追踪 Actions 构建 → 完成后直装 APK。
+  - 多仓库批量 Secrets / Variables 同步。
+- [ ] **更强的手机端轻量开发与推送**
+  - 本地推送增量变更对比（仅上传改动文件）+ 保存「本地目录 ↔ 远程仓库」一键同步预设。
+  - 接入自定义 LLM API 辅助：一键生成 Commit Message、总结 PR Diff、解读 Actions 报错日志、翻译英文 README。
+- [ ] **系统级体验打磨**
+  - 桌面小组件增加未读通知数、最近 CI 状态与快捷推送入口。
+  - 平板/折叠屏双栏自适应布局。

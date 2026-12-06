@@ -39,10 +39,12 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import starx.app.gitdesk.data.local.ApkInstallerHelper
+import starx.app.gitdesk.data.local.GitHubDeepLinkTarget
 import starx.app.gitdesk.data.local.IncomingIntentAction
 import starx.app.gitdesk.data.local.IncomingIntentBus
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.data.remote.AppUpdateChecker
 import starx.app.gitdesk.data.remote.AppUpdateInfo
@@ -55,10 +57,14 @@ import starx.app.gitdesk.ui.screen.explore.ExploreScreen
 import starx.app.gitdesk.ui.screen.push.PushScreen
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserSheet
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserViewModel
+import starx.app.gitdesk.ui.screen.repos.RepoAccessWebhooksSheet
+import starx.app.gitdesk.ui.screen.repos.RepoAccessWebhooksViewModel
 import starx.app.gitdesk.ui.screen.repos.RepoDetailScreen
 import starx.app.gitdesk.ui.screen.repos.RepoDetailViewModel
 import starx.app.gitdesk.ui.screen.repos.RepoSecretsSheet
+import starx.app.gitdesk.ui.screen.repos.RepoSettingsSheet
 import starx.app.gitdesk.ui.screen.repos.ReposScreen
+import starx.app.gitdesk.ui.screen.repos.ReposViewModel
 import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
@@ -90,6 +96,9 @@ class RootViewModel @Inject constructor(
 
     private val _deepLinkRepo = MutableStateFlow<GitHubRepo?>(null)
     val deepLinkRepo: StateFlow<GitHubRepo?> = _deepLinkRepo.asStateFlow()
+
+    private val _deepLinkTarget = MutableStateFlow<GitHubDeepLinkTarget>(GitHubDeepLinkTarget.Overview)
+    val deepLinkTarget: StateFlow<GitHubDeepLinkTarget> = _deepLinkTarget.asStateFlow()
 
     private val _pendingSharedFileUri = MutableStateFlow<Uri?>(null)
     val pendingSharedFileUri: StateFlow<Uri?> = _pendingSharedFileUri.asStateFlow()
@@ -133,6 +142,7 @@ class RootViewModel @Inject constructor(
                             htmlUrl = "https://github.com/${action.owner}/${action.repo}"
                         )
                     }
+                    _deepLinkTarget.value = action.target
                     _deepLinkRepo.value = repo
                 }
             }
@@ -145,6 +155,7 @@ class RootViewModel @Inject constructor(
 
     fun closeDeepLinkRepo() {
         _deepLinkRepo.value = null
+        _deepLinkTarget.value = GitHubDeepLinkTarget.Overview
     }
 
     fun consumeSharedFileUri() {
@@ -256,12 +267,17 @@ fun GitDeskRoot(
     val rootContext = LocalContext.current
     val pendingIntentAction by rootViewModel.pendingIntentAction.collectAsStateWithLifecycle()
     val deepLinkRepo by rootViewModel.deepLinkRepo.collectAsStateWithLifecycle()
+    val deepLinkTarget by rootViewModel.deepLinkTarget.collectAsStateWithLifecycle()
     val pendingSharedFileUri by rootViewModel.pendingSharedFileUri.collectAsStateWithLifecycle()
     val deepLinkDetailVm: RepoDetailViewModel = hiltViewModel()
     val deepLinkCodeVm: CodeBrowserViewModel = hiltViewModel()
     val deepLinkSecretsVm: SecretsViewModel = hiltViewModel()
+    val deepLinkReposVm: ReposViewModel = hiltViewModel()
+    val deepLinkReposState by deepLinkReposVm.uiState.collectAsStateWithLifecycle()
+    val deepLinkAccessVm: RepoAccessWebhooksViewModel = hiltViewModel()
     var showDeepLinkCode by remember { mutableStateOf(false) }
     var showDeepLinkSecrets by remember { mutableStateOf(false) }
+    var showDeepLinkAccessWebhooks by remember { mutableStateOf(false) }
     val isMiuix = LocalIsMiuixStyle.current
     val strings = LocalStrings.current
     var showAddAccount by remember { mutableStateOf(false) }
@@ -304,8 +320,29 @@ fun GitDeskRoot(
         }
     }
 
-    LaunchedEffect(deepLinkRepo) {
-        deepLinkRepo?.let { deepLinkDetailVm.openRepo(it) }
+    LaunchedEffect(deepLinkRepo, deepLinkTarget) {
+        val repo = deepLinkRepo ?: return@LaunchedEffect
+        deepLinkDetailVm.openRepo(repo)
+        when (val target = deepLinkTarget) {
+            GitHubDeepLinkTarget.Overview -> Unit
+            is GitHubDeepLinkTarget.Issues -> deepLinkDetailVm.selectTab(RepoTabId.ISSUES)
+            is GitHubDeepLinkTarget.PullRequests -> deepLinkDetailVm.selectTab(RepoTabId.PULL_REQUESTS)
+            GitHubDeepLinkTarget.Actions -> deepLinkDetailVm.selectTab(RepoTabId.ACTIONS)
+            is GitHubDeepLinkTarget.Releases -> deepLinkDetailVm.selectTab(RepoTabId.RELEASES)
+            is GitHubDeepLinkTarget.Commits -> deepLinkDetailVm.selectTab(RepoTabId.COMMITS)
+            is GitHubDeepLinkTarget.Code -> {
+                val targetBranch = target.ref?.takeIf { it.isNotBlank() } ?: repo.defaultBranch
+                deepLinkCodeVm.openRepository(
+                    owner = repo.ownerLogin,
+                    repoName = repo.name,
+                    branch = targetBranch,
+                    branches = emptyList(),
+                    initialPath = target.path,
+                    openAsFile = target.isFile
+                )
+                showDeepLinkCode = true
+            }
+        }
     }
 
     LaunchedEffect(uiConfig.startTab) {
@@ -371,7 +408,9 @@ fun GitDeskRoot(
                 deepLinkCodeVm.openRepository(repo.ownerLogin, repo.name, branch, branches)
                 showDeepLinkCode = true
             },
-            onOpenSettings = {},
+            onOpenSettings = { repo ->
+                deepLinkReposVm.openRepoSettings(repo)
+            },
             onOpenSecrets = { repo ->
                 deepLinkSecretsVm.openRepo(repo.ownerLogin, repo.name)
                 showDeepLinkSecrets = true
@@ -386,6 +425,35 @@ fun GitDeskRoot(
 
     if (showDeepLinkSecrets) {
         RepoSecretsSheet(viewModel = deepLinkSecretsVm, onDismiss = { showDeepLinkSecrets = false })
+    }
+
+    if (showDeepLinkAccessWebhooks) {
+        RepoAccessWebhooksSheet(viewModel = deepLinkAccessVm, onDismiss = { showDeepLinkAccessWebhooks = false })
+    }
+
+    if (deepLinkReposState.showSettingsSheet) {
+        RepoSettingsSheet(
+            detail = deepLinkReposState.repoDetail,
+            branches = deepLinkReposState.selectedRepoBranches,
+            isLoading = deepLinkReposState.isSavingSettings,
+            statusMessage = deepLinkReposState.settingsMessage,
+            onSave = deepLinkReposVm::saveRepoSettings,
+            onOpenSecrets = { detail ->
+                deepLinkReposVm.dismissRepoSettings()
+                deepLinkSecretsVm.openRepo(detail.ownerLogin, detail.name)
+                showDeepLinkSecrets = true
+            },
+            onOpenAccessWebhooks = { detail ->
+                deepLinkReposVm.dismissRepoSettings()
+                deepLinkAccessVm.openRepo(detail.ownerLogin, detail.name)
+                showDeepLinkAccessWebhooks = true
+            },
+            onDelete = {
+                deepLinkReposVm.deleteCurrentRepository()
+                rootViewModel.closeDeepLinkRepo()
+            },
+            onDismiss = deepLinkReposVm::dismissRepoSettings
+        )
     }
 
     startupUpdate?.let { info ->

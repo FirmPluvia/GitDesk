@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import starx.app.gitdesk.ui.i18n.LocalStrings
 
 private const val DEFAULT_TABLE_PREVIEW_ROWS = 25
 private const val TABLE_LOAD_MORE_STEP = 50
@@ -386,7 +387,7 @@ private fun MarkdownTable(
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("全屏/搜索", style = MaterialTheme.typography.labelSmall)
+                        Text(LocalStrings.current["table.fullscreen_search"], style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
@@ -505,6 +506,8 @@ private fun FullScreenTableSheet(
         else block.rows.filter { row -> row.any { it.contains(q, ignoreCase = true) } }
     }
 
+    val strings = LocalStrings.current
+
     AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
@@ -515,7 +518,7 @@ private fun FullScreenTableSheet(
                 title = {
                     Column {
                         Text(
-                            text = "表格浏览",
+                            text = strings["table.viewer_title"],
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -530,7 +533,7 @@ private fun FullScreenTableSheet(
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = strings["common.close"])
                     }
                 },
                 actions = {
@@ -546,12 +549,12 @@ private fun FullScreenTableSheet(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("在表格中搜索关键词…") },
+                placeholder = { Text(strings["table.search_hint"]) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "清除")
+                            Icon(Icons.Default.Close, contentDescription = strings["common.clear"])
                         }
                     }
                 },
@@ -564,7 +567,7 @@ private fun FullScreenTableSheet(
             if (filteredRows.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "未找到匹配的表格行",
+                        text = strings["table.empty"],
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

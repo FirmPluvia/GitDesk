@@ -206,7 +206,32 @@ object I18nCatalog {
         "settings.section_notifications" to "通知与系统集成",
         "settings.bg_notify_title" to "后台通知与 Actions 提醒",
         "orgs.title" to "我的 Organizations",
-        "repo.manage_access_webhooks" to "管理协作者与 Webhooks"
+        "repo.manage_access_webhooks" to "管理协作者与 Webhooks",
+
+        // Code browser & logs & table
+        "code.soft_wrap" to "自动换行",
+        "code.copy" to "复制代码",
+        "code.rename_move" to "重命名 / 移动",
+        "code.history" to "提交历史",
+        "code.delete" to "删除文件",
+        "code.more_actions" to "更多操作",
+        "code.find_in_file" to "文件内查找",
+        "code.edit" to "编辑代码",
+        "code.preview" to "切换只读预览",
+        "code.commit_changes" to "提交更改",
+        "log.all" to "全部日志",
+        "log.errors_warnings" to "仅错误 / 警告",
+        "log.filter_hint" to "过滤日志关键词（如 error / warning）…",
+        "log.empty" to "无匹配日志行",
+        "log.copy" to "复制日志",
+        "table.fullscreen_search" to "全屏/搜索",
+        "table.viewer_title" to "表格浏览",
+        "table.search_hint" to "在表格中搜索关键词…",
+        "table.empty" to "未找到匹配的表格行",
+        "common.close" to "关闭",
+        "common.clear" to "清除",
+        "common.label_filter" to "标签",
+        "common.category_filter" to "分类"
     )
 
     private val zhFullTermsOverlay: Map<String, String> = mapOf(
@@ -345,7 +370,32 @@ object I18nCatalog {
         "settings.section_notifications" to "Notifications & System",
         "settings.bg_notify_title" to "Background Notifications & CI Alerts",
         "orgs.title" to "Organizations",
-        "repo.manage_access_webhooks" to "Collaborators & Webhooks"
+        "repo.manage_access_webhooks" to "Collaborators & Webhooks",
+
+        // Code browser & logs & table
+        "code.soft_wrap" to "Soft Wrap",
+        "code.copy" to "Copy Code",
+        "code.rename_move" to "Rename / Move",
+        "code.history" to "File History",
+        "code.delete" to "Delete File",
+        "code.more_actions" to "More Actions",
+        "code.find_in_file" to "Find in File",
+        "code.edit" to "Edit File",
+        "code.preview" to "Read-only Preview",
+        "code.commit_changes" to "Commit Changes",
+        "log.all" to "All Logs",
+        "log.errors_warnings" to "Errors / Warnings",
+        "log.filter_hint" to "Filter log keywords (e.g. error / warning)…",
+        "log.empty" to "No matching log lines",
+        "log.copy" to "Copy Logs",
+        "table.fullscreen_search" to "Full / Search",
+        "table.viewer_title" to "Table Viewer",
+        "table.search_hint" to "Search in table…",
+        "table.empty" to "No matching rows",
+        "common.close" to "Close",
+        "common.clear" to "Clear",
+        "common.label_filter" to "Label",
+        "common.category_filter" to "Category"
     )
 
     fun resolve(

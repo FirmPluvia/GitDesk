@@ -81,15 +81,26 @@ class CodeBrowserViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(CodeBrowserUiState())
     val uiState: StateFlow<CodeBrowserUiState> = _uiState.asStateFlow()
 
-    fun openRepository(owner: String, repoName: String, branch: String, branches: List<RepoBranch>) {
+    fun openRepository(
+        owner: String,
+        repoName: String,
+        branch: String,
+        branches: List<RepoBranch>,
+        initialPath: String = "",
+        openAsFile: Boolean = false
+    ) {
+        val dirPath = if (openAsFile) initialPath.substringBeforeLast('/', "") else initialPath
         _uiState.value = CodeBrowserUiState(
             owner = owner,
             repoName = repoName,
             branch = branch,
             branches = branches,
-            currentPath = ""
+            currentPath = dirPath
         )
-        loadDirectory("")
+        loadDirectory(dirPath)
+        if (openAsFile && initialPath.isNotBlank()) {
+            openFilePath(initialPath)
+        }
     }
 
     fun switchBranch(branch: String) {
@@ -261,6 +272,10 @@ class CodeBrowserViewModel @Inject constructor(
             loadDirectory(item.path)
             return
         }
+        openFilePath(item.path)
+    }
+
+    fun openFilePath(path: String) {
         val state = _uiState.value
         viewModelScope.launch {
             _uiState.update {
@@ -273,7 +288,7 @@ class CodeBrowserViewModel @Inject constructor(
                     statusMessage = null
                 )
             }
-            gitHubRepository.getFileContent(state.owner, state.repoName, item.path, state.branch).fold(
+            gitHubRepository.getFileContent(state.owner, state.repoName, path, state.branch).fold(
                 onSuccess = { file ->
                     _uiState.update {
                         it.copy(

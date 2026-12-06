@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
 
@@ -119,6 +120,7 @@ fun CodeBrowserSheet(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val isDark = LocalIsDarkTheme.current
+    val strings = LocalStrings.current
 
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var fileMoreMenuExpanded by remember { mutableStateOf(false) }
@@ -327,7 +329,7 @@ fun CodeBrowserSheet(
                                 ) {
                                     if (isEditableText && !state.isEditMode) {
                                         DropdownMenuItem(
-                                            text = { Text("自动换行") },
+                                            text = { Text(strings["code.soft_wrap"]) },
                                             leadingIcon = {
                                                 Icon(
                                                     Icons.AutoMirrored.Filled.WrapText,
@@ -353,7 +355,7 @@ fun CodeBrowserSheet(
                                     }
                                     if (isEditableText) {
                                         DropdownMenuItem(
-                                            text = { Text("复制代码") },
+                                            text = { Text(strings["code.copy"]) },
                                             leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
                                             onClick = {
                                                 fileMoreMenuExpanded = false
@@ -362,7 +364,7 @@ fun CodeBrowserSheet(
                                         )
                                     }
                                     DropdownMenuItem(
-                                        text = { Text("重命名 / 移动") },
+                                        text = { Text(strings["code.rename_move"]) },
                                         leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) },
                                         onClick = {
                                             fileMoreMenuExpanded = false
@@ -370,7 +372,7 @@ fun CodeBrowserSheet(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("提交历史") },
+                                        text = { Text(strings["code.history"]) },
                                         leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
                                         onClick = {
                                             fileMoreMenuExpanded = false
@@ -379,7 +381,7 @@ fun CodeBrowserSheet(
                                     )
                                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                     DropdownMenuItem(
-                                        text = { Text("删除文件", color = MaterialTheme.colorScheme.error) },
+                                        text = { Text(strings["code.delete"], color = MaterialTheme.colorScheme.error) },
                                         leadingIcon = {
                                             Icon(
                                                 Icons.Default.DeleteOutline,
