@@ -23,7 +23,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Lock
@@ -86,7 +88,9 @@ fun ReposScreen(
     viewModel: ReposViewModel = hiltViewModel(),
     detailViewModel: RepoDetailViewModel = hiltViewModel(),
     codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel(),
-    secretsViewModel: SecretsViewModel = hiltViewModel()
+    secretsViewModel: SecretsViewModel = hiltViewModel(),
+    organizationsViewModel: OrganizationsViewModel = hiltViewModel(),
+    accessWebhooksViewModel: RepoAccessWebhooksViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalStrings.current
@@ -94,6 +98,8 @@ fun ReposScreen(
     var showCodeBrowser by remember { mutableStateOf(false) }
     var showRepoSecrets by remember { mutableStateOf(false) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
+    var showOrganizationsSheet by remember { mutableStateOf(false) }
+    var showAccessWebhooksSheet by remember { mutableStateOf(false) }
 
     if (activeRepoDetail != null) {
         RepoDetailScreen(
@@ -138,6 +144,12 @@ fun ReposScreen(
                         ) {
                             Icon(Icons.Default.Notifications, contentDescription = "通知中心")
                         }
+                    }
+                    IconButton(onClick = {
+                        organizationsViewModel.loadOrganizations()
+                        showOrganizationsSheet = true
+                    }) {
+                        Icon(Icons.Default.Groups, contentDescription = "我的组织")
                     }
                     IconButton(onClick = viewModel::openCreateDialog) {
                         Icon(Icons.Default.Add, contentDescription = "新建仓库")
@@ -242,6 +254,24 @@ fun ReposScreen(
         }
     }
 
+    if (showOrganizationsSheet) {
+        OrganizationsSheet(
+            viewModel = organizationsViewModel,
+            onOpenRepo = { repo ->
+                detailViewModel.openRepo(repo)
+                activeRepoDetail = repo
+            },
+            onDismiss = { showOrganizationsSheet = false }
+        )
+    }
+
+    if (showAccessWebhooksSheet) {
+        RepoAccessWebhooksSheet(
+            viewModel = accessWebhooksViewModel,
+            onDismiss = { showAccessWebhooksSheet = false }
+        )
+    }
+
     if (showCodeBrowser) {
         CodeBrowserSheet(
             onDismiss = { showCodeBrowser = false },
@@ -269,6 +299,11 @@ fun ReposScreen(
                 viewModel.dismissRepoSettings()
                 secretsViewModel.openRepo(detail.ownerLogin, detail.name)
                 showRepoSecrets = true
+            },
+            onOpenAccessWebhooks = { detail ->
+                viewModel.dismissRepoSettings()
+                accessWebhooksViewModel.openRepo(detail.ownerLogin, detail.name)
+                showAccessWebhooksSheet = true
             },
             onDelete = {
                 viewModel.deleteCurrentRepository()
@@ -418,6 +453,7 @@ private fun RepoSettingsSheet(
     statusMessage: String?,
     onSave: (UpdateRepoParams) -> Unit,
     onOpenSecrets: (GitHubRepoDetail) -> Unit,
+    onOpenAccessWebhooks: (GitHubRepoDetail) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -550,6 +586,16 @@ private fun RepoSettingsSheet(
                     Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("管理仓库 Secrets & Variables")
+                }
+
+                OutlinedButton(
+                    onClick = { onOpenAccessWebhooks(detail) },
+                    enabled = !isLoading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.ManageAccounts, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("管理协作者与 Webhooks")
                 }
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))

@@ -14,6 +14,7 @@ import starx.app.gitdesk.domain.model.ReleaseApkBehavior
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoComment
+import starx.app.gitdesk.domain.model.RepoCompareResult
 import starx.app.gitdesk.domain.model.RepoCommitDetail
 import starx.app.gitdesk.domain.model.RepoCommitSummary
 import starx.app.gitdesk.domain.model.RepoIssue
@@ -42,12 +43,16 @@ import javax.inject.Inject
 data class RepoDetailUiState(
     val repo: GitHubRepo? = null,
     val isOwner: Boolean = false,
+    val currentUserLogin: String = "",
     val selectedTab: RepoTabId = RepoTabId.OVERVIEW,
     val activeBranch: String = "main",
     val branches: List<RepoBranch> = emptyList(),
     val tags: List<RepoTag> = emptyList(),
     val isLoadingBranchesTags: Boolean = false,
     val isSyncingFork: Boolean = false,
+    val compareResult: RepoCompareResult? = null,
+    val isComparing: Boolean = false,
+    val compareError: String? = null,
     val isStarred: Boolean = false,
     val isForking: Boolean = false,
     val readmeText: String? = null,
@@ -146,6 +151,7 @@ class RepoDetailViewModel @Inject constructor(
         _uiState.value = RepoDetailUiState(
             repo = repo,
             isOwner = ownerMatch,
+            currentUserLogin = currentLogin.orEmpty(),
             selectedTab = firstVisibleTab,
             activeBranch = repo.defaultBranch,
             isLoadingOverview = true
@@ -746,6 +752,77 @@ class RepoDetailViewModel @Inject constructor(
                 onFailure = { e ->
                     _uiState.update { it.copy(errorMessage = e.message ?: "删除附件失败") }
                 }
+            )
+        }
+    }
+
+    fun compareRefs(base: String, head: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isComparing = true, compareError = null, compareResult = null) }
+            gitHubRepository.compareCommits(repo.ownerLogin, repo.name, base, head).fold(
+                onSuccess = { res -> _uiState.update { it.copy(compareResult = res, isComparing = false) } },
+                onFailure = { e -> _uiState.update { it.copy(isComparing = false, compareError = e.message ?: "对比失败") } }
+            )
+        }
+    }
+
+    fun editComment(commentId: Long, newBody: String, isPr: Boolean) {
+        val repo = _uiState.value.repo ?: return
+        if (newBody.isBlank()) return
+        viewModelScope.launch {
+            gitHubRepository.updateIssueComment(repo.ownerLogin, repo.name, commentId, newBody).fold(
+                onSuccess = { updated ->
+                    _uiState.update { st ->
+                        if (isPr) st.copy(prComments = st.prComments.map { if (it.id == commentId) updated else it }, actionMessage = "评论已更新")
+                        else st.copy(issueComments = st.issueComments.map { if (it.id == commentId) updated else it }, actionMessage = "评论已更新")
+                    }
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "更新评论失败") } }
+            )
+        }
+    }
+
+    fun deleteComment(commentId: Long, isPr: Boolean) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.deleteIssueComment(repo.ownerLogin, repo.name, commentId).fold(
+                onSuccess = {
+                    _uiState.update { st ->
+                        if (isPr) st.copy(prComments = st.prComments.filterNot { it.id == commentId }, actionMessage = "评论已删除")
+                        else st.copy(issueComments = st.issueComments.filterNot { it.id == commentId }, actionMessage = "评论已删除")
+                    }
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "删除评论失败") } }
+            )
+        }
+    }
+
+    fun addCommentReaction(commentId: Long, content: String) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            gitHubRepository.addIssueCommentReaction(repo.ownerLogin, repo.name, commentId, content).fold(
+                onSuccess = { _uiState.update { it.copy(actionMessage = "已添加表情回应") } },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "添加表情回应失败") } }
+            )
+        }
+    }
+
+    fun togglePrState(pr: RepoPullRequest) {
+        val repo = _uiState.value.repo ?: return
+        val nextState = if (pr.state == "open") "closed" else "open"
+        viewModelScope.launch {
+            gitHubRepository.updatePullRequestState(repo.ownerLogin, repo.name, pr.number, nextState).fold(
+                onSuccess = { updated ->
+                    _uiState.update {
+                        it.copy(
+                            selectedPr = updated,
+                            actionMessage = if (nextState == "closed") "已关闭 PR #${pr.number}" else "已重新打开 PR #${pr.number}"
+                        )
+                    }
+                    loadPrs(repo, _uiState.value.prFilterState)
+                },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "更新 PR 状态失败") } }
             )
         }
     }

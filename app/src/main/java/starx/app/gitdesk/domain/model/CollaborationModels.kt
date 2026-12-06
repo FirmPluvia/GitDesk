@@ -1,27 +1,51 @@
 package starx.app.gitdesk.domain.model
 
-enum class RepoListScope(val label: String) {
-    MY_REPOS("我的仓库"),
-    STARRED("我 Star 的")
-}
-
-data class GitHubNotification(
-    val id: String,
-    val unread: Boolean,
-    val reason: String,
-    val updatedAt: String,
-    val subjectTitle: String,
-    val subjectType: String,
-    val subjectUrl: String?,
-    val repo: GitHubRepo
+data class RepoCompareResult(
+    val status: String,
+    val aheadBy: Int,
+    val behindBy: Int,
+    val totalCommits: Int,
+    val commits: List<RepoCommitSummary>,
+    val files: List<RepoChangedFile>
 )
 
-data class RepoTag(
+data class GitHubOrganization(
+    val id: Long,
+    val login: String,
+    val avatarUrl: String,
+    val description: String
+)
+
+data class RepoCollaborator(
+    val id: Long,
+    val login: String,
+    val avatarUrl: String,
+    val roleName: String
+)
+
+data class RepoWebhook(
+    val id: Long,
     val name: String,
-    val commitSha: String
+    val active: Boolean,
+    val events: List<String>,
+    val url: String
 )
 
-data class SyncForkResult(
-    val message: String,
-    val mergeType: String? = null
+data class RepoDiscussion(
+    val id: String,
+    val number: Int,
+    val title: String,
+    val body: String,
+    val categoryName: String,
+    val authorLogin: String,
+    val createdAt: String,
+    val commentsCount: Int,
+    val url: String
+)
+
+data class RepoDiscussionComment(
+    val id: String,
+    val body: String,
+    val authorLogin: String,
+    val createdAt: String
 )

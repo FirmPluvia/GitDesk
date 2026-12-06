@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.RepoBranch
+import starx.app.gitdesk.domain.model.RepoCommitSummary
 import starx.app.gitdesk.domain.model.RepoFileContent
 import starx.app.gitdesk.domain.model.RepoTreeItem
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
@@ -39,7 +40,10 @@ data class CodeBrowserUiState(
     val isInFileSearchOpen: Boolean = false,
     val inFileSearchQuery: String = "",
     val isSaving: Boolean = false,
-    val statusMessage: String? = null
+    val statusMessage: String? = null,
+    val showFileHistory: Boolean = false,
+    val isLoadingFileHistory: Boolean = false,
+    val fileHistory: List<RepoCommitSummary> = emptyList()
 ) {
     val hasUnsavedChanges: Boolean
         get() = openFile != null && isEditMode && editedContent != (openFile.textContent ?: "")
@@ -99,6 +103,22 @@ class CodeBrowserViewModel @Inject constructor(
             )
         }
         loadDirectory("")
+    }
+
+    fun openFileHistory() {
+        val s = _uiState.value
+        val file = s.openFile ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(showFileHistory = true, isLoadingFileHistory = true, fileHistory = emptyList(), errorMessage = null) }
+            gitHubRepository.listFileCommits(s.owner, s.repoName, s.branch, file.path).fold(
+                onSuccess = { list -> _uiState.update { it.copy(fileHistory = list, isLoadingFileHistory = false) } },
+                onFailure = { e -> _uiState.update { it.copy(isLoadingFileHistory = false, errorMessage = e.message ?: "获取文件历史失败") } }
+            )
+        }
+    }
+
+    fun dismissFileHistory() {
+        _uiState.update { it.copy(showFileHistory = false) }
     }
 
     fun toggleGlobalSearch(open: Boolean) {

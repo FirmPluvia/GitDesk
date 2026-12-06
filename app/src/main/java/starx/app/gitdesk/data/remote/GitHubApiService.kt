@@ -1,6 +1,15 @@
 package starx.app.gitdesk.data.remote
 
+import starx.app.gitdesk.data.remote.dto.AddCollaboratorRequestDto
 import starx.app.gitdesk.data.remote.dto.BranchDto
+import starx.app.gitdesk.data.remote.dto.CollaboratorDto
+import starx.app.gitdesk.data.remote.dto.CompareCommitsResponseDto
+import starx.app.gitdesk.data.remote.dto.CreateReactionRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateWebhookRequestDto
+import starx.app.gitdesk.data.remote.dto.GraphQlRequestDto
+import starx.app.gitdesk.data.remote.dto.OrganizationDto
+import starx.app.gitdesk.data.remote.dto.UpdatePullRequestStateDto
+import starx.app.gitdesk.data.remote.dto.WebhookDto
 import starx.app.gitdesk.data.remote.dto.CheckAnnotationDto
 import starx.app.gitdesk.data.remote.dto.ContributorDto
 import starx.app.gitdesk.data.remote.dto.GistDto
@@ -693,4 +702,110 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Path("ref", encoded = true) ref: String
     ): Response<ResponseBody>
+
+    // --- Goal 2: Compare, File Commits, Comment Reactions/Edit/Delete, PR State, Orgs, Collaborators, Webhooks, GraphQL ---
+    @GET("repos/{owner}/{repo}/compare/{basehead}")
+    suspend fun compareCommits(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("basehead", encoded = true) basehead: String
+    ): Response<CompareCommitsResponseDto>
+
+    @GET("repos/{owner}/{repo}/commits")
+    suspend fun listFileCommits(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("sha") branch: String,
+        @Query("path") path: String,
+        @Query("per_page") perPage: Int = 25
+    ): Response<List<RepoCommitListItemDto>>
+
+    @PATCH("repos/{owner}/{repo}/issues/comments/{comment_id}")
+    suspend fun updateIssueComment(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("comment_id") commentId: Long,
+        @Body body: CreateCommentRequestDto
+    ): Response<IssueCommentDto>
+
+    @DELETE("repos/{owner}/{repo}/issues/comments/{comment_id}")
+    suspend fun deleteIssueComment(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("comment_id") commentId: Long
+    ): Response<Unit>
+
+    @POST("repos/{owner}/{repo}/issues/comments/{comment_id}/reactions")
+    suspend fun addIssueCommentReaction(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("comment_id") commentId: Long,
+        @Body body: CreateReactionRequestDto
+    ): Response<JsonElement>
+
+    @PATCH("repos/{owner}/{repo}/pulls/{pull_number}")
+    suspend fun updatePullRequestState(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("pull_number") pullNumber: Int,
+        @Body body: UpdatePullRequestStateDto
+    ): Response<PullRequestDto>
+
+    @GET("user/orgs")
+    suspend fun listMyOrganizations(
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<OrganizationDto>>
+
+    @GET("orgs/{org}/repos")
+    suspend fun listOrganizationRepos(
+        @Path("org") org: String,
+        @Query("sort") sort: String = "updated",
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<GitHubRepoDto>>
+
+    @GET("repos/{owner}/{repo}/collaborators")
+    suspend fun listCollaborators(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<CollaboratorDto>>
+
+    @PUT("repos/{owner}/{repo}/collaborators/{username}")
+    suspend fun addCollaborator(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("username") username: String,
+        @Body body: AddCollaboratorRequestDto
+    ): Response<JsonElement>
+
+    @DELETE("repos/{owner}/{repo}/collaborators/{username}")
+    suspend fun removeCollaborator(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("username") username: String
+    ): Response<Unit>
+
+    @GET("repos/{owner}/{repo}/hooks")
+    suspend fun listWebhooks(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<WebhookDto>>
+
+    @POST("repos/{owner}/{repo}/hooks")
+    suspend fun createWebhook(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Body body: CreateWebhookRequestDto
+    ): Response<WebhookDto>
+
+    @DELETE("repos/{owner}/{repo}/hooks/{hook_id}")
+    suspend fun deleteWebhook(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("hook_id") hookId: Long
+    ): Response<Unit>
+
+    @POST("graphql")
+    suspend fun graphql(@Body body: GraphQlRequestDto): Response<JsonElement>
 }

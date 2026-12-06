@@ -78,6 +78,22 @@ import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
 import starx.app.gitdesk.domain.model.RepoWorkflowJob
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.RepoWorkflowStep
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import starx.app.gitdesk.data.remote.dto.AddCollaboratorRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateReactionRequestDto
+import starx.app.gitdesk.data.remote.dto.CreateWebhookRequestDto
+import starx.app.gitdesk.data.remote.dto.GraphQlRequestDto
+import starx.app.gitdesk.data.remote.dto.UpdatePullRequestStateDto
+import starx.app.gitdesk.data.remote.dto.WebhookConfigDto
+import starx.app.gitdesk.domain.model.GitHubOrganization
+import starx.app.gitdesk.domain.model.RepoCollaborator
+import starx.app.gitdesk.domain.model.RepoCompareResult
+import starx.app.gitdesk.domain.model.RepoDiscussion
+import starx.app.gitdesk.domain.model.RepoDiscussionComment
+import starx.app.gitdesk.domain.model.RepoWebhook
 import starx.app.gitdesk.domain.model.UpdateRepoParams
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import kotlinx.serialization.json.Json
@@ -1539,6 +1555,311 @@ class GitHubRepositoryImpl @Inject constructor(
                 )
             }
         }
+
+    override suspend fun compareCommits(owner: String, repo: String, base: String, head: String): Result<RepoCompareResult> {
+        return runCatching {
+            val baseEnc = URLEncoder.encode(base.trim(), "UTF-8").replace("+", "%20")
+            val headEnc = URLEncoder.encode(head.trim(), "UTF-8").replace("+", "%20")
+            val resp = apiService.compareCommits(owner, repo, "$baseEnc...$headEnc")
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "分支/Tag 对比失败"))
+            val dto = resp.body() ?: throw IllegalStateException("对比结果为空")
+            RepoCompareResult(
+                status = dto.status,
+                aheadBy = dto.aheadBy,
+                behindBy = dto.behindBy,
+                totalCommits = dto.totalCommits,
+                commits = dto.commits.map { c ->
+                    RepoCommitSummary(
+                        sha = c.sha,
+                        message = c.commit.message,
+                        authorName = c.commit.author?.name ?: c.author?.login ?: "Unknown",
+                        date = c.commit.author?.date.orEmpty()
+                    )
+                },
+                files = dto.files.map { f ->
+                    RepoChangedFile(
+                        filename = f.filename,
+                        status = f.status,
+                        additions = f.additions,
+                        deletions = f.deletions,
+                        patch = f.patch
+                    )
+                }
+            )
+        }
+    }
+
+    override suspend fun listFileCommits(owner: String, repo: String, branch: String, path: String): Result<List<RepoCommitSummary>> {
+        return runCatching {
+            val resp = apiService.listFileCommits(owner, repo, branch, path)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取文件历史失败"))
+            resp.body().orEmpty().map { c ->
+                RepoCommitSummary(
+                    sha = c.sha,
+                    message = c.commit.message,
+                    authorName = c.commit.author?.name ?: c.author?.login ?: "Unknown",
+                    date = c.commit.author?.date.orEmpty()
+                )
+            }
+        }
+    }
+
+    override suspend fun updateIssueComment(owner: String, repo: String, commentId: Long, body: String): Result<RepoComment> {
+        return runCatching {
+            val resp = apiService.updateIssueComment(owner, repo, commentId, CreateCommentRequestDto(body = body.trim()))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "更新评论失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回更新后的评论")
+            RepoComment(id = dto.id, body = dto.body, authorLogin = dto.user.login, createdAt = dto.createdAt)
+        }
+    }
+
+    override suspend fun deleteIssueComment(owner: String, repo: String, commentId: Long): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteIssueComment(owner, repo, commentId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "删除评论失败"))
+        }
+    }
+
+    override suspend fun addIssueCommentReaction(owner: String, repo: String, commentId: Long, content: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.addIssueCommentReaction(owner, repo, commentId, CreateReactionRequestDto(content = content))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "添加表情回应失败"))
+        }
+    }
+
+    override suspend fun updatePullRequestState(owner: String, repo: String, pullNumber: Int, state: String): Result<RepoPullRequest> {
+        return runCatching {
+            val resp = apiService.updatePullRequestState(owner, repo, pullNumber, UpdatePullRequestStateDto(state = state))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "更新 PR 状态失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回更新后的 PR")
+            RepoPullRequest(
+                id = dto.id,
+                number = dto.number,
+                title = dto.title,
+                body = dto.body.orEmpty(),
+                state = dto.state,
+                authorLogin = dto.user.login,
+                headBranch = dto.head.ref,
+                baseBranch = dto.base.ref,
+                isMerged = dto.merged,
+                mergeable = dto.mergeable,
+                additions = dto.additions,
+                deletions = dto.deletions,
+                changedFiles = dto.changedFiles,
+                createdAt = dto.createdAt
+            )
+        }
+    }
+
+    override suspend fun listMyOrganizations(): Result<List<GitHubOrganization>> {
+        return runCatching {
+            val resp = apiService.listMyOrganizations()
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取组织列表失败"))
+            resp.body().orEmpty().map {
+                GitHubOrganization(id = it.id, login = it.login, avatarUrl = it.avatarUrl, description = it.description.orEmpty())
+            }
+        }
+    }
+
+    override suspend fun listOrganizationRepos(org: String): Result<List<GitHubRepo>> {
+        return runCatching {
+            val resp = apiService.listOrganizationRepos(org)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取组织仓库失败"))
+            resp.body().orEmpty().map { it.toDomain() }
+        }
+    }
+
+    override suspend fun listCollaborators(owner: String, repo: String): Result<List<RepoCollaborator>> {
+        return runCatching {
+            val resp = apiService.listCollaborators(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取协作者列表失败"))
+            resp.body().orEmpty().map {
+                RepoCollaborator(id = it.id, login = it.login, avatarUrl = it.avatarUrl, roleName = it.roleName ?: "collaborator")
+            }
+        }
+    }
+
+    override suspend fun addCollaborator(owner: String, repo: String, username: String, permission: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.addCollaborator(owner, repo, username, AddCollaboratorRequestDto(permission = permission))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "邀请协作者失败"))
+        }
+    }
+
+    override suspend fun removeCollaborator(owner: String, repo: String, username: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.removeCollaborator(owner, repo, username)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "移除协作者失败"))
+        }
+    }
+
+    override suspend fun listWebhooks(owner: String, repo: String): Result<List<RepoWebhook>> {
+        return runCatching {
+            val resp = apiService.listWebhooks(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Webhooks 失败"))
+            resp.body().orEmpty().map {
+                RepoWebhook(id = it.id, name = it.name, active = it.active, events = it.events, url = it.config?.url.orEmpty())
+            }
+        }
+    }
+
+    override suspend fun createWebhook(owner: String, repo: String, url: String, events: List<String>): Result<RepoWebhook> {
+        return runCatching {
+            val resp = apiService.createWebhook(
+                owner,
+                repo,
+                CreateWebhookRequestDto(events = events, config = WebhookConfigDto(url = url))
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "创建 Webhook 失败"))
+            val dto = resp.body() ?: throw IllegalStateException("未返回新建 Webhook")
+            RepoWebhook(id = dto.id, name = dto.name, active = dto.active, events = dto.events, url = dto.config?.url.orEmpty())
+        }
+    }
+
+    override suspend fun deleteWebhook(owner: String, repo: String, hookId: Long): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteWebhook(owner, repo, hookId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "删除 Webhook 失败"))
+        }
+    }
+
+    override suspend fun listRepoDiscussions(owner: String, repo: String): Result<List<RepoDiscussion>> {
+        return runCatching {
+            val query = """
+                query(${'$'}owner: String!, ${'$'}name: String!) {
+                  repository(owner: ${'$'}owner, name: ${'$'}name) {
+                    discussions(first: 25, orderBy: {field: UPDATED_AT, direction: DESC}) {
+                      nodes {
+                        id
+                        number
+                        title
+                        body
+                        url
+                        createdAt
+                        category { name }
+                        author { login }
+                        comments { totalCount }
+                      }
+                    }
+                  }
+                }
+            """.trimIndent()
+            val vars = buildJsonObject {
+                put("owner", JsonPrimitive(owner))
+                put("name", JsonPrimitive(repo))
+            }
+            val resp = apiService.graphql(GraphQlRequestDto(query = query, variables = vars))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Discussions 失败"))
+            val root = resp.body()?.jsonObject ?: return@runCatching emptyList()
+            val errors = root["errors"]?.jsonArray
+            if (errors != null && errors.isNotEmpty()) {
+                val msg = errors.first().jsonObject["message"]?.jsonPrimitive?.content ?: "GraphQL 查询失败"
+                throw IllegalStateException(msg)
+            }
+            val nodes = root["data"]?.jsonObject
+                ?.get("repository")?.jsonObject
+                ?.get("discussions")?.jsonObject
+                ?.get("nodes")?.jsonArray
+                ?: return@runCatching emptyList()
+            nodes.mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                RepoDiscussion(
+                    id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
+                    number = obj["number"]?.jsonPrimitive?.intOrNull ?: 0,
+                    title = obj["title"]?.jsonPrimitive?.content.orEmpty(),
+                    body = obj["body"]?.jsonPrimitive?.content.orEmpty(),
+                    categoryName = (obj["category"] as? JsonObject)?.get("name")?.jsonPrimitive?.content.orEmpty(),
+                    authorLogin = (obj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "ghost",
+                    createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty(),
+                    commentsCount = (obj["comments"] as? JsonObject)?.get("totalCount")?.jsonPrimitive?.intOrNull ?: 0,
+                    url = obj["url"]?.jsonPrimitive?.content.orEmpty()
+                )
+            }
+        }
+    }
+
+    override suspend fun listDiscussionComments(owner: String, repo: String, number: Int): Result<List<RepoDiscussionComment>> {
+        return runCatching {
+            val query = """
+                query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!) {
+                  repository(owner: ${'$'}owner, name: ${'$'}name) {
+                    discussion(number: ${'$'}number) {
+                      comments(first: 40) {
+                        nodes {
+                          id
+                          body
+                          createdAt
+                          author { login }
+                        }
+                      }
+                    }
+                  }
+                }
+            """.trimIndent()
+            val vars = buildJsonObject {
+                put("owner", JsonPrimitive(owner))
+                put("name", JsonPrimitive(repo))
+                put("number", JsonPrimitive(number))
+            }
+            val resp = apiService.graphql(GraphQlRequestDto(query = query, variables = vars))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Discussion 评论失败"))
+            val root = resp.body()?.jsonObject ?: return@runCatching emptyList()
+            val nodes = root["data"]?.jsonObject
+                ?.get("repository")?.jsonObject
+                ?.get("discussion")?.jsonObject
+                ?.get("comments")?.jsonObject
+                ?.get("nodes")?.jsonArray
+                ?: return@runCatching emptyList()
+            nodes.mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                RepoDiscussionComment(
+                    id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
+                    body = obj["body"]?.jsonPrimitive?.content.orEmpty(),
+                    authorLogin = (obj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "ghost",
+                    createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty()
+                )
+            }
+        }
+    }
+
+    override suspend fun addDiscussionComment(discussionId: String, body: String): Result<RepoDiscussionComment> {
+        return runCatching {
+            val mutation = """
+                mutation(${'$'}discussionId: ID!, ${'$'}body: String!) {
+                  addDiscussionComment(input: {discussionId: ${'$'}discussionId, body: ${'$'}body}) {
+                    comment {
+                      id
+                      body
+                      createdAt
+                      author { login }
+                    }
+                  }
+                }
+            """.trimIndent()
+            val vars = buildJsonObject {
+                put("discussionId", JsonPrimitive(discussionId))
+                put("body", JsonPrimitive(body))
+            }
+            val resp = apiService.graphql(GraphQlRequestDto(query = mutation, variables = vars))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "回复 Discussion 失败"))
+            val root = resp.body()?.jsonObject ?: throw IllegalStateException("响应为空")
+            val errors = root["errors"]?.jsonArray
+            if (errors != null && errors.isNotEmpty()) {
+                val msg = errors.first().jsonObject["message"]?.jsonPrimitive?.content ?: "回复失败"
+                throw IllegalStateException(msg)
+            }
+            val obj = root["data"]?.jsonObject
+                ?.get("addDiscussionComment")?.jsonObject
+                ?.get("comment")?.jsonObject
+                ?: throw IllegalStateException("未返回新建回复")
+            RepoDiscussionComment(
+                id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
+                body = obj["body"]?.jsonPrimitive?.content.orEmpty(),
+                authorLogin = (obj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "me",
+                createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty()
+            )
+        }
+    }
 
     private fun isBinaryExtension(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()

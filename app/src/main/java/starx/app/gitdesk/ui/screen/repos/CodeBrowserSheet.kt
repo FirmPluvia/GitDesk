@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Visibility
@@ -216,6 +218,9 @@ fun CodeBrowserSheet(
                                     Icon(Icons.Default.Save, contentDescription = "提交更改", tint = MaterialTheme.colorScheme.primary)
                                 }
                             }
+                        }
+                        IconButton(onClick = viewModel::openFileHistory) {
+                            Icon(Icons.Default.History, contentDescription = "文件提交历史")
                         }
                         IconButton(onClick = { showDeleteFileDialog = true }) {
                             Icon(Icons.Default.DeleteOutline, contentDescription = "删除文件", tint = MaterialTheme.colorScheme.error)
@@ -738,6 +743,53 @@ fun CodeBrowserSheet(
             },
             dismissButton = {
                 TextButton(onClick = { showNewFileDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (state.showFileHistory && state.openFile != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissFileHistory,
+            title = { Text("提交历史: ${state.openFile!!.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = {
+                when {
+                    state.isLoadingFileHistory -> Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    state.fileHistory.isEmpty() -> Text("暂无该文件的提交记录")
+                    else -> Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.fileHistory.forEach { c ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(c.message.lines().firstOrNull().orEmpty(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            "${c.sha.take(7)} • ${c.authorName} • ${c.date.take(10)}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { clipboard.setText(AnnotatedString(c.sha)) }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = "复制 SHA", modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissFileHistory) { Text("关闭") }
             }
         )
     }

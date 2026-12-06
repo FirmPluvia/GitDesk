@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
@@ -145,7 +147,8 @@ fun RepoDetailScreen(
     onOpenSettings: (repo: GitHubRepo) -> Unit,
     onOpenSecrets: (repo: GitHubRepo) -> Unit = {},
     viewModel: RepoDetailViewModel = hiltViewModel(),
-    userProfileViewModel: UserProfileViewModel = hiltViewModel()
+    userProfileViewModel: UserProfileViewModel = hiltViewModel(),
+    discussionsViewModel: RepoDiscussionsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
@@ -158,6 +161,8 @@ fun RepoDetailScreen(
     var showCreateReleaseDialog by remember { mutableStateOf(false) }
     var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
     var showBranchTagManager by remember { mutableStateOf(false) }
+    var showCompareSheet by remember { mutableStateOf(false) }
+    var showDiscussionsSheet by remember { mutableStateOf(false) }
     var communityInitialTab by remember { mutableStateOf<Int?>(null) }
     var showUserProfileSheet by remember { mutableStateOf(false) }
 
@@ -306,6 +311,14 @@ fun RepoDetailScreen(
                             showBranchTagManager = true
                         },
                         label = { Text(strings["repo.branch_tag"]) }
+                    )
+                    AssistChip(
+                        onClick = {
+                            viewModel.loadBranchesAndTags()
+                            showCompareSheet = true
+                        },
+                        leadingIcon = { Icon(Icons.Default.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("对比") }
                     )
                     if (repo.isFork) {
                         AssistChip(
@@ -465,7 +478,11 @@ fun RepoDetailScreen(
                             communityInitialTab = tabIdx
                         },
                         isDownloadingSourceZip = state.isDownloadingSourceZip,
-                        onDownloadSourceZip = viewModel::downloadSourceZip
+                        onDownloadSourceZip = viewModel::downloadSourceZip,
+                        onOpenDiscussions = {
+                            discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
+                            showDiscussionsSheet = true
+                        }
                     )
                     RepoTabId.COMMITS -> CommitsTabContent(
                         commits = state.commits,
@@ -530,7 +547,11 @@ fun RepoDetailScreen(
                                 communityInitialTab = tabIdx
                             },
                             isDownloadingSourceZip = state.isDownloadingSourceZip,
-                            onDownloadSourceZip = viewModel::downloadSourceZip
+                            onDownloadSourceZip = viewModel::downloadSourceZip,
+                            onOpenDiscussions = {
+                                discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
+                                showDiscussionsSheet = true
+                            }
                         )
                         RepoTabId.COMMITS -> CommitsTabContent(
                             commits = state.commits,
@@ -609,6 +630,28 @@ fun RepoDetailScreen(
                 viewModel.openRepo(targetRepo)
             },
             onDismiss = { showUserProfileSheet = false }
+        )
+    }
+
+    if (showCompareSheet) {
+        RepoCompareSheet(
+            repoFullName = repo.fullName,
+            activeBranch = state.activeBranch,
+            defaultBranch = repo.defaultBranch,
+            branches = state.branches,
+            tags = state.tags,
+            compareResult = state.compareResult,
+            isComparing = state.isComparing,
+            errorMessage = state.compareError,
+            onCompare = viewModel::compareRefs,
+            onDismiss = { showCompareSheet = false }
+        )
+    }
+
+    if (showDiscussionsSheet) {
+        RepoDiscussionsSheet(
+            viewModel = discussionsViewModel,
+            onDismiss = { showDiscussionsSheet = false }
         )
     }
 
@@ -777,6 +820,7 @@ fun RepoDetailScreen(
     state.selectedIssue?.let { issue ->
         IssueDetailSheet(
             issue = issue,
+            currentUserLogin = state.currentUserLogin,
             comments = state.issueComments,
             availableLabels = state.repoLabels,
             onLoadLabels = viewModel::loadRepoLabels,
@@ -786,6 +830,9 @@ fun RepoDetailScreen(
             onToggleState = { viewModel.toggleIssueState(issue) },
             onEditIssue = { newTitle, newBody -> viewModel.editIssue(issue, newTitle, newBody) },
             onAddComment = viewModel::addIssueComment,
+            onEditComment = { cid, body -> viewModel.editComment(cid, body, isPr = false) },
+            onDeleteComment = { cid -> viewModel.deleteComment(cid, isPr = false) },
+            onReactComment = viewModel::addCommentReaction,
             onDismiss = viewModel::dismissIssueDetail
         )
     }
@@ -793,6 +840,7 @@ fun RepoDetailScreen(
     state.selectedPr?.let { pr ->
         PullRequestDetailSheet(
             pr = pr,
+            currentUserLogin = state.currentUserLogin,
             files = state.prFiles,
             comments = state.prComments,
             availableLabels = state.repoLabels,
@@ -802,6 +850,10 @@ fun RepoDetailScreen(
             },
             onSubmitReview = { event, body -> viewModel.submitPrReview(pr.number, event, body) },
             onAddComment = viewModel::addPrComment,
+            onEditComment = { cid, body -> viewModel.editComment(cid, body, isPr = true) },
+            onDeleteComment = { cid -> viewModel.deleteComment(cid, isPr = true) },
+            onReactComment = viewModel::addCommentReaction,
+            onTogglePrState = { viewModel.togglePrState(pr) },
             onMerge = { method -> viewModel.mergePr(pr, method) },
             onDismiss = viewModel::dismissPrDetail
         )
@@ -897,7 +949,8 @@ private fun OverviewTabContent(
     onSelectTab: (RepoTabId) -> Unit,
     onOpenCommunity: (Int) -> Unit,
     isDownloadingSourceZip: Boolean,
-    onDownloadSourceZip: () -> Unit
+    onDownloadSourceZip: () -> Unit,
+    onOpenDiscussions: () -> Unit
 ) {
     val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
         uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
@@ -936,6 +989,11 @@ private fun OverviewTabContent(
                     }
                 },
                 label = { Text(if (isDownloadingSourceZip) "…" else LocalStrings.current["repo.source_zip"]) }
+            )
+            AssistChip(
+                onClick = onOpenDiscussions,
+                leadingIcon = { Icon(Icons.Default.Forum, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                label = { Text("Discussions") }
             )
         }
 
@@ -1660,6 +1718,7 @@ private fun UpsertReleaseDialog(
 @Composable
 private fun IssueDetailSheet(
     issue: RepoIssue,
+    currentUserLogin: String,
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
     availableLabels: List<String>,
     onLoadLabels: () -> Unit,
@@ -1667,6 +1726,9 @@ private fun IssueDetailSheet(
     onToggleState: () -> Unit,
     onEditIssue: (String, String) -> Unit,
     onAddComment: (String) -> Unit,
+    onEditComment: (Long, String) -> Unit,
+    onDeleteComment: (Long) -> Unit,
+    onReactComment: (Long, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var replyText by remember { mutableStateOf("") }
@@ -1710,12 +1772,13 @@ private fun IssueDetailSheet(
             HorizontalDivider()
             Text("评论 (${comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             comments.forEach { c ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(c.authorLogin, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                        MarkdownText(markdown = c.body, modifier = Modifier.fillMaxWidth())
-                    }
-                }
+                EnhancedCommentCard(
+                    comment = c,
+                    isAuthor = currentUserLogin.isNotBlank() && c.authorLogin.equals(currentUserLogin, ignoreCase = true),
+                    onEdit = { newBody -> onEditComment(c.id, newBody) },
+                    onDelete = { onDeleteComment(c.id) },
+                    onReact = { emoji -> onReactComment(c.id, emoji) }
+                )
             }
             OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("添加评论") }, modifier = Modifier.fillMaxWidth())
             Button(
@@ -1772,6 +1835,7 @@ private fun IssueDetailSheet(
 @Composable
 private fun PullRequestDetailSheet(
     pr: RepoPullRequest,
+    currentUserLogin: String,
     files: List<RepoChangedFile>,
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
     availableLabels: List<String>,
@@ -1779,6 +1843,10 @@ private fun PullRequestDetailSheet(
     onUpdateLabelsAssignees: (List<String>, List<String>) -> Unit,
     onSubmitReview: (event: String, body: String) -> Unit,
     onAddComment: (String) -> Unit,
+    onEditComment: (Long, String) -> Unit,
+    onDeleteComment: (Long) -> Unit,
+    onReactComment: (Long, String) -> Unit,
+    onTogglePrState: () -> Unit,
     onMerge: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1836,6 +1904,11 @@ private fun PullRequestDetailSheet(
                     }
                 }
             }
+            if (!pr.isMerged) {
+                OutlinedButton(onClick = onTogglePrState, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (pr.state == "open") "关闭 Pull Request" else "重新打开 Pull Request")
+                }
+            }
 
             if (files.isNotEmpty()) {
                 HorizontalDivider()
@@ -1848,12 +1921,13 @@ private fun PullRequestDetailSheet(
             HorizontalDivider()
             Text("评论 (${comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             comments.forEach { c ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(c.authorLogin, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                        MarkdownText(markdown = c.body, modifier = Modifier.fillMaxWidth())
-                    }
-                }
+                EnhancedCommentCard(
+                    comment = c,
+                    isAuthor = currentUserLogin.isNotBlank() && c.authorLogin.equals(currentUserLogin, ignoreCase = true),
+                    onEdit = { newBody -> onEditComment(c.id, newBody) },
+                    onDelete = { onDeleteComment(c.id) },
+                    onReact = { emoji -> onReactComment(c.id, emoji) }
+                )
             }
             OutlinedTextField(value = replyText, onValueChange = { replyText = it }, label = { Text("添加 PR 评论") }, modifier = Modifier.fillMaxWidth())
             Button(
@@ -2157,5 +2231,98 @@ private fun WorkflowRunDetailSheet(
             }
         }
         }
+    }
+}
+
+
+@Composable
+private fun EnhancedCommentCard(
+    comment: starx.app.gitdesk.domain.model.RepoComment,
+    isAuthor: Boolean,
+    onEdit: (String) -> Unit,
+    onDelete: () -> Unit,
+    onReact: (String) -> Unit
+) {
+    var showEdit by remember { mutableStateOf(false) }
+    var showDelete by remember { mutableStateOf(false) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${comment.authorLogin} • ${comment.createdAt.take(10)}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (isAuthor) {
+                    Row {
+                        IconButton(onClick = { showEdit = true }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Edit, contentDescription = "编辑评论", modifier = Modifier.size(16.dp))
+                        }
+                        IconButton(onClick = { showDelete = true }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "删除评论", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+            MarkdownText(markdown = comment.body, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("+1" to "👍", "heart" to "❤️", "hooray" to "🎉", "rocket" to "🚀").forEach { (key, emoji) ->
+                    AssistChip(
+                        onClick = { onReact(key) },
+                        label = { Text(emoji, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showEdit) {
+        var draft by remember(comment.id) { mutableStateOf(comment.body) }
+        AlertDialog(
+            onDismissRequest = { showEdit = false },
+            title = { Text("编辑评论") },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showEdit = false
+                        onEdit(draft)
+                    },
+                    enabled = draft.isNotBlank()
+                ) { Text("保存") }
+            },
+            dismissButton = { TextButton(onClick = { showEdit = false }) { Text("取消") } }
+        )
+    }
+
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false },
+            title = { Text("删除评论") },
+            text = { Text("确认删除这条评论吗？") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDelete = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("删除") }
+            },
+            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("取消") } }
+        )
     }
 }

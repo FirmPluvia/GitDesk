@@ -30,6 +30,12 @@ import starx.app.gitdesk.domain.model.RepoWorkflow
 import starx.app.gitdesk.domain.model.RepoWorkflowArtifact
 import starx.app.gitdesk.domain.model.RepoWorkflowJob
 import starx.app.gitdesk.domain.model.RepoWorkflowRun
+import starx.app.gitdesk.domain.model.GitHubOrganization
+import starx.app.gitdesk.domain.model.RepoCollaborator
+import starx.app.gitdesk.domain.model.RepoCompareResult
+import starx.app.gitdesk.domain.model.RepoDiscussion
+import starx.app.gitdesk.domain.model.RepoDiscussionComment
+import starx.app.gitdesk.domain.model.RepoWebhook
 import starx.app.gitdesk.domain.model.UpdateRepoParams
 
 interface GitHubRepository {
@@ -150,4 +156,23 @@ interface GitHubRepository {
     // Full Job Logs & Source ZIP
     suspend fun getWorkflowJobFullLog(owner: String, repo: String, jobId: Long): Result<String>
     suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<String>
+
+    // Goal 2: Compare, File History, Comment Edit/Delete/Reactions, PR State, Orgs, Collaborators, Webhooks, Discussions
+    suspend fun compareCommits(owner: String, repo: String, base: String, head: String): Result<RepoCompareResult>
+    suspend fun listFileCommits(owner: String, repo: String, branch: String, path: String): Result<List<RepoCommitSummary>>
+    suspend fun updateIssueComment(owner: String, repo: String, commentId: Long, body: String): Result<RepoComment>
+    suspend fun deleteIssueComment(owner: String, repo: String, commentId: Long): Result<Unit>
+    suspend fun addIssueCommentReaction(owner: String, repo: String, commentId: Long, content: String): Result<Unit>
+    suspend fun updatePullRequestState(owner: String, repo: String, pullNumber: Int, state: String): Result<RepoPullRequest>
+    suspend fun listMyOrganizations(): Result<List<GitHubOrganization>>
+    suspend fun listOrganizationRepos(org: String): Result<List<GitHubRepo>>
+    suspend fun listCollaborators(owner: String, repo: String): Result<List<RepoCollaborator>>
+    suspend fun addCollaborator(owner: String, repo: String, username: String, permission: String = "push"): Result<Unit>
+    suspend fun removeCollaborator(owner: String, repo: String, username: String): Result<Unit>
+    suspend fun listWebhooks(owner: String, repo: String): Result<List<RepoWebhook>>
+    suspend fun createWebhook(owner: String, repo: String, url: String, events: List<String>): Result<RepoWebhook>
+    suspend fun deleteWebhook(owner: String, repo: String, hookId: Long): Result<Unit>
+    suspend fun listRepoDiscussions(owner: String, repo: String): Result<List<RepoDiscussion>>
+    suspend fun listDiscussionComments(owner: String, repo: String, number: Int): Result<List<RepoDiscussionComment>>
+    suspend fun addDiscussionComment(discussionId: String, body: String): Result<RepoDiscussionComment>
 }
