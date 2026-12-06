@@ -4,7 +4,10 @@ import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.ExploreCodeItem
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubNotification
+import starx.app.gitdesk.domain.model.ContributionDay
+import starx.app.gitdesk.domain.model.GitHubGist
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoContributor
 import starx.app.gitdesk.domain.model.RepoTag
 import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
@@ -117,4 +120,24 @@ interface GitHubRepository {
     suspend fun deleteReleaseAsset(owner: String, repo: String, assetId: Long): Result<Unit>
     suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String): Result<File>
     suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String): Result<String>
+
+    // User Profile, Follow & Activity
+    suspend fun getUserProfile(username: String): Result<GitHubUserProfile>
+    suspend fun isFollowingUser(username: String): Boolean
+    suspend fun setFollowUser(username: String, follow: Boolean): Result<Unit>
+    suspend fun listUserFollowers(username: String): Result<List<ExploreUserItem>>
+    suspend fun listUserFollowing(username: String): Result<List<ExploreUserItem>>
+    suspend fun getUserContributionHeatmap(username: String): Result<List<ContributionDay>>
+
+    // Repo Community
+    suspend fun listRepoContributors(owner: String, repo: String): Result<List<RepoContributor>>
+    suspend fun listRepoStargazers(owner: String, repo: String): Result<List<ExploreUserItem>>
+    suspend fun listRepoForks(owner: String, repo: String): Result<List<GitHubRepo>>
+
+    // Gists
+    suspend fun listMyGists(): Result<List<GitHubGist>>
+    suspend fun getGistDetail(gistId: String): Result<GitHubGist>
+    suspend fun createGist(description: String, filename: String, content: String, isPublic: Boolean): Result<GitHubGist>
+    suspend fun updateGist(gistId: String, description: String, filename: String, content: String): Result<GitHubGist>
+    suspend fun deleteGist(gistId: String): Result<Unit>
 }

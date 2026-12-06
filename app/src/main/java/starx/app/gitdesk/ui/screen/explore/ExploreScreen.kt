@@ -89,12 +89,14 @@ fun ExploreScreen(
     viewModel: ExploreViewModel = hiltViewModel(),
     detailViewModel: RepoDetailViewModel = hiltViewModel(),
     codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel(),
-    secretsViewModel: SecretsViewModel = hiltViewModel()
+    secretsViewModel: SecretsViewModel = hiltViewModel(),
+    userProfileViewModel: UserProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
     var showCodeBrowser by remember { mutableStateOf(false) }
     var showRepoSecrets by remember { mutableStateOf(false) }
+    var showUserProfileSheet by remember { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -403,7 +405,7 @@ fun ExploreScreen(
                                     Card(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { viewModel.openUserRepos(user) }
+                                            .clickable { userProfileViewModel.loadUser(user.login); showUserProfileSheet = true }
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(14.dp),
@@ -430,8 +432,8 @@ fun ExploreScreen(
                                                 )
                                             }
                                             AssistChip(
-                                                onClick = { viewModel.openUserRepos(user) },
-                                                label = { Text("查看仓库") }
+                                                onClick = { userProfileViewModel.loadUser(user.login); showUserProfileSheet = true },
+                                                label = { Text("查看主页") }
                                             )
                                         }
                                     }
@@ -488,6 +490,17 @@ fun ExploreScreen(
         RepoSecretsSheet(
             viewModel = secretsViewModel,
             onDismiss = { showRepoSecrets = false }
+        )
+    }
+
+    if (showUserProfileSheet) {
+        UserProfileSheet(
+            viewModel = userProfileViewModel,
+            onOpenRepo = { repo ->
+                detailViewModel.openRepo(repo)
+                activeRepoDetail = repo
+            },
+            onDismiss = { showUserProfileSheet = false }
         )
     }
 }

@@ -2,6 +2,11 @@ package starx.app.gitdesk.data.remote
 
 import starx.app.gitdesk.data.remote.dto.BranchDto
 import starx.app.gitdesk.data.remote.dto.CheckAnnotationDto
+import starx.app.gitdesk.data.remote.dto.ContributorDto
+import starx.app.gitdesk.data.remote.dto.GistDto
+import starx.app.gitdesk.data.remote.dto.SearchUserDto
+import starx.app.gitdesk.data.remote.dto.UpsertGistRequestDto
+import starx.app.gitdesk.data.remote.dto.UserEventDto
 import starx.app.gitdesk.data.remote.dto.CreateBlobRequestDto
 import starx.app.gitdesk.data.remote.dto.CreateBlobResponseDto
 import starx.app.gitdesk.data.remote.dto.CreateCommentRequestDto
@@ -578,4 +583,79 @@ interface GitHubApiService {
     @Streaming
     @GET
     suspend fun downloadFileByUrl(@Url url: String): Response<ResponseBody>
+
+    // --- User Profile, Follow, Followers/Following, Activity Events ---
+    @GET("users/{username}")
+    suspend fun getUserProfile(@Path("username") username: String): Response<GitHubUserDto>
+
+    @GET("user/following/{username}")
+    suspend fun checkFollowing(@Path("username") username: String): Response<Unit>
+
+    @PUT("user/following/{username}")
+    suspend fun followUser(@Path("username") username: String): Response<Unit>
+
+    @DELETE("user/following/{username}")
+    suspend fun unfollowUser(@Path("username") username: String): Response<Unit>
+
+    @GET("users/{username}/followers")
+    suspend fun listUserFollowers(
+        @Path("username") username: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<SearchUserDto>>
+
+    @GET("users/{username}/following")
+    suspend fun listUserFollowing(
+        @Path("username") username: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<SearchUserDto>>
+
+    @GET("users/{username}/events/public")
+    suspend fun listUserPublicEvents(
+        @Path("username") username: String,
+        @Query("per_page") perPage: Int = 100
+    ): Response<List<UserEventDto>>
+
+    // --- Repo Contributors, Stargazers, Forks ---
+    @GET("repos/{owner}/{repo}/contributors")
+    suspend fun listRepoContributors(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<ContributorDto>>
+
+    @GET("repos/{owner}/{repo}/stargazers")
+    suspend fun listRepoStargazers(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<SearchUserDto>>
+
+    @GET("repos/{owner}/{repo}/forks")
+    suspend fun listRepoForks(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("sort") sort: String = "newest",
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<GitHubRepoDto>>
+
+    // --- Gists ---
+    @GET("gists")
+    suspend fun listMyGists(
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<GistDto>>
+
+    @GET("gists/{gist_id}")
+    suspend fun getGist(@Path("gist_id") gistId: String): Response<GistDto>
+
+    @POST("gists")
+    suspend fun createGist(@Body body: UpsertGistRequestDto): Response<GistDto>
+
+    @PATCH("gists/{gist_id}")
+    suspend fun updateGist(
+        @Path("gist_id") gistId: String,
+        @Body body: UpsertGistRequestDto
+    ): Response<GistDto>
+
+    @DELETE("gists/{gist_id}")
+    suspend fun deleteGist(@Path("gist_id") gistId: String): Response<Unit>
 }

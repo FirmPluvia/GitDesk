@@ -26,7 +26,11 @@ import starx.app.gitdesk.data.remote.dto.MergeUpstreamRequestDto
 import starx.app.gitdesk.data.remote.dto.DeleteFileRequestDto
 import starx.app.gitdesk.data.remote.dto.DispatchWorkflowRequestDto
 import starx.app.gitdesk.data.remote.dto.GitHubRepoDetailDto
+import starx.app.gitdesk.data.remote.dto.GistDto
+import starx.app.gitdesk.data.remote.dto.GistFileContentDto
 import starx.app.gitdesk.data.remote.dto.GitHubRepoDto
+import starx.app.gitdesk.data.remote.dto.UpsertGistRequestDto
+import java.time.LocalDate
 import starx.app.gitdesk.data.remote.dto.MergePullRequestDto
 import starx.app.gitdesk.data.remote.dto.ReplaceTopicsRequestDto
 import starx.app.gitdesk.data.remote.dto.RepoContentItemDto
@@ -40,7 +44,11 @@ import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.ExploreCodeItem
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubNotification
+import starx.app.gitdesk.domain.model.ContributionDay
+import starx.app.gitdesk.domain.model.GitHubGist
+import starx.app.gitdesk.domain.model.GitHubGistFile
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoContributor
 import starx.app.gitdesk.domain.model.RepoTag
 import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
@@ -1243,6 +1251,171 @@ class GitHubRepositoryImpl @Inject constructor(
                 }
             }
         }
+
+
+    override suspend fun getUserProfile(username: String): Result<GitHubUserProfile> {
+        return runCatching {
+            val resp = apiService.getUserProfile(username)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取用户主页失败"))
+            val dto = resp.body() ?: throw IllegalStateException("用户信息为空")
+            GitHubUserProfile(
+                id = dto.id,
+                login = dto.login,
+                name = dto.name.orEmpty(),
+                avatarUrl = dto.avatarUrl,
+                email = dto.email.orEmpty(),
+                bio = dto.bio.orEmpty(),
+                company = dto.company.orEmpty(),
+                location = dto.location.orEmpty(),
+                blog = dto.blog.orEmpty(),
+                followers = dto.followers,
+                following = dto.following,
+                publicRepos = dto.publicRepos
+            )
+        }
+    }
+
+    override suspend fun isFollowingUser(username: String): Boolean {
+        return runCatching { apiService.checkFollowing(username).code() == 204 }.getOrDefault(false)
+    }
+
+    override suspend fun setFollowUser(username: String, follow: Boolean): Result<Unit> {
+        return runCatching {
+            val resp = if (follow) apiService.followUser(username) else apiService.unfollowUser(username)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, if (follow) "关注失败" else "取消关注失败"))
+        }
+    }
+
+    override suspend fun listUserFollowers(username: String): Result<List<ExploreUserItem>> {
+        return runCatching {
+            val resp = apiService.listUserFollowers(username)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取关注者失败"))
+            resp.body().orEmpty().map { ExploreUserItem(it.id, it.login, it.avatarUrl, it.type, it.htmlUrl) }
+        }
+    }
+
+    override suspend fun listUserFollowing(username: String): Result<List<ExploreUserItem>> {
+        return runCatching {
+            val resp = apiService.listUserFollowing(username)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取正在关注列表失败"))
+            resp.body().orEmpty().map { ExploreUserItem(it.id, it.login, it.avatarUrl, it.type, it.htmlUrl) }
+        }
+    }
+
+    override suspend fun getUserContributionHeatmap(username: String): Result<List<ContributionDay>> {
+        return runCatching {
+            val resp = apiService.listUserPublicEvents(username)
+            val counts = mutableMapOf<String, Int>()
+            if (resp.isSuccessful) {
+                resp.body().orEmpty().forEach { ev ->
+                    val day = ev.createdAt.take(10)
+                    if (day.length == 10) {
+                        counts[day] = (counts[day] ?: 0) + 1
+                    }
+                }
+            }
+            val today = LocalDate.now()
+            (83 downTo 0).map { offset ->
+                val d = today.minusDays(offset.toLong()).toString()
+                ContributionDay(date = d, count = counts[d] ?: 0)
+            }
+        }
+    }
+
+    override suspend fun listRepoContributors(owner: String, repo: String): Result<List<RepoContributor>> {
+        return runCatching {
+            val resp = apiService.listRepoContributors(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取贡献者失败"))
+            resp.body().orEmpty().map {
+                RepoContributor(it.id, it.login, it.avatarUrl, it.contributions, it.htmlUrl)
+            }
+        }
+    }
+
+    override suspend fun listRepoStargazers(owner: String, repo: String): Result<List<ExploreUserItem>> {
+        return runCatching {
+            val resp = apiService.listRepoStargazers(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Star 用户失败"))
+            resp.body().orEmpty().map { ExploreUserItem(it.id, it.login, it.avatarUrl, it.type, it.htmlUrl) }
+        }
+    }
+
+    override suspend fun listRepoForks(owner: String, repo: String): Result<List<GitHubRepo>> {
+        return runCatching {
+            val resp = apiService.listRepoForks(owner, repo)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Forks 列表失败"))
+            resp.body().orEmpty().map { it.toDomain() }
+        }
+    }
+
+    override suspend fun listMyGists(): Result<List<GitHubGist>> {
+        return runCatching {
+            val resp = apiService.listMyGists()
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Gists 失败（请确认 Token 具备 gist 权限）"))
+            resp.body().orEmpty().map { it.toDomain() }
+        }
+    }
+
+    override suspend fun getGistDetail(gistId: String): Result<GitHubGist> {
+        return runCatching {
+            val resp = apiService.getGist(gistId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Gist 详情失败"))
+            resp.body()?.toDomain() ?: throw IllegalStateException("Gist 详情为空")
+        }
+    }
+
+    override suspend fun createGist(description: String, filename: String, content: String, isPublic: Boolean): Result<GitHubGist> {
+        return runCatching {
+            val cleanName = filename.trim().ifBlank { "snippet.txt" }
+            val resp = apiService.createGist(
+                UpsertGistRequestDto(
+                    description = description.trim(),
+                    public = isPublic,
+                    files = mapOf(cleanName to GistFileContentDto(content = content))
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "创建 Gist 失败"))
+            resp.body()?.toDomain() ?: throw IllegalStateException("未返回新建的 Gist")
+        }
+    }
+
+    override suspend fun updateGist(gistId: String, description: String, filename: String, content: String): Result<GitHubGist> {
+        return runCatching {
+            val cleanName = filename.trim().ifBlank { "snippet.txt" }
+            val resp = apiService.updateGist(
+                gistId = gistId,
+                body = UpsertGistRequestDto(
+                    description = description.trim(),
+                    files = mapOf(cleanName to GistFileContentDto(content = content))
+                )
+            )
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "更新 Gist 失败"))
+            resp.body()?.toDomain() ?: throw IllegalStateException("未返回更新后的 Gist")
+        }
+    }
+
+    override suspend fun deleteGist(gistId: String): Result<Unit> {
+        return runCatching {
+            val resp = apiService.deleteGist(gistId)
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "删除 Gist 失败"))
+        }
+    }
+
+    private fun GistDto.toDomain() = GitHubGist(
+        id = id,
+        description = description.orEmpty(),
+        isPublic = public,
+        htmlUrl = htmlUrl,
+        updatedAt = updatedAt,
+        files = files.map { (key, f) ->
+            GitHubGistFile(
+                filename = f.filename ?: key,
+                language = f.language,
+                sizeBytes = f.size,
+                content = f.content
+            )
+        }
+    )
 
     private fun isBinaryExtension(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()

@@ -120,6 +120,8 @@ import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.ui.components.MarkdownText
 import starx.app.gitdesk.ui.screen.push.formatBytes
+import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
+import starx.app.gitdesk.ui.screen.explore.UserProfileViewModel
 import starx.app.gitdesk.ui.screen.settings.CustomizationSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,7 +131,8 @@ fun RepoDetailScreen(
     onOpenCodeBrowser: (repo: GitHubRepo, branch: String, branches: List<RepoBranch>) -> Unit,
     onOpenSettings: (repo: GitHubRepo) -> Unit,
     onOpenSecrets: (repo: GitHubRepo) -> Unit = {},
-    viewModel: RepoDetailViewModel = hiltViewModel()
+    viewModel: RepoDetailViewModel = hiltViewModel(),
+    userProfileViewModel: UserProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
@@ -140,6 +143,8 @@ fun RepoDetailScreen(
     var showCreateReleaseDialog by remember { mutableStateOf(false) }
     var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
     var showBranchTagManager by remember { mutableStateOf(false) }
+    var communityInitialTab by remember { mutableStateOf<Int?>(null) }
+    var showUserProfileSheet by remember { mutableStateOf(false) }
 
     val visibleTabs = remember(uiConfig.repoTabOrder, uiConfig.hiddenRepoTabs) {
         uiConfig.repoTabOrder.filter { !uiConfig.hiddenRepoTabs.contains(it) }
@@ -172,9 +177,13 @@ fun RepoDetailScreen(
                         Text(
                             text = repo.ownerLogin,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.clickable {
+                                userProfileViewModel.loadUser(repo.ownerLogin)
+                                showUserProfileSheet = true
+                            }
                         )
                     }
                 },
@@ -348,7 +357,11 @@ fun RepoDetailScreen(
                         readmeText = state.readmeText,
                         isLoading = state.isLoadingOverview,
                         onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
-                        onSelectTab = viewModel::selectTab
+                        onSelectTab = viewModel::selectTab,
+                        onOpenCommunity = { tabIdx ->
+                            viewModel.loadCommunity()
+                            communityInitialTab = tabIdx
+                        }
                     )
                     RepoTabId.COMMITS -> CommitsTabContent(
                         commits = state.commits,
@@ -416,7 +429,11 @@ fun RepoDetailScreen(
                             readmeText = state.readmeText,
                             isLoading = state.isLoadingOverview,
                             onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
-                            onSelectTab = viewModel::selectTab
+                            onSelectTab = viewModel::selectTab,
+                            onOpenCommunity = { tabIdx ->
+                                viewModel.loadCommunity()
+                                communityInitialTab = tabIdx
+                            }
                         )
                         RepoTabId.COMMITS -> CommitsTabContent(
                             commits = state.commits,
@@ -458,6 +475,35 @@ fun RepoDetailScreen(
                 }
             }
         }
+    }
+
+    communityInitialTab?.let { tabIdx ->
+        RepoCommunitySheet(
+            repoFullName = repo.fullName,
+            initialTab = tabIdx,
+            contributors = state.contributors,
+            stargazers = state.stargazers,
+            forks = state.forks,
+            isLoading = state.isLoadingCommunity,
+            onSelectUser = { username ->
+                userProfileViewModel.loadUser(username)
+                showUserProfileSheet = true
+            },
+            onSelectForkRepo = { forkRepo ->
+                viewModel.openRepo(forkRepo)
+            },
+            onDismiss = { communityInitialTab = null }
+        )
+    }
+
+    if (showUserProfileSheet) {
+        UserProfileSheet(
+            viewModel = userProfileViewModel,
+            onOpenRepo = { targetRepo ->
+                viewModel.openRepo(targetRepo)
+            },
+            onDismiss = { showUserProfileSheet = false }
+        )
     }
 
     if (showBranchTagManager) {
@@ -595,7 +641,8 @@ private fun OverviewTabContent(
     readmeText: String?,
     isLoading: Boolean,
     onOpenCode: () -> Unit,
-    onSelectTab: (RepoTabId) -> Unit
+    onSelectTab: (RepoTabId) -> Unit,
+    onOpenCommunity: (Int) -> Unit
 ) {
     val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
         uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
@@ -610,6 +657,15 @@ private fun OverviewTabContent(
     ) {
         if (!repo.description.isNullOrBlank()) {
             Text(text = repo.description, style = MaterialTheme.typography.bodyMedium)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            AssistChip(onClick = { onOpenCommunity(0) }, label = { Text("贡献者") })
+            AssistChip(onClick = { onOpenCommunity(1) }, label = { Text("Stargazers") })
+            AssistChip(onClick = { onOpenCommunity(2) }, label = { Text("Forks") })
         }
 
         if (visibleItems.isNotEmpty()) {

@@ -5,7 +5,9 @@ import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoContributor
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
 import starx.app.gitdesk.domain.model.RepoComment
@@ -43,6 +45,11 @@ data class RepoDetailUiState(
     val isForking: Boolean = false,
     val readmeText: String? = null,
     val isLoadingOverview: Boolean = false,
+    // Community
+    val contributors: List<RepoContributor> = emptyList(),
+    val stargazers: List<ExploreUserItem> = emptyList(),
+    val forks: List<GitHubRepo> = emptyList(),
+    val isLoadingCommunity: Boolean = false,
     // Commits
     val commits: List<RepoCommitSummary> = emptyList(),
     val isLoadingCommits: Boolean = false,
@@ -747,6 +754,24 @@ class RepoDetailViewModel @Inject constructor(
                 },
                 onFailure = { _uiState.update { it.copy(isLoadingMorePrs = false) } }
             )
+        }
+    }
+
+    fun loadCommunity() {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingCommunity = true) }
+            val contributors = gitHubRepository.listRepoContributors(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            val stargazers = gitHubRepository.listRepoStargazers(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            val forks = gitHubRepository.listRepoForks(repo.ownerLogin, repo.name).getOrDefault(emptyList())
+            _uiState.update {
+                it.copy(
+                    contributors = contributors,
+                    stargazers = stargazers,
+                    forks = forks,
+                    isLoadingCommunity = false
+                )
+            }
         }
     }
 }
