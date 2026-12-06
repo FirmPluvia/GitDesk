@@ -77,6 +77,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+private enum class DeepLinkOverlay {
+    CODE,
+    SECRETS,
+    ACCESS_WEBHOOKS
+}
+
 private fun BottomTabId.icon(): ImageVector = when (this) {
     BottomTabId.REPOS -> Icons.Default.Folder
     BottomTabId.EXPLORE -> Icons.Default.Explore
@@ -275,9 +281,7 @@ fun GitDeskRoot(
     val deepLinkReposVm: ReposViewModel = hiltViewModel()
     val deepLinkReposState by deepLinkReposVm.uiState.collectAsStateWithLifecycle()
     val deepLinkAccessVm: RepoAccessWebhooksViewModel = hiltViewModel()
-    var showDeepLinkCode by remember { mutableStateOf(false) }
-    var showDeepLinkSecrets by remember { mutableStateOf(false) }
-    var showDeepLinkAccessWebhooks by remember { mutableStateOf(false) }
+    val deepLinkOverlays = rememberOverlayBackStack<DeepLinkOverlay>()
     val isMiuix = LocalIsMiuixStyle.current
     val strings = LocalStrings.current
     var showAddAccount by remember { mutableStateOf(false) }
@@ -340,7 +344,7 @@ fun GitDeskRoot(
                     initialPath = target.path,
                     openAsFile = target.isFile
                 )
-                showDeepLinkCode = true
+                deepLinkOverlays.push(DeepLinkOverlay.CODE)
             }
         }
     }
@@ -403,32 +407,30 @@ fun GitDeskRoot(
 
     if (deepLinkRepo != null) {
         RepoDetailScreen(
-            onBack = rootViewModel::closeDeepLinkRepo,
+            onBack = {
+                deepLinkOverlays.clear()
+                rootViewModel.closeDeepLinkRepo()
+            },
             onOpenCodeBrowser = { repo, branch, branches ->
                 deepLinkCodeVm.openRepository(repo.ownerLogin, repo.name, branch, branches)
-                showDeepLinkCode = true
+                deepLinkOverlays.push(DeepLinkOverlay.CODE)
             },
             onOpenSettings = { repo ->
                 deepLinkReposVm.openRepoSettings(repo)
             },
             onOpenSecrets = { repo ->
                 deepLinkSecretsVm.openRepo(repo.ownerLogin, repo.name)
-                showDeepLinkSecrets = true
+                deepLinkOverlays.push(DeepLinkOverlay.SECRETS)
             },
             viewModel = deepLinkDetailVm
         )
     }
 
-    if (showDeepLinkCode) {
-        CodeBrowserSheet(onDismiss = { showDeepLinkCode = false }, viewModel = deepLinkCodeVm)
-    }
-
-    if (showDeepLinkSecrets) {
-        RepoSecretsSheet(viewModel = deepLinkSecretsVm, onDismiss = { showDeepLinkSecrets = false })
-    }
-
-    if (showDeepLinkAccessWebhooks) {
-        RepoAccessWebhooksSheet(viewModel = deepLinkAccessVm, onDismiss = { showDeepLinkAccessWebhooks = false })
+    when (deepLinkOverlays.current) {
+        DeepLinkOverlay.CODE -> CodeBrowserSheet(onDismiss = { deepLinkOverlays.pop() }, viewModel = deepLinkCodeVm)
+        DeepLinkOverlay.SECRETS -> RepoSecretsSheet(viewModel = deepLinkSecretsVm, onDismiss = { deepLinkOverlays.pop() })
+        DeepLinkOverlay.ACCESS_WEBHOOKS -> RepoAccessWebhooksSheet(viewModel = deepLinkAccessVm, onDismiss = { deepLinkOverlays.pop() })
+        null -> Unit
     }
 
     if (deepLinkReposState.showSettingsSheet) {
@@ -441,15 +443,16 @@ fun GitDeskRoot(
             onOpenSecrets = { detail ->
                 deepLinkReposVm.dismissRepoSettings()
                 deepLinkSecretsVm.openRepo(detail.ownerLogin, detail.name)
-                showDeepLinkSecrets = true
+                deepLinkOverlays.push(DeepLinkOverlay.SECRETS)
             },
             onOpenAccessWebhooks = { detail ->
                 deepLinkReposVm.dismissRepoSettings()
                 deepLinkAccessVm.openRepo(detail.ownerLogin, detail.name)
-                showDeepLinkAccessWebhooks = true
+                deepLinkOverlays.push(DeepLinkOverlay.ACCESS_WEBHOOKS)
             },
             onDelete = {
                 deepLinkReposVm.deleteCurrentRepository()
+                deepLinkOverlays.clear()
                 rootViewModel.closeDeepLinkRepo()
             },
             onDismiss = deepLinkReposVm::dismissRepoSettings

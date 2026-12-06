@@ -1,0 +1,412 @@
+package starx.app.gitdesk.ui.screen.repos
+
+import starx.app.gitdesk.ui.components.AppModalBottomSheet
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CallSplit
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Commit
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.MergeType
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import starx.app.gitdesk.data.local.ApkInstallerHelper
+import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.ReleaseApkBehavior
+import starx.app.gitdesk.domain.model.OverviewItemId
+import starx.app.gitdesk.domain.model.RepoBranch
+import starx.app.gitdesk.domain.model.RepoChangedFile
+import starx.app.gitdesk.domain.model.RepoCommitDetail
+import starx.app.gitdesk.domain.model.RepoIssue
+import starx.app.gitdesk.domain.model.RepoPullRequest
+import starx.app.gitdesk.domain.model.RepoRelease
+import starx.app.gitdesk.domain.model.RepoTabId
+import starx.app.gitdesk.domain.model.RepoWorkflowRun
+import starx.app.gitdesk.domain.model.UiCustomizationConfig
+import starx.app.gitdesk.ui.components.MarkdownEditorField
+import starx.app.gitdesk.ui.components.MarkdownText
+import starx.app.gitdesk.ui.components.MdBlock
+import starx.app.gitdesk.ui.components.markdownReadmeItems
+import starx.app.gitdesk.ui.components.rememberParsedMarkdown
+import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.screen.push.formatBytes
+import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
+import starx.app.gitdesk.ui.screen.explore.UserProfileViewModel
+import starx.app.gitdesk.ui.screen.settings.CustomizationSheet
+
+
+@Composable
+internal fun ReleasesTabContent(
+    state: RepoDetailUiState,
+    uiConfig: UiCustomizationConfig,
+    onOpenCreate: () -> Unit,
+    onEditRelease: (RepoRelease) -> Unit,
+    onOpenTagCode: (String) -> Unit,
+    onUploadAsset: (releaseId: Long, uri: Uri, fileName: String, mimeType: String) -> Unit,
+    onDeleteAsset: (assetId: Long, assetName: String) -> Unit,
+    onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit, (String) -> Unit) -> Unit,
+    onReportError: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var pendingUploadReleaseId by remember { mutableStateOf<Long?>(null) }
+    var deletingAsset by remember { mutableStateOf<starx.app.gitdesk.domain.model.RepoReleaseAsset?>(null) }
+
+    val assetPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val relId = pendingUploadReleaseId
+        if (uri != null && relId != null) {
+            var displayName = uri.lastPathSegment?.substringAfterLast('/') ?: "asset.bin"
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) displayName = c.getString(idx) ?: displayName
+                }
+            }
+            val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+            onUploadAsset(relId, uri, displayName, mime)
+        }
+        pendingUploadReleaseId = null
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = onOpenCreate) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(LocalStrings.current["repo.new_release"])
+            }
+        }
+        if (state.isLoadingReleases) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        } else if (state.releases.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Release 发版") }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(state.releases, key = { it.id }) { rel ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(rel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    AssistChip(
+                                        onClick = { if (rel.tagName.isNotBlank()) onOpenTagCode(rel.tagName) },
+                                        leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                        label = { Text(rel.tagName) }
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        pendingUploadReleaseId = rel.id
+                                        assetPicker.launch(arrayOf("*/*"))
+                                    },
+                                    enabled = state.uploadingReleaseId == null
+                                ) {
+                                    if (state.uploadingReleaseId == rel.id) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Default.Upload, contentDescription = "上传附件", modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                IconButton(onClick = { onEditRelease(rel) }) {
+                                    Icon(Icons.Default.Edit, contentDescription = "编辑 Release", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                            if (rel.body.isNotBlank()) {
+                                MarkdownText(markdown = rel.body, modifier = Modifier.fillMaxWidth())
+                            }
+                            rel.assets.forEach { asset ->
+                                val isApk = asset.name.endsWith(".apk", ignoreCase = true)
+                                val isDownloading = state.downloadingAssetId == asset.id
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onDownloadAsset(
+                                                asset,
+                                                { apkFile ->
+                                                    ApkInstallerHelper.installApk(context, apkFile)?.let(onReportError)
+                                                },
+                                                { url ->
+                                                    val opened = runCatching {
+                                                        context.startActivity(
+                                                            Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                            }
+                                                        )
+                                                        true
+                                                    }.getOrDefault(false)
+                                                    if (!opened) {
+                                                        onReportError("无法打开浏览器下载：$url")
+                                                    }
+                                                }
+                                            )
+                                        },
+                                        enabled = state.downloadingAssetId == null,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        if (isDownloading) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        }
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        val actionPrefix = when {
+                                            !isApk -> "下载 "
+                                            uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL -> "安装 "
+                                            uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_ONLY -> "下载 "
+                                            else -> "浏览器下载 "
+                                        }
+                                        Text(
+                                            text = if (isDownloading) "下载中…" else "$actionPrefix${asset.name} (${formatBytes(asset.sizeBytes)})",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { deletingAsset = asset },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = "删除附件",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (deletingAsset != null) {
+        val target = deletingAsset!!
+        AlertDialog(
+            onDismissRequest = { deletingAsset = null },
+            title = { Text("删除 Release 附件") },
+            text = { Text("确认删除附件「${target.name}」吗？") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteAsset(target.id, target.name)
+                        deletingAsset = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("删除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingAsset = null }) { Text("取消") }
+            }
+        )
+    }
+}
+
+@Composable
+internal fun UpsertReleaseDialog(
+    initialRelease: RepoRelease?,
+    onSave: (tagName: String, name: String, body: String, isPrerelease: Boolean) -> Unit,
+    onDelete: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    var tagName by remember { mutableStateOf(initialRelease?.tagName ?: "") }
+    var title by remember { mutableStateOf(initialRelease?.name ?: "") }
+    var body by remember { mutableStateOf(initialRelease?.body ?: "") }
+    var isPrerelease by remember { mutableStateOf(initialRelease?.isPrerelease ?: false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initialRelease == null) "新建 Release" else "编辑 Release") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = tagName,
+                    onValueChange = { tagName = it },
+                    label = { Text("Tag 标签 (如 v1.4.0)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("发布标题") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                MarkdownEditorField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = "更新说明 (支持 Markdown)",
+                    minLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("标记为预发布 (Pre-release)")
+                    Switch(checked = isPrerelease, onCheckedChange = { isPrerelease = it })
+                }
+                if (onDelete != null) {
+                    OutlinedButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("删除此 Release")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(tagName, title, body, isPrerelease) },
+                enabled = tagName.isNotBlank()
+            ) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}
+

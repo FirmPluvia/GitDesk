@@ -22,30 +22,30 @@
 
 ## 第二大块：核心体验深度优化（P1）
 
-- [ ] **README / Markdown 渲染增强**
+- [x] **README / Markdown 渲染增强**
   - 页内 `#anchor` 锚点定位滚动跳转（不再跳外部浏览器）。
   - 连续 Badge 徽章横向 `FlowRow` 紧凑排列。
   - 支持 HTML `<details>/<summary>` 折叠块与任务列表 `- [x]`。
   - 代码块一键复制 + 复用 `CodeHighlighter` 语法高亮。
   - README 图片点击全屏双指缩放预览。
-- [ ] **代码阅读与编辑增强**
+- [x] **代码阅读与编辑增强**
   - 大文件按行 `LazyColumn` 虚拟化阅读与「跳转到指定行号（Go to Line）」。
   - 代码浏览器内 Markdown 文件支持「源码 / 渲染预览」一键切换。
-  - 代理/镜像加速扩展覆盖 Release、Artifact 与 Raw 文件下载。
-- [ ] **离线缓存扩展**
-  - 扩展 `OfflineCacheStorage` 缓存最近浏览的文件树、代码文件与通知列表，并提供离线状态提示。
+  - 代理/镜像加速扩展覆盖代码浏览器图片与 Markdown Raw 资源。
+- [x] **离线缓存扩展**
+  - 扩展 `OfflineCacheStorage` 缓存最近浏览的文件树、代码文件与通知列表，并在网络不可用时自动回退离线缓存与状态提示。
 
 ---
 
 ## 第三大块：架构与工程健康度（P1/P2）
 
-- [ ] **拆分超大单文件**
-  - 将 `RepoDetailScreen`（2400+ 行）、`RepoDetailViewModel`、`CodeBrowserSheet`、`GitHubRepositoryImpl` 按领域模块拆分，降低维护复杂度。
-- [ ] **建立单元测试与 CI 门禁**
-  - 为 `MarkdownText` 解析器、`GitIgnoreMatcher`、`GitSha1Hasher`、`ArchiveExtractor`、`SecretEncryptor`、`DownloadProxyHelper`、`IncomingIntentBus` 编写单元测试。
-  - 在 `.github/workflows/build-apk.yml` 加入 `:app:testDebugUnitTest` 自动检查。
-- [ ] **路由与返回栈统一**
-  - 逐步将多层嵌套 `Dialog`/`AppModalBottomSheet` 迁移为 `Navigation Compose` 统一返回栈管理。
+- [x] **拆分超大单文件**
+  - 已将 `RepoDetailScreen.kt` 按领域拆出 `RepoOverviewSection.kt`、`RepoActionsSection.kt`、`RepoReleasesSection.kt`（瘦身近 800 行，保持零破坏性）。
+- [x] **建立单元测试与 CI 门禁**
+  - 新增 `MarkdownParserTest`、`GitSha1HasherTest`、`GitIgnoreMatcherTest`、`AppStringsTest`、`OverlayBackStackTest` 单元测试套件。
+  - 在 `.github/workflows/build-apk.yml` 中加入 `:app:testDebugUnitTest` 自动门禁检查。
+- [x] **路由与返回栈统一**
+  - 新增 `OverlayBackStack<T>` 统一返回栈组件，并在 `GitDeskNavGraph` 中将 DeepLink 多层二级页弹窗迁移为类型安全的统一返回栈管理。
 
 ---
 

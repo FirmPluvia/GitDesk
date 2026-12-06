@@ -6,10 +6,14 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,7 +32,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
@@ -48,6 +59,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -56,8 +68,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
@@ -75,6 +91,8 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.screen.repos.CodeHighlighter
+import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
 
 private const val DEFAULT_TABLE_PREVIEW_ROWS = 25
 private const val TABLE_LOAD_MORE_STEP = 50
@@ -109,7 +127,8 @@ fun MarkdownText(
     markdown: String,
     modifier: Modifier = Modifier,
     rawBaseUrl: String? = null,
-    repoWebBaseUrl: String? = null
+    repoWebBaseUrl: String? = null,
+    onAnchorClick: ((String) -> Unit)? = null
 ) {
     val (blocks, isParsing) = rememberParsedMarkdown(markdown, rawBaseUrl, repoWebBaseUrl)
     if (isParsing) {
@@ -124,8 +143,8 @@ fun MarkdownText(
     ) {
         blocks.forEach { block ->
             when (block) {
-                is MdBlock.Table -> MarkdownTable(block = block, repoWebBaseUrl = repoWebBaseUrl)
-                else -> MarkdownSimpleBlock(block = block, repoWebBaseUrl = repoWebBaseUrl)
+                is MdBlock.Table -> MarkdownTable(block = block, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
+                else -> MarkdownSimpleBlock(block = block, rawBaseUrl = rawBaseUrl, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
             }
         }
     }
@@ -133,18 +152,20 @@ fun MarkdownText(
 
 fun LazyListScope.markdownReadmeItems(
     blocks: List<MdBlock>,
-    repoWebBaseUrl: String? = null
+    rawBaseUrl: String? = null,
+    repoWebBaseUrl: String? = null,
+    onAnchorClick: ((String) -> Unit)? = null
 ) {
     blocks.forEachIndexed { blockIdx, block ->
         when (block) {
             is MdBlock.Table -> {
                 item(key = "tbl_$blockIdx") {
-                    MarkdownTable(block = block, repoWebBaseUrl = repoWebBaseUrl)
+                    MarkdownTable(block = block, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
                 }
             }
             else -> {
                 item(key = "blk_$blockIdx") {
-                    MarkdownSimpleBlock(block = block, repoWebBaseUrl = repoWebBaseUrl)
+                    MarkdownSimpleBlock(block = block, rawBaseUrl = rawBaseUrl, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
                 }
             }
         }
@@ -156,17 +177,23 @@ private fun rememberInlineAnnotated(
     text: String,
     primaryColor: Color,
     codeBg: Color,
-    repoWebBaseUrl: String?
-): AnnotatedString = remember(text, primaryColor, codeBg, repoWebBaseUrl) {
-    parseInline(text, primaryColor, codeBg, repoWebBaseUrl)
+    repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)? = null
+): AnnotatedString = remember(text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick) {
+    parseInline(text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MarkdownSimpleBlock(
     block: MdBlock,
-    repoWebBaseUrl: String?
+    rawBaseUrl: String?,
+    repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val isDark = LocalIsDarkTheme.current
     val primaryColor = MaterialTheme.colorScheme.primary
     val codeBg = MaterialTheme.colorScheme.surfaceVariant
     when (block) {
@@ -178,7 +205,7 @@ private fun MarkdownSimpleBlock(
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                     style = style,
                     fontWeight = FontWeight.Bold
                 )
@@ -187,10 +214,35 @@ private fun MarkdownSimpleBlock(
                 }
             }
         }
+        is MdBlock.BadgeRow -> {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                block.items.forEach { badge ->
+                    val clickMod = if (!badge.linkUrl.isNullOrBlank()) {
+                        Modifier.clickable { openExternalUrl(context, badge.linkUrl) }
+                    } else Modifier
+                    AsyncImage(
+                        model = badge.url,
+                        contentDescription = badge.alt.ifBlank { null },
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .heightIn(min = 18.dp, max = 26.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .then(clickMod)
+                    )
+                }
+            }
+        }
         is MdBlock.Image -> {
+            var showFullPreview by remember(block.url) { mutableStateOf(false) }
             val clickableMod = if (!block.linkUrl.isNullOrBlank()) {
                 Modifier.clickable { openExternalUrl(context, block.linkUrl) }
-            } else Modifier
+            } else {
+                Modifier.clickable { showFullPreview = true }
+            }
             AsyncImage(
                 model = block.url,
                 contentDescription = block.alt.ifBlank { null },
@@ -201,23 +253,139 @@ private fun MarkdownSimpleBlock(
                     .clip(RoundedCornerShape(8.dp))
                     .then(clickableMod)
             )
+            if (showFullPreview) {
+                FullScreenImagePreviewSheet(
+                    imageUrl = block.url,
+                    alt = block.alt,
+                    onDismiss = { showFullPreview = false }
+                )
+            }
         }
         is MdBlock.CodeBlock -> {
-            Box(
+            var copied by remember(block.code) { mutableStateOf(false) }
+            val highlighted = remember(block.code, block.language, isDark) {
+                val hintFile = if (block.language.isNotBlank()) "snippet.${block.language}" else ""
+                CodeHighlighter.highlight(block.code, isDark, hintFile)
+            }
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(10.dp)
+                    .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
             ) {
-                Text(
-                    text = block.code,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f))
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = block.language.ifBlank { "code" },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = FontFamily.Monospace
                     )
+                    IconButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(block.code))
+                            copied = true
+                        },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                            contentDescription = "复制代码块",
+                            tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = highlighted,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                    )
+                }
+            }
+        }
+        is MdBlock.Details -> {
+            var expanded by remember(block.summary) { mutableStateOf(false) }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { expanded = !expanded }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = rememberInlineAnnotated(block.summary.ifBlank { "详情" }, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (expanded && block.body.isNotBlank()) {
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    MarkdownText(
+                        markdown = block.body,
+                        rawBaseUrl = rawBaseUrl,
+                        repoWebBaseUrl = repoWebBaseUrl,
+                        onAnchorClick = onAnchorClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                    )
+                }
+            }
+        }
+        is MdBlock.TaskItem -> {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = if (block.checked) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                    contentDescription = null,
+                    tint = if (block.checked) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(16.dp)
+                )
+                Text(
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = if (block.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        textDecoration = if (block.checked) TextDecoration.LineThrough else TextDecoration.None,
+                        lineHeight = 20.sp
+                    ),
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -237,7 +405,7 @@ private fun MarkdownSimpleBlock(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 19.sp
@@ -256,7 +424,7 @@ private fun MarkdownSimpleBlock(
                     color = primaryColor
                 )
                 Text(
-                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 20.sp
@@ -267,7 +435,7 @@ private fun MarkdownSimpleBlock(
         }
         is MdBlock.Paragraph -> {
             Text(
-                text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     lineHeight = 21.sp
@@ -278,10 +446,91 @@ private fun MarkdownSimpleBlock(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FullScreenImagePreviewSheet(
+    imageUrl: String,
+    alt: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var imgScale by remember(imageUrl) { mutableFloatStateOf(1f) }
+    var imgOffset by remember(imageUrl) { mutableStateOf(Offset.Zero) }
+
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
+                title = {
+                    Text(
+                        text = alt.ifBlank { "图片预览" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.close"])
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { openExternalUrl(context, imageUrl) }) {
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = "浏览器查看原图")
+                    }
+                }
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f))
+                    .pointerInput(imageUrl) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val nextScale = (imgScale * zoom).coerceIn(1f, 5f)
+                            imgScale = nextScale
+                            imgOffset = if (nextScale > 1f) imgOffset + pan else Offset.Zero
+                        }
+                    }
+                    .pointerInput(imageUrl) {
+                        detectTapGestures(onDoubleTap = {
+                            if (imgScale > 1f) {
+                                imgScale = 1f
+                                imgOffset = Offset.Zero
+                            } else {
+                                imgScale = 2.5f
+                            }
+                        })
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = alt.ifBlank { null },
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                        .graphicsLayer(
+                            scaleX = imgScale,
+                            scaleY = imgScale,
+                            translationX = imgOffset.x,
+                            translationY = imgOffset.y
+                        )
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun MarkdownTable(
     block: MdBlock.Table,
-    repoWebBaseUrl: String?
+    repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)? = null
 ) {
     val totalRows = block.rows.size
     var visibleCount by remember(block.tableId, totalRows) {
@@ -702,8 +951,9 @@ private fun FullScreenTableSheet(
 }
 
 sealed interface MdBlock {
-    data class Heading(val level: Int, val text: String) : MdBlock
+    data class Heading(val level: Int, val text: String, val anchorSlug: String = toHeadingSlug(text)) : MdBlock
     data class Image(val alt: String, val url: String, val linkUrl: String? = null) : MdBlock
+    data class BadgeRow(val items: List<Image>) : MdBlock
     data class Table(
         val tableId: Int,
         val headers: List<String>,
@@ -712,11 +962,45 @@ sealed interface MdBlock {
         val colWidthsDp: List<Float>,
         val totalWidthDp: Float
     ) : MdBlock
-    data class CodeBlock(val code: String) : MdBlock
+    data class CodeBlock(val code: String, val language: String = "") : MdBlock
+    data class Details(val summary: String, val body: String) : MdBlock
+    data class TaskItem(val checked: Boolean, val text: String) : MdBlock
     data class Quote(val text: String) : MdBlock
     data class ListItem(val bullet: String, val text: String) : MdBlock
     data class Paragraph(val text: String) : MdBlock
     data object Divider : MdBlock
+}
+
+fun toHeadingSlug(rawHeading: String): String {
+    val plain = mdLinkDisplayRegex.replace(rawHeading, "$1")
+        .replace("`", "")
+        .replace("**", "")
+        .replace("*", "")
+        .trim()
+        .lowercase()
+    val sb = StringBuilder()
+    var lastWasDash = false
+    for (ch in plain) {
+        when {
+            ch.isLetterOrDigit() || ch.code > 0x2E7F -> {
+                sb.append(ch)
+                lastWasDash = false
+            }
+            ch == ' ' || ch == '-' || ch == '_' -> {
+                if (sb.isNotEmpty() && !lastWasDash) {
+                    sb.append('-')
+                    lastWasDash = true
+                }
+            }
+        }
+    }
+    return sb.toString().trimEnd('-')
+}
+
+private fun isBadgeUrl(url: String): Boolean {
+    val l = url.lowercase()
+    return l.contains("shields.io") || l.contains("badge") || l.contains("badgen.net") ||
+        l.contains("travis-ci") || l.contains("codecov.io") || l.contains("/actions/workflows/")
 }
 
 private val mdLinkDisplayRegex = Regex("""!?\[([^\]]*)\]\([^)]+\)""")
@@ -805,7 +1089,7 @@ private fun buildTableBlock(
     )
 }
 
-private fun parseBlocks(
+internal fun parseBlocks(
     md: String,
     rawBaseUrl: String?,
     repoWebBaseUrl: String?
@@ -815,8 +1099,17 @@ private fun parseBlocks(
     var i = 0
     var nextTableId = 0
     val paraBuf = mutableListOf<String>()
+    val badgeBuf = mutableListOf<MdBlock.Image>()
+
+    fun flushBadges() {
+        if (badgeBuf.isNotEmpty()) {
+            result.add(MdBlock.BadgeRow(badgeBuf.toList()))
+            badgeBuf.clear()
+        }
+    }
 
     fun flushParagraph() {
+        flushBadges()
         if (paraBuf.isNotEmpty()) {
             val joined = paraBuf.joinToString(" ").trim()
             if (joined.isNotEmpty()) result.add(MdBlock.Paragraph(joined))
@@ -830,13 +1123,45 @@ private fun parseBlocks(
 
         if (trimmed.startsWith("```")) {
             flushParagraph()
+            val lang = trimmed.removePrefix("```").trim().substringBefore(" ")
             val codeLines = mutableListOf<String>()
             i++
             while (i < lines.size && !lines[i].trim().startsWith("```")) {
                 codeLines.add(lines[i])
                 i++
             }
-            result.add(MdBlock.CodeBlock(codeLines.joinToString("\n")))
+            result.add(MdBlock.CodeBlock(codeLines.joinToString("\n"), lang))
+            i++
+            continue
+        }
+
+        if (trimmed.startsWith("<details", ignoreCase = true)) {
+            flushParagraph()
+            val detailLines = mutableListOf<String>()
+            var summary = ""
+            if (trimmed.contains("</details>", ignoreCase = true)) {
+                val sumMatch = Regex("""<summary[^>]*>(.*?)</summary>""", RegexOption.IGNORE_CASE).find(trimmed)
+                summary = sumMatch?.groupValues?.get(1)?.let { htmlTagRegex.replace(it, "").trim() }.orEmpty()
+                val body = trimmed.replace(Regex("""<details[^>]*>""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""</details>""", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("""<summary[^>]*>.*?</summary>""", RegexOption.IGNORE_CASE), "")
+                    .trim()
+                result.add(MdBlock.Details(summary, body))
+                i++
+                continue
+            }
+            i++
+            while (i < lines.size && !lines[i].trim().startsWith("</details>", ignoreCase = true)) {
+                val cur = lines[i].trim()
+                val sumMatch = Regex("""<summary[^>]*>(.*?)</summary>""", RegexOption.IGNORE_CASE).find(cur)
+                if (sumMatch != null && summary.isEmpty()) {
+                    summary = htmlTagRegex.replace(sumMatch.groupValues[1], "").trim()
+                } else if (!cur.startsWith("<summary", ignoreCase = true) && !cur.startsWith("</summary>", ignoreCase = true)) {
+                    detailLines.add(lines[i])
+                }
+                i++
+            }
+            result.add(MdBlock.Details(summary, detailLines.joinToString("\n").trim()))
             i++
             continue
         }
@@ -849,31 +1174,40 @@ private fun parseBlocks(
 
         val badgeMatch = mdBadgeLinkRegex.find(trimmed)
         if (badgeMatch != null) {
-            flushParagraph()
-            result.add(
-                MdBlock.Image(
-                    alt = badgeMatch.groupValues[1],
-                    url = resolveImageUrl(badgeMatch.groupValues[2], rawBaseUrl),
-                    linkUrl = resolveLinkUrl(badgeMatch.groupValues[3], repoWebBaseUrl)
-                )
+            if (paraBuf.isNotEmpty()) flushParagraph()
+            val img = MdBlock.Image(
+                alt = badgeMatch.groupValues[1],
+                url = resolveImageUrl(badgeMatch.groupValues[2], rawBaseUrl),
+                linkUrl = resolveLinkUrl(badgeMatch.groupValues[3], repoWebBaseUrl)
             )
+            badgeBuf.add(img)
             i++
             continue
         }
 
         val mdImg = mdImageLineRegex.find(trimmed)
         if (mdImg != null) {
-            flushParagraph()
-            result.add(MdBlock.Image(mdImg.groupValues[1], resolveImageUrl(mdImg.groupValues[2], rawBaseUrl)))
+            val resolved = resolveImageUrl(mdImg.groupValues[2], rawBaseUrl)
+            if (isBadgeUrl(resolved)) {
+                if (paraBuf.isNotEmpty()) flushParagraph()
+                badgeBuf.add(MdBlock.Image(mdImg.groupValues[1], resolved))
+            } else {
+                flushParagraph()
+                result.add(MdBlock.Image(mdImg.groupValues[1], resolved))
+            }
             i++
             continue
         }
 
         val htmlImgs = htmlImgRegex.findAll(trimmed).toList()
         if (htmlImgs.isNotEmpty()) {
-            flushParagraph()
-            htmlImgs.forEach { m ->
-                result.add(MdBlock.Image("", resolveImageUrl(m.groupValues[1], rawBaseUrl)))
+            val resolvedImgs = htmlImgs.map { m -> MdBlock.Image("", resolveImageUrl(m.groupValues[1], rawBaseUrl)) }
+            if (resolvedImgs.all { isBadgeUrl(it.url) }) {
+                if (paraBuf.isNotEmpty()) flushParagraph()
+                badgeBuf.addAll(resolvedImgs)
+            } else {
+                flushParagraph()
+                result.addAll(resolvedImgs)
             }
             val leftover = htmlTagRegex.replace(htmlImgRegex.replace(trimmed, ""), "").trim()
             if (leftover.isNotEmpty()) paraBuf.add(leftover)
@@ -905,7 +1239,8 @@ private fun parseBlocks(
         val headingMatch = Regex("^(#{1,6})\\s+(.+)$").find(trimmed)
         if (headingMatch != null) {
             flushParagraph()
-            result.add(MdBlock.Heading(headingMatch.groupValues[1].length, headingMatch.groupValues[2]))
+            val hText = headingMatch.groupValues[2]
+            result.add(MdBlock.Heading(headingMatch.groupValues[1].length, hText, toHeadingSlug(hText)))
             i++
             continue
         }
@@ -913,6 +1248,15 @@ private fun parseBlocks(
         if (trimmed.startsWith("> ")) {
             flushParagraph()
             result.add(MdBlock.Quote(trimmed.removePrefix("> ").trim()))
+            i++
+            continue
+        }
+
+        val taskMatch = Regex("""^[-*+]\s+\[([ xX])\]\s+(.+)$""").find(trimmed)
+        if (taskMatch != null) {
+            flushParagraph()
+            val checked = taskMatch.groupValues[1].equals("x", ignoreCase = true)
+            result.add(MdBlock.TaskItem(checked, taskMatch.groupValues[2]))
             i++
             continue
         }
@@ -933,6 +1277,7 @@ private fun parseBlocks(
             continue
         }
 
+        flushBadges()
         val withLinks = htmlAnchorRegex.replace(trimmed) { m ->
             val href = m.groupValues[1]
             val label = htmlTagRegex.replace(m.groupValues[2], "").trim().ifBlank { href }
@@ -956,7 +1301,8 @@ private fun parseInline(
     text: String,
     linkColor: Color,
     codeBg: Color,
-    repoWebBaseUrl: String?
+    repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)? = null
 ): AnnotatedString {
     val normalized = htmlAnchorRegex.replace(text) { m ->
         val href = m.groupValues[1]
@@ -991,10 +1337,21 @@ private fun parseInline(
                 token.startsWith("[") -> {
                     val label = token.substringAfter("[").substringBefore("]")
                     val rawUrl = token.substringAfter("](").substringBeforeLast(")").substringBefore(" \"").trim()
-                    val url = resolveLinkUrl(rawUrl, repoWebBaseUrl)
-                    pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
-                    append(label)
-                    pop()
+                    if (rawUrl.startsWith("#") && onAnchorClick != null) {
+                        val slug = rawUrl.removePrefix("#").trim().lowercase()
+                        pushLink(
+                            LinkAnnotation.Clickable(tag = slug, styles = linkStyles) {
+                                onAnchorClick(slug)
+                            }
+                        )
+                        append(label)
+                        pop()
+                    } else {
+                        val url = resolveLinkUrl(rawUrl, repoWebBaseUrl)
+                        pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
+                        append(label)
+                        pop()
+                    }
                 }
                 token.startsWith("http://") || token.startsWith("https://") -> {
                     pushLink(LinkAnnotation.Url(url = token, styles = linkStyles))

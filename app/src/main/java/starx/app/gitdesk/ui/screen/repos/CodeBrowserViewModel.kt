@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoCommitSummary
@@ -73,7 +74,8 @@ data class CodeBrowserUiState(
 @HiltViewModel
 class CodeBrowserViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
-    private val uiPreferencesStorage: UiPreferencesStorage
+    private val uiPreferencesStorage: UiPreferencesStorage,
+    private val offlineCacheStorage: OfflineCacheStorage
 ) : ViewModel() {
 
     val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
@@ -240,6 +242,7 @@ class CodeBrowserViewModel @Inject constructor(
     fun loadDirectory(path: String) {
         val state = _uiState.value
         if (state.owner.isBlank()) return
+        val cached = offlineCacheStorage.loadDirectoryEntries(state.owner, state.repoName, state.branch, path)
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -250,17 +253,29 @@ class CodeBrowserViewModel @Inject constructor(
                     isInFileSearchOpen = false,
                     inFileSearchQuery = "",
                     isLoading = true,
+                    entries = if (cached.isNotEmpty()) cached else it.entries,
                     errorMessage = null,
                     statusMessage = null
                 )
             }
             gitHubRepository.listDirectoryContents(state.owner, state.repoName, path, state.branch).fold(
                 onSuccess = { list ->
-                    _uiState.update { it.copy(entries = list, isLoading = false) }
+                    offlineCacheStorage.saveDirectoryEntries(state.owner, state.repoName, state.branch, path, list)
+                    _uiState.update { it.copy(entries = list, isLoading = false, statusMessage = null) }
                 },
                 onFailure = { err ->
-                    _uiState.update {
-                        it.copy(entries = emptyList(), isLoading = false, errorMessage = err.message ?: "加载目录失败")
+                    if (cached.isNotEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                entries = cached,
+                                isLoading = false,
+                                statusMessage = "当前为离线缓存目录（网络不可用）"
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(entries = emptyList(), isLoading = false, errorMessage = err.message ?: "加载目录失败")
+                        }
                     }
                 }
             )
@@ -290,6 +305,7 @@ class CodeBrowserViewModel @Inject constructor(
             }
             gitHubRepository.getFileContent(state.owner, state.repoName, path, state.branch).fold(
                 onSuccess = { file ->
+                    offlineCacheStorage.saveFileContent(state.owner, state.repoName, state.branch, file)
                     _uiState.update {
                         it.copy(
                             openFile = file,
@@ -302,7 +318,22 @@ class CodeBrowserViewModel @Inject constructor(
                     }
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "读取文件失败") }
+                    val cachedFile = offlineCacheStorage.loadFileContent(state.owner, state.repoName, state.branch, path)
+                    if (cachedFile != null) {
+                        _uiState.update {
+                            it.copy(
+                                openFile = cachedFile,
+                                editedContent = cachedFile.textContent ?: "",
+                                undoStack = emptyList(),
+                                redoStack = emptyList(),
+                                isEditMode = false,
+                                isLoading = false,
+                                statusMessage = "当前为离线缓存文件（网络不可用）"
+                            )
+                        }
+                    } else {
+                        _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "读取文件失败") }
+                    }
                 }
             )
         }

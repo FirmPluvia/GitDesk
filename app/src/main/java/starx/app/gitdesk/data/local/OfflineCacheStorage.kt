@@ -5,10 +5,46 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import starx.app.gitdesk.domain.model.GitHubNotification
 import starx.app.gitdesk.domain.model.GitHubRepo
+import starx.app.gitdesk.domain.model.RepoFileContent
+import starx.app.gitdesk.domain.model.RepoTreeItem
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+
+@Serializable
+private data class CachedTreeItemDto(
+    val name: String,
+    val path: String,
+    val sha: String,
+    val sizeBytes: Long,
+    val isDirectory: Boolean
+)
+
+@Serializable
+private data class CachedFileContentDto(
+    val name: String,
+    val path: String,
+    val sha: String,
+    val sizeBytes: Long,
+    val textContent: String? = null,
+    val isBinaryOrTooLarge: Boolean = false,
+    val downloadUrl: String? = null,
+    val isImage: Boolean = false
+)
+
+@Serializable
+private data class CachedNotificationDto(
+    val id: String,
+    val unread: Boolean,
+    val reason: String,
+    val updatedAt: String,
+    val subjectTitle: String,
+    val subjectType: String,
+    val subjectUrl: String? = null,
+    val repo: CachedRepoDto
+)
 
 @Serializable
 private data class CachedRepoDto(
@@ -93,6 +129,152 @@ class OfflineCacheStorage @Inject constructor(
             val file = File(cacheRoot, "readme_${safeKey("${owner}_${repo}_${branch}")}.md")
             if (file.exists()) file.readText() else null
         }.getOrNull()
+    }
+
+    fun saveDirectoryEntries(
+        owner: String,
+        repo: String,
+        branch: String,
+        path: String,
+        entries: List<RepoTreeItem>
+    ) {
+        runCatching {
+            val dtos = entries.map {
+                CachedTreeItemDto(it.name, it.path, it.sha, it.sizeBytes, it.isDirectory)
+            }
+            val key = safeKey("tree_${owner}_${repo}_${branch}_${path.ifBlank { "root" }}")
+            File(cacheRoot, "$key.json").writeText(json.encodeToString(dtos))
+        }
+    }
+
+    fun loadDirectoryEntries(
+        owner: String,
+        repo: String,
+        branch: String,
+        path: String
+    ): List<RepoTreeItem> {
+        return runCatching {
+            val key = safeKey("tree_${owner}_${repo}_${branch}_${path.ifBlank { "root" }}")
+            val file = File(cacheRoot, "$key.json")
+            if (!file.exists()) return emptyList()
+            json.decodeFromString<List<CachedTreeItemDto>>(file.readText()).map {
+                RepoTreeItem(it.name, it.path, it.sha, it.sizeBytes, it.isDirectory)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveFileContent(
+        owner: String,
+        repo: String,
+        branch: String,
+        content: RepoFileContent
+    ) {
+        runCatching {
+            if (content.isBinaryOrTooLarge) return@runCatching
+            val dto = CachedFileContentDto(
+                name = content.name,
+                path = content.path,
+                sha = content.sha,
+                sizeBytes = content.sizeBytes,
+                textContent = content.textContent,
+                isBinaryOrTooLarge = content.isBinaryOrTooLarge,
+                downloadUrl = content.downloadUrl,
+                isImage = content.isImage
+            )
+            val key = safeKey("file_${owner}_${repo}_${branch}_${content.path}")
+            File(cacheRoot, "$key.json").writeText(json.encodeToString(dto))
+        }
+    }
+
+    fun loadFileContent(
+        owner: String,
+        repo: String,
+        branch: String,
+        path: String
+    ): RepoFileContent? {
+        return runCatching {
+            val key = safeKey("file_${owner}_${repo}_${branch}_$path")
+            val file = File(cacheRoot, "$key.json")
+            if (!file.exists()) return null
+            val dto = json.decodeFromString<CachedFileContentDto>(file.readText())
+            RepoFileContent(
+                name = dto.name,
+                path = dto.path,
+                sha = dto.sha,
+                sizeBytes = dto.sizeBytes,
+                textContent = dto.textContent,
+                isBinaryOrTooLarge = dto.isBinaryOrTooLarge,
+                downloadUrl = dto.downloadUrl,
+                isImage = dto.isImage
+            )
+        }.getOrNull()
+    }
+
+    fun saveNotifications(accountKey: String, includeRead: Boolean, items: List<GitHubNotification>) {
+        runCatching {
+            val dtos = items.map { n ->
+                CachedNotificationDto(
+                    id = n.id,
+                    unread = n.unread,
+                    reason = n.reason,
+                    updatedAt = n.updatedAt,
+                    subjectTitle = n.subjectTitle,
+                    subjectType = n.subjectType,
+                    subjectUrl = n.subjectUrl,
+                    repo = CachedRepoDto(
+                        id = n.repo.id,
+                        name = n.repo.name,
+                        fullName = n.repo.fullName,
+                        ownerLogin = n.repo.ownerLogin,
+                        description = n.repo.description,
+                        isPrivate = n.repo.isPrivate,
+                        isFork = n.repo.isFork,
+                        isArchived = n.repo.isArchived,
+                        defaultBranch = n.repo.defaultBranch,
+                        language = n.repo.language,
+                        stargazersCount = n.repo.stargazersCount,
+                        updatedAt = n.repo.updatedAt,
+                        htmlUrl = n.repo.htmlUrl
+                    )
+                )
+            }
+            val key = safeKey("notif_${accountKey}_${if (includeRead) "all" else "unread"}")
+            File(cacheRoot, "$key.json").writeText(json.encodeToString(dtos))
+        }
+    }
+
+    fun loadNotifications(accountKey: String, includeRead: Boolean): List<GitHubNotification> {
+        return runCatching {
+            val key = safeKey("notif_${accountKey}_${if (includeRead) "all" else "unread"}")
+            val file = File(cacheRoot, "$key.json")
+            if (!file.exists()) return emptyList()
+            json.decodeFromString<List<CachedNotificationDto>>(file.readText()).map { dto ->
+                GitHubNotification(
+                    id = dto.id,
+                    unread = dto.unread,
+                    reason = dto.reason,
+                    updatedAt = dto.updatedAt,
+                    subjectTitle = dto.subjectTitle,
+                    subjectType = dto.subjectType,
+                    subjectUrl = dto.subjectUrl,
+                    repo = GitHubRepo(
+                        id = dto.repo.id,
+                        name = dto.repo.name,
+                        fullName = dto.repo.fullName,
+                        ownerLogin = dto.repo.ownerLogin,
+                        description = dto.repo.description,
+                        isPrivate = dto.repo.isPrivate,
+                        isFork = dto.repo.isFork,
+                        isArchived = dto.repo.isArchived,
+                        defaultBranch = dto.repo.defaultBranch,
+                        language = dto.repo.language,
+                        stargazersCount = dto.repo.stargazersCount,
+                        updatedAt = dto.repo.updatedAt,
+                        htmlUrl = dto.repo.htmlUrl
+                    )
+                )
+            }
+        }.getOrDefault(emptyList())
     }
 
     private fun safeKey(raw: String): String = raw.replace(Regex("[^a-zA-Z0-9._-]"), "_")

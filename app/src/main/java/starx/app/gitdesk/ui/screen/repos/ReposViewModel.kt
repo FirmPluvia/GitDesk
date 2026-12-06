@@ -221,15 +221,19 @@ class ReposViewModel @Inject constructor(
 
     fun loadNotifications(includeRead: Boolean = _uiState.value.includeReadNotifications) {
         viewModelScope.launch {
+            val accKey = authRepository.activeAccount.value?.id?.toString() ?: "default"
+            val cached = offlineCacheStorage.loadNotifications(accKey, includeRead)
             _uiState.update {
                 it.copy(
                     includeReadNotifications = includeRead,
                     isLoadingNotifications = true,
+                    notifications = if (cached.isNotEmpty() && it.notifications.isEmpty()) cached else it.notifications,
                     notificationsError = null
                 )
             }
             gitHubRepository.listNotifications(includeRead = includeRead).fold(
                 onSuccess = { list ->
+                    offlineCacheStorage.saveNotifications(accKey, includeRead, list)
                     _uiState.update {
                         it.copy(
                             notifications = list,
@@ -242,7 +246,8 @@ class ReposViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isLoadingNotifications = false,
-                            notificationsError = err.message ?: "获取通知失败"
+                            notifications = if (it.notifications.isEmpty() && cached.isNotEmpty()) cached else it.notifications,
+                            notificationsError = if (cached.isNotEmpty()) "网络不可用，已展示离线缓存通知" else (err.message ?: "获取通知失败")
                         )
                     }
                 }

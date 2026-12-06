@@ -32,16 +32,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardTab
 import androidx.compose.material.icons.filled.MoreVert
@@ -86,6 +92,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -97,12 +104,18 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.ui.components.MdBlock
+import starx.app.gitdesk.ui.components.markdownReadmeItems
+import starx.app.gitdesk.ui.components.rememberParsedMarkdown
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
@@ -124,6 +137,11 @@ fun CodeBrowserSheet(
 
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var fileMoreMenuExpanded by remember { mutableStateOf(false) }
+    var isMarkdownPreview by remember(state.openFile?.path) { mutableStateOf(false) }
+    var showGoToLineDialog by remember { mutableStateOf(false) }
+    var highlightedLine by remember(state.openFile?.path) { mutableStateOf<Int?>(null) }
+    val codeListState = rememberLazyListState()
+    val codeScope = rememberCoroutineScope()
     var showCommitDialog by remember { mutableStateOf(false) }
     var showNewFileDialog by remember { mutableStateOf(false) }
     var showDeleteFileDialog by remember { mutableStateOf(false) }
@@ -273,8 +291,23 @@ fun CodeBrowserSheet(
                             }
                         } else {
                             val isEditableText = !file.isBinaryOrTooLarge && !file.isImage
+                            val isMarkdownFile = file.name.endsWith(".md", ignoreCase = true) ||
+                                file.name.endsWith(".markdown", ignoreCase = true)
                             if (isEditableText) {
-                                if (!state.isEditMode) {
+                                if (!state.isEditMode && isMarkdownFile) {
+                                    IconButton(
+                                        onClick = { isMarkdownPreview = !isMarkdownPreview },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isMarkdownPreview) Icons.Default.Code else Icons.Default.Article,
+                                            contentDescription = if (isMarkdownPreview) "查看源码" else "Markdown 渲染预览",
+                                            tint = if (isMarkdownPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                if (!state.isEditMode && !isMarkdownPreview) {
                                     IconButton(
                                         onClick = { viewModel.toggleInFileSearch(!state.isInFileSearchOpen) },
                                         modifier = Modifier.size(38.dp)
@@ -327,7 +360,15 @@ fun CodeBrowserSheet(
                                     expanded = fileMoreMenuExpanded,
                                     onDismissRequest = { fileMoreMenuExpanded = false }
                                 ) {
-                                    if (isEditableText && !state.isEditMode) {
+                                    if (isEditableText && !state.isEditMode && !isMarkdownPreview) {
+                                        DropdownMenuItem(
+                                            text = { Text("跳转到行号") },
+                                            leadingIcon = { Icon(Icons.Default.FormatListNumbered, contentDescription = null) },
+                                            onClick = {
+                                                fileMoreMenuExpanded = false
+                                                showGoToLineDialog = true
+                                            }
+                                        )
                                         DropdownMenuItem(
                                             text = { Text(strings["code.soft_wrap"]) },
                                             leadingIcon = {
@@ -572,8 +613,11 @@ fun CodeBrowserSheet(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
+                            val effectiveImageUrl = remember(openFile.downloadUrl, uiConfig) {
+                                DownloadProxyHelper.applyProxyIfEnabled(openFile.downloadUrl, uiConfig)
+                            }
                             AsyncImage(
-                                model = openFile.downloadUrl,
+                                model = effectiveImageUrl,
                                 contentDescription = openFile.name,
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
@@ -701,89 +745,206 @@ fun CodeBrowserSheet(
                     }
                 } else {
                     val rawText = openFile.textContent ?: ""
-                    val lines = remember(rawText) { rawText.lines() }
-                    val highlighted = remember(rawText, openFile.name, isDark) { CodeHighlighter.highlight(rawText, isDark, openFile.name) }
-                    val lineNumberText = remember(lines.size) {
-                        (1..lines.size).joinToString("\n")
-                    }
-                    val matchingLineIndices = remember(lines, state.inFileSearchQuery) {
-                        val q = state.inFileSearchQuery.trim()
-                        if (q.isEmpty()) emptyList()
-                        else lines.mapIndexedNotNull { idx, line ->
-                            if (line.contains(q, ignoreCase = true)) idx + 1 else null
-                        }
-                    }
+                    val isMarkdownFile = openFile.name.endsWith(".md", ignoreCase = true) ||
+                        openFile.name.endsWith(".markdown", ignoreCase = true)
 
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        if (state.isInFileSearchOpen) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    if (isMarkdownFile && isMarkdownPreview) {
+                        val mdDirPath = openFile.path.substringBeforeLast('/', "")
+                        val rawBaseUrl = remember(state.owner, state.repoName, state.branch, mdDirPath, uiConfig) {
+                            val dirSuffix = if (mdDirPath.isNotEmpty()) "$mdDirPath/" else ""
+                            DownloadProxyHelper.applyProxyIfEnabled(
+                                "https://raw.githubusercontent.com/${state.owner}/${state.repoName}/${state.branch}/$dirSuffix",
+                                uiConfig
+                            )
+                        }
+                        val repoWebBaseUrl = remember(state.owner, state.repoName, state.branch, mdDirPath) {
+                            val dirSuffix = if (mdDirPath.isNotEmpty()) "$mdDirPath/" else ""
+                            "https://github.com/${state.owner}/${state.repoName}/blob/${state.branch}/$dirSuffix"
+                        }
+                        val (mdBlocks, isParsingMd) = rememberParsedMarkdown(rawText, rawBaseUrl, repoWebBaseUrl)
+                        val mdListState = rememberLazyListState()
+                        if (isParsingMd) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        } else {
+                            LazyColumn(
+                                state = mdListState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = state.inFileSearchQuery,
-                                    onValueChange = viewModel::updateInFileSearchQuery,
-                                    placeholder = { Text("在当前文件中查找…") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = if (state.inFileSearchQuery.isBlank()) "" else "${matchingLineIndices.size} 行",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (matchingLineIndices.isNotEmpty()) {
-                                Text(
-                                    text = "匹配行号: ${matchingLineIndices.take(12).joinToString(", ")}${if (matchingLineIndices.size > 12) " …" else ""}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+                                markdownReadmeItems(
+                                    blocks = mdBlocks,
+                                    rawBaseUrl = rawBaseUrl,
+                                    repoWebBaseUrl = repoWebBaseUrl,
+                                    onAnchorClick = { slug ->
+                                        val targetIdx = mdBlocks.indexOfFirst {
+                                            it is MdBlock.Heading && it.anchorSlug == slug
+                                        }.takeIf { it >= 0 } ?: mdBlocks.indexOfFirst {
+                                            it is MdBlock.Heading && it.anchorSlug.contains(slug)
+                                        }
+                                        if (targetIdx >= 0) {
+                                            codeScope.launch { mdListState.animateScrollToItem(targetIdx) }
+                                        }
+                                    }
                                 )
                             }
                         }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(12.dp)
-                    ) {
+                    } else {
+                        val lines = remember(rawText) { rawText.lines() }
+                        val lineNumDigits = remember(lines.size) { lines.size.toString().length.coerceAtLeast(2) }
+                        val matchingLineIndices = remember(lines, state.inFileSearchQuery) {
+                            val q = state.inFileSearchQuery.trim()
+                            if (q.isEmpty()) emptyList()
+                            else lines.mapIndexedNotNull { idx, line ->
+                                if (line.contains(q, ignoreCase = true)) idx + 1 else null
+                            }
+                        }
+                        val matchingSet = remember(matchingLineIndices) { matchingLineIndices.toHashSet() }
                         val codeFontSp = uiConfig.codeFontSizeSp.sp
                         val codeLineHeightSp = (uiConfig.codeFontSizeSp + 7).sp
-                        if (!uiConfig.codeSoftWrap) {
-                            Text(
-                                text = lineNumberText,
-                                style = TextStyle(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = (uiConfig.codeFontSizeSp - 1).coerceAtLeast(10).sp,
-                                    lineHeight = codeLineHeightSp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                                ),
-                                modifier = Modifier.padding(end = 12.dp)
-                            )
-                        }
-                        Box(
-                            modifier = if (uiConfig.codeSoftWrap) {
-                                Modifier.weight(1f)
-                            } else {
-                                Modifier.horizontalScroll(rememberScrollState())
+                        val lineNumFontSp = (uiConfig.codeFontSizeSp - 1).coerceAtLeast(10).sp
+                        val hScrollState = rememberScrollState()
+
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            if (state.isInFileSearchOpen) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = state.inFileSearchQuery,
+                                        onValueChange = viewModel::updateInFileSearchQuery,
+                                        placeholder = { Text("在当前文件中查找…") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = if (state.inFileSearchQuery.isBlank()) "" else "${matchingLineIndices.size} 行",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                if (matchingLineIndices.isNotEmpty()) {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        items(matchingLineIndices.take(40)) { lineNo ->
+                                            AssistChip(
+                                                onClick = {
+                                                    highlightedLine = lineNo
+                                                    codeScope.launch {
+                                                        codeListState.animateScrollToItem((lineNo - 1).coerceAtLeast(0))
+                                                    }
+                                                },
+                                                modifier = Modifier.height(28.dp),
+                                                label = { Text("L$lineNo", style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                        ) {
-                            Text(
-                                text = highlighted,
-                                softWrap = uiConfig.codeSoftWrap,
-                                style = TextStyle(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = codeFontSp,
-                                    lineHeight = codeLineHeightSp
-                                )
+
+                            val listMod = if (uiConfig.codeSoftWrap) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier
+                                    .fillMaxSize()
+                                    .horizontalScroll(hScrollState)
+                            }
+                            LazyColumn(
+                                state = codeListState,
+                                modifier = listMod,
+                                contentPadding = PaddingValues(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(0.dp)
+                            ) {
+                                items(lines.size, key = { it }) { idx ->
+                                    val lineNo = idx + 1
+                                    val lineText = lines[idx]
+                                    val isTarget = highlightedLine == lineNo
+                                    val isMatched = lineNo in matchingSet
+                                    val rowBg = when {
+                                        isTarget -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                        isMatched -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+                                        else -> Color.Transparent
+                                    }
+                                    val highlightedLineText = remember(lineText, openFile.name, isDark) {
+                                        CodeHighlighter.highlight(lineText, isDark, openFile.name)
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .then(if (uiConfig.codeSoftWrap) Modifier.fillMaxWidth() else Modifier)
+                                            .background(rowBg)
+                                            .padding(vertical = 1.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Text(
+                                            text = lineNo.toString().padStart(lineNumDigits, ' '),
+                                            style = TextStyle(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = lineNumFontSp,
+                                                lineHeight = codeLineHeightSp,
+                                                color = if (isTarget) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                            ),
+                                            modifier = Modifier
+                                                .clickable { highlightedLine = if (isTarget) null else lineNo }
+                                                .padding(end = 12.dp)
+                                        )
+                                        Text(
+                                            text = highlightedLineText,
+                                            softWrap = uiConfig.codeSoftWrap,
+                                            style = TextStyle(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = codeFontSp,
+                                                lineHeight = codeLineHeightSp
+                                            ),
+                                            modifier = if (uiConfig.codeSoftWrap) Modifier.weight(1f) else Modifier
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (showGoToLineDialog) {
+                            var lineInput by remember { mutableStateOf(highlightedLine?.toString().orEmpty()) }
+                            AlertDialog(
+                                onDismissRequest = { showGoToLineDialog = false },
+                                title = { Text("跳转到行号") },
+                                text = {
+                                    OutlinedTextField(
+                                        value = lineInput,
+                                        onValueChange = { s -> lineInput = s.filter { it.isDigit() } },
+                                        label = { Text("行号 (1 ~ ${lines.size})") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            val target = lineInput.toIntOrNull()?.coerceIn(1, lines.size.coerceAtLeast(1))
+                                            if (target != null) {
+                                                highlightedLine = target
+                                                showGoToLineDialog = false
+                                                codeScope.launch {
+                                                    codeListState.animateScrollToItem(target - 1)
+                                                }
+                                            }
+                                        },
+                                        enabled = lineInput.toIntOrNull() != null
+                                    ) { Text("跳转") }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { showGoToLineDialog = false }) { Text("取消") }
+                                }
                             )
                         }
-                    }
                     }
                 }
             }
