@@ -87,7 +87,7 @@ class BuiltInFileBrowserRepository @Inject constructor() {
         val dirFirst = compareByDescending<BrowserEntry> { it.isDirectory }
         return when (order) {
             FileSortOrder.NAME_ASC -> dirFirst.thenBy { it.name.lowercase() }
-            FileSortOrder.MODIFIED_DESC -> dirFirst.thenByDescending { it.lastModifiedMs }
+            FileSortOrder.DATE_DESC -> dirFirst.thenByDescending { it.lastModifiedMs }
             FileSortOrder.SIZE_DESC -> dirFirst.thenByDescending { it.sizeBytes }
         }
     }
