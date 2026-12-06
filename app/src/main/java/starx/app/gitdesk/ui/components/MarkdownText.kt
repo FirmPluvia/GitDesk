@@ -3,7 +3,6 @@ package starx.app.gitdesk.ui.components
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,26 +11,48 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,12 +68,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private const val DEFAULT_TABLE_PREVIEW_ROWS = 25
+private const val TABLE_LOAD_MORE_STEP = 50
 
 @Composable
 fun rememberParsedMarkdown(
@@ -61,7 +85,7 @@ fun rememberParsedMarkdown(
     repoWebBaseUrl: String? = null
 ): Pair<List<MdBlock>, Boolean> {
     val fastBlocks = remember(markdown, rawBaseUrl, repoWebBaseUrl) {
-        if (markdown.length <= 16_000) parseBlocks(markdown, rawBaseUrl, repoWebBaseUrl) else null
+        if (markdown.length <= 4_000) parseBlocks(markdown, rawBaseUrl, repoWebBaseUrl) else null
     }
     if (fastBlocks != null) return fastBlocks to false
 
@@ -113,34 +137,27 @@ fun LazyListScope.markdownReadmeItems(
     blocks.forEachIndexed { blockIdx, block ->
         when (block) {
             is MdBlock.Table -> {
-                item(key = "tbl_hdr_$blockIdx") {
-                    VirtualTableHeader(block = block, repoWebBaseUrl = repoWebBaseUrl)
-                }
-                itemsIndexed(
-                    items = block.rows,
-                    key = { rowIdx, _ -> "tbl_${blockIdx}_r_$rowIdx" }
-                ) { rowIdx, row ->
-                    VirtualTableRow(
-                        block = block,
-                        row = row,
-                        rowIdx = rowIdx,
-                        isLast = rowIdx == block.rows.lastIndex,
-                        repoWebBaseUrl = repoWebBaseUrl
-                    )
-                }
-                item(key = "tbl_sp_$blockIdx") {
-                    Spacer(modifier = Modifier.height(8.dp))
+                item(key = "tbl_$blockIdx") {
+                    MarkdownTable(block = block, repoWebBaseUrl = repoWebBaseUrl)
                 }
             }
             else -> {
                 item(key = "blk_$blockIdx") {
-                    Box(modifier = Modifier.padding(bottom = 8.dp)) {
-                        MarkdownSimpleBlock(block = block, repoWebBaseUrl = repoWebBaseUrl)
-                    }
+                    MarkdownSimpleBlock(block = block, repoWebBaseUrl = repoWebBaseUrl)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun rememberInlineAnnotated(
+    text: String,
+    primaryColor: Color,
+    codeBg: Color,
+    repoWebBaseUrl: String?
+): AnnotatedString = remember(text, primaryColor, codeBg, repoWebBaseUrl) {
+    parseInline(text, primaryColor, codeBg, repoWebBaseUrl)
 }
 
 @Composable
@@ -160,7 +177,7 @@ private fun MarkdownSimpleBlock(
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = parseInline(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
                     style = style,
                     fontWeight = FontWeight.Bold
                 )
@@ -219,7 +236,7 @@ private fun MarkdownSimpleBlock(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = parseInline(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 19.sp
@@ -238,7 +255,7 @@ private fun MarkdownSimpleBlock(
                     color = primaryColor
                 )
                 Text(
-                    text = parseInline(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 20.sp
@@ -249,7 +266,7 @@ private fun MarkdownSimpleBlock(
         }
         is MdBlock.Paragraph -> {
             Text(
-                text = parseInline(block.text, primaryColor, codeBg, repoWebBaseUrl),
+                text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl),
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     lineHeight = 21.sp
@@ -261,214 +278,418 @@ private fun MarkdownSimpleBlock(
 }
 
 @Composable
-private fun rememberTableScrollState(tableId: Int): ScrollState {
-    return remember(tableId) { ScrollState(0) }
-}
-
-@Composable
-private fun VirtualTableHeader(
-    block: MdBlock.Table,
-    repoWebBaseUrl: String?
-) {
-    val borderColor = MaterialTheme.colorScheme.outlineVariant
-    val headerBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val codeBg = MaterialTheme.colorScheme.surfaceVariant
-    val scrollState = rememberTableScrollState(block.tableId)
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(scrollState)
-    ) {
-        Column(
-            modifier = Modifier
-                .width(block.totalWidthDp.dp)
-                .border(1.dp, borderColor, RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .background(headerBg)
-            ) {
-                for (colIdx in 0 until block.colCount) {
-                    if (colIdx > 0) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(1.dp)
-                                .background(borderColor)
-                        )
-                    }
-                    val headerText = block.headers.getOrElse(colIdx) { "" }
-                    Box(
-                        modifier = Modifier
-                            .width(block.colWidthsDp[colIdx].dp)
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = parseInline(headerText, primaryColor, codeBg, repoWebBaseUrl),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VirtualTableRow(
-    block: MdBlock.Table,
-    row: List<String>,
-    rowIdx: Int,
-    isLast: Boolean,
-    repoWebBaseUrl: String?
-) {
-    val borderColor = MaterialTheme.colorScheme.outlineVariant
-    val zebraBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val codeBg = MaterialTheme.colorScheme.surfaceVariant
-    val scrollState = rememberTableScrollState(block.tableId)
-    val rowShape = if (isLast) {
-        RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
-    } else {
-        RoundedCornerShape(0.dp)
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(scrollState)
-    ) {
-        Column(
-            modifier = Modifier
-                .width(block.totalWidthDp.dp)
-                .border(1.dp, borderColor, rowShape)
-                .clip(rowShape)
-        ) {
-            val rowBg = if (rowIdx % 2 == 1) zebraBg else Color.Transparent
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .background(rowBg)
-            ) {
-                for (colIdx in 0 until block.colCount) {
-                    if (colIdx > 0) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(1.dp)
-                                .background(borderColor)
-                        )
-                    }
-                    val cellText = row.getOrElse(colIdx) { "" }
-                    Box(
-                        modifier = Modifier
-                            .width(block.colWidthsDp[colIdx].dp)
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = parseInline(cellText, primaryColor, codeBg, repoWebBaseUrl),
-                            style = MaterialTheme.typography.bodySmall,
-                            lineHeight = 18.sp
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun MarkdownTable(
     block: MdBlock.Table,
     repoWebBaseUrl: String?
 ) {
+    val totalRows = block.rows.size
+    var visibleCount by remember(block.tableId, totalRows) {
+        mutableIntStateOf(minOf(totalRows, DEFAULT_TABLE_PREVIEW_ROWS))
+    }
+    var showFullScreen by remember(block.tableId) { mutableStateOf(false) }
+
     val borderColor = MaterialTheme.colorScheme.outlineVariant
     val headerBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
     val zebraBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
+    val footerBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     val primaryColor = MaterialTheme.colorScheme.primary
     val codeBg = MaterialTheme.colorScheme.surfaceVariant
+    val showToolbar = totalRows > DEFAULT_TABLE_PREVIEW_ROWS || block.colCount >= 3
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .width(block.totalWidthDp.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
         ) {
+            Column(modifier = Modifier.width(block.totalWidthDp.dp)) {
+                MarkdownTableHeaderRow(
+                    block = block,
+                    borderColor = borderColor,
+                    headerBg = headerBg,
+                    primaryColor = primaryColor,
+                    codeBg = codeBg,
+                    repoWebBaseUrl = repoWebBaseUrl
+                )
+
+                val limit = visibleCount.coerceAtMost(totalRows)
+                for (rowIdx in 0 until limit) {
+                    HorizontalDivider(
+                        modifier = Modifier.fillMaxWidth(),
+                        thickness = 1.dp,
+                        color = borderColor
+                    )
+                    MarkdownTableDataRow(
+                        block = block,
+                        row = block.rows[rowIdx],
+                        rowBg = if (rowIdx % 2 == 1) zebraBg else Color.Transparent,
+                        borderColor = borderColor,
+                        primaryColor = primaryColor,
+                        codeBg = codeBg,
+                        repoWebBaseUrl = repoWebBaseUrl
+                    )
+                }
+            }
+        }
+
+        if (showToolbar) {
+            HorizontalDivider(thickness = 1.dp, color = borderColor)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-                    .background(headerBg)
+                    .background(footerBg)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                for (colIdx in 0 until block.colCount) {
-                    if (colIdx > 0) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(1.dp)
-                                .background(borderColor)
-                        )
+                Text(
+                    text = if (visibleCount < totalRows) {
+                        "已显示 $visibleCount / $totalRows 行"
+                    } else {
+                        "共 $totalRows 行 · ${block.colCount} 列"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    if (visibleCount < totalRows) {
+                        val remaining = totalRows - visibleCount
+                        val step = minOf(remaining, TABLE_LOAD_MORE_STEP)
+                        TextButton(
+                            onClick = { visibleCount = (visibleCount + TABLE_LOAD_MORE_STEP).coerceAtMost(totalRows) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = if (remaining <= TABLE_LOAD_MORE_STEP) "展开剩余 $remaining 行" else "加载更多 +$step",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     }
-                    val headerText = block.headers.getOrElse(colIdx) { "" }
-                    Box(
-                        modifier = Modifier
-                            .width(block.colWidthsDp[colIdx].dp)
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    TextButton(
+                        onClick = { showFullScreen = true },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
-                        Text(
-                            text = parseInline(headerText, primaryColor, codeBg, repoWebBaseUrl),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold
+                        Icon(
+                            imageVector = Icons.Default.OpenInFull,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("全屏/搜索", style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
+        }
+    }
 
-            block.rows.forEachIndexed { rowIdx, row ->
-                HorizontalDivider(
-                    modifier = Modifier.fillMaxWidth(),
-                    thickness = 1.dp,
-                    color = borderColor
-                )
-                val rowBg = if (rowIdx % 2 == 1) zebraBg else Color.Transparent
-                Row(
+    if (showFullScreen) {
+        FullScreenTableSheet(
+            block = block,
+            repoWebBaseUrl = repoWebBaseUrl,
+            onDismiss = { showFullScreen = false }
+        )
+    }
+}
+
+@Composable
+private fun MarkdownTableHeaderRow(
+    block: MdBlock.Table,
+    borderColor: Color,
+    headerBg: Color,
+    primaryColor: Color,
+    codeBg: Color,
+    repoWebBaseUrl: String?
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(headerBg)
+    ) {
+        for (colIdx in 0 until block.colCount) {
+            if (colIdx > 0) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .background(rowBg)
-                ) {
-                    for (colIdx in 0 until block.colCount) {
-                        if (colIdx > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .width(1.dp)
-                                    .background(borderColor)
-                            )
+                        .fillMaxHeight()
+                        .width(1.dp)
+                        .background(borderColor)
+                )
+            }
+            val headerText = block.headers.getOrElse(colIdx) { "" }
+            Box(
+                modifier = Modifier
+                    .width(block.colWidthsDp[colIdx].dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = rememberInlineAnnotated(headerText, primaryColor, codeBg, repoWebBaseUrl),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkdownTableDataRow(
+    block: MdBlock.Table,
+    row: List<String>,
+    rowBg: Color,
+    borderColor: Color,
+    primaryColor: Color,
+    codeBg: Color,
+    repoWebBaseUrl: String?
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(rowBg)
+    ) {
+        for (colIdx in 0 until block.colCount) {
+            if (colIdx > 0) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(1.dp)
+                        .background(borderColor)
+                )
+            }
+            val cellText = row.getOrElse(colIdx) { "" }
+            Box(
+                modifier = Modifier
+                    .width(block.colWidthsDp[colIdx].dp)
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = rememberInlineAnnotated(cellText, primaryColor, codeBg, repoWebBaseUrl),
+                    style = MaterialTheme.typography.bodySmall,
+                    lineHeight = 18.sp
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FullScreenTableSheet(
+    block: MdBlock.Table,
+    repoWebBaseUrl: String?,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    var cardViewMode by remember { mutableStateOf(block.colCount >= 3) }
+    var tableRenderLimit by remember(query) { mutableIntStateOf(100) }
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val codeBg = MaterialTheme.colorScheme.surfaceVariant
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val headerBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+    val zebraBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
+
+    val filteredRows = remember(block.rows, query) {
+        val q = query.trim()
+        if (q.isEmpty()) block.rows
+        else block.rows.filter { row -> row.any { it.contains(q, ignoreCase = true) } }
+    }
+
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
+                title = {
+                    Column {
+                        Text(
+                            text = "表格浏览",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${filteredRows.size} / ${block.rows.size} 行 · ${block.colCount} 列",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { cardViewMode = !cardViewMode }) {
+                        Icon(
+                            imageVector = if (cardViewMode) Icons.Default.TableChart else Icons.Default.ViewAgenda,
+                            contentDescription = if (cardViewMode) "切换表格视图" else "切换卡片视图"
+                        )
+                    }
+                }
+            )
+
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("在表格中搜索关键词…") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "清除")
                         }
-                        val cellText = row.getOrElse(colIdx) { "" }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+
+            if (filteredRows.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "未找到匹配的表格行",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else if (cardViewMode) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    itemsIndexed(
+                        items = filteredRows,
+                        key = { idx, _ -> "fs_card_${block.tableId}_$idx" }
+                    ) { rowIdx, row ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                for (colIdx in 0 until block.colCount) {
+                                    val cell = row.getOrElse(colIdx) { "" }
+                                    if (cell.isBlank() && colIdx > 0) continue
+                                    val header = block.headers.getOrElse(colIdx) { "列 ${colIdx + 1}" }
+                                    if (colIdx == 0) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl),
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Text(
+                                                text = "#${rowIdx + 1}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "$header:",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Text(
+                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                lineHeight = 18.sp,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                val displayLimit = tableRenderLimit.coerceAtMost(filteredRows.size)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item(key = "fs_tbl_${block.tableId}") {
                         Box(
                             modifier = Modifier
-                                .width(block.colWidthsDp[colIdx].dp)
-                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, borderColor, RoundedCornerShape(8.dp))
+                                .horizontalScroll(rememberScrollState())
                         ) {
-                            Text(
-                                text = parseInline(cellText, primaryColor, codeBg, repoWebBaseUrl),
-                                style = MaterialTheme.typography.bodySmall,
-                                lineHeight = 18.sp
-                            )
+                            Column(modifier = Modifier.width(block.totalWidthDp.dp)) {
+                                MarkdownTableHeaderRow(
+                                    block = block,
+                                    borderColor = borderColor,
+                                    headerBg = headerBg,
+                                    primaryColor = primaryColor,
+                                    codeBg = codeBg,
+                                    repoWebBaseUrl = repoWebBaseUrl
+                                )
+                                for (rowIdx in 0 until displayLimit) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        thickness = 1.dp,
+                                        color = borderColor
+                                    )
+                                    MarkdownTableDataRow(
+                                        block = block,
+                                        row = filteredRows[rowIdx],
+                                        rowBg = if (rowIdx % 2 == 1) zebraBg else Color.Transparent,
+                                        borderColor = borderColor,
+                                        primaryColor = primaryColor,
+                                        codeBg = codeBg,
+                                        repoWebBaseUrl = repoWebBaseUrl
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (displayLimit < filteredRows.size) {
+                        item(key = "fs_tbl_more") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                TextButton(onClick = { tableRenderLimit += 100 }) {
+                                    Text("继续加载更多行（当前 $displayLimit / ${filteredRows.size}）")
+                                }
+                            }
                         }
                     }
                 }

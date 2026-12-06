@@ -19,6 +19,7 @@ import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.domain.model.ThemeStyle
 
 val LocalIsMiuixStyle = compositionLocalOf { false }
+val LocalIsDarkTheme = compositionLocalOf { false }
 
 private val DarkColorScheme = darkColorScheme(
     primary = GitHubBlueLight,
@@ -144,7 +145,10 @@ fun GitDeskTheme(
 
     val shapes = if (isMiuix) MiuixShapes else DefaultShapes
 
-    CompositionLocalProvider(LocalIsMiuixStyle provides isMiuix) {
+    CompositionLocalProvider(
+        LocalIsMiuixStyle provides isMiuix,
+        LocalIsDarkTheme provides darkTheme
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             shapes = shapes,

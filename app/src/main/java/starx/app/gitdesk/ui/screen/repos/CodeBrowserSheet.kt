@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
@@ -37,12 +36,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CompareArrows
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardTab
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Search
@@ -102,6 +104,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.ui.screen.push.formatBytes
+import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,9 +118,10 @@ fun CodeBrowserSheet(
     val codeLineHeight = (uiConfig.codeFontSizeSp + 7).sp
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
-    val isDark = isSystemInDarkTheme()
+    val isDark = LocalIsDarkTheme.current
 
     var branchMenuExpanded by remember { mutableStateOf(false) }
+    var fileMoreMenuExpanded by remember { mutableStateOf(false) }
     var showCommitDialog by remember { mutableStateOf(false) }
     var showNewFileDialog by remember { mutableStateOf(false) }
     var showDeleteFileDialog by remember { mutableStateOf(false) }
@@ -147,7 +151,11 @@ fun CodeBrowserSheet(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = {
-                    Column {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(end = 4.dp)
+                    ) {
                         Text(
                             text = state.openFile?.name ?: "${state.owner}/${state.repoName}",
                             style = MaterialTheme.typography.titleMedium,
@@ -165,104 +173,227 @@ fun CodeBrowserSheet(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = {
-                        when {
-                            state.openFile != null -> viewModel.closeOpenFile()
-                            state.currentPath.isNotEmpty() -> {
-                                val parent = state.currentPath.substringBeforeLast('/', "")
-                                viewModel.loadDirectory(parent)
+                    IconButton(
+                        onClick = {
+                            when {
+                                state.openFile != null -> viewModel.closeOpenFile()
+                                state.currentPath.isNotEmpty() -> {
+                                    val parent = state.currentPath.substringBeforeLast('/', "")
+                                    viewModel.loadDirectory(parent)
+                                }
+                                else -> onDismiss()
                             }
-                            else -> onDismiss()
-                        }
-                    }) {
+                        },
+                        modifier = Modifier.size(40.dp)
+                    ) {
                         Icon(
                             imageVector = if (state.openFile != null || state.currentPath.isNotEmpty()) {
                                 Icons.AutoMirrored.Filled.ArrowBack
                             } else {
                                 Icons.Default.Close
                             },
-                            contentDescription = "返回"
+                            contentDescription = "返回",
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 },
                 actions = {
                     val file = state.openFile
-                    if (file == null) {
-                        Box {
-                            AssistChip(
-                                onClick = { branchMenuExpanded = true },
-                                label = { Text(state.branch, maxLines = 1) },
-                                trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                            )
-                            DropdownMenu(expanded = branchMenuExpanded, onDismissRequest = { branchMenuExpanded = false }) {
-                                val list = if (state.branches.isEmpty()) listOf(state.branch) else state.branches.map { it.name }
-                                list.forEach { b ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 4.dp)
+                    ) {
+                        if (file == null) {
+                            Box(modifier = Modifier.padding(end = 4.dp)) {
+                                AssistChip(
+                                    onClick = { branchMenuExpanded = true },
+                                    modifier = Modifier.height(32.dp),
+                                    label = {
+                                        Text(
+                                            text = state.branch,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 88.dp)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Default.ArrowDropDown,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                                DropdownMenu(expanded = branchMenuExpanded, onDismissRequest = { branchMenuExpanded = false }) {
+                                    val list = if (state.branches.isEmpty()) listOf(state.branch) else state.branches.map { it.name }
+                                    list.forEach { b ->
+                                        DropdownMenuItem(
+                                            text = { Text(b) },
+                                            onClick = {
+                                                branchMenuExpanded = false
+                                                viewModel.switchBranch(b)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            IconButton(
+                                onClick = { viewModel.toggleGlobalSearch(!state.isGlobalSearchOpen) },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Search,
+                                    contentDescription = "全局搜索文件",
+                                    tint = if (state.isGlobalSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { uploadFilePicker.launch(arrayOf("*/*")) },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.UploadFile,
+                                    contentDescription = "上传本地文件",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { showNewFileDialog = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "新建文件",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        } else {
+                            val isEditableText = !file.isBinaryOrTooLarge && !file.isImage
+                            if (isEditableText) {
+                                if (!state.isEditMode) {
+                                    IconButton(
+                                        onClick = { viewModel.toggleInFileSearch(!state.isInFileSearchOpen) },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Search,
+                                            contentDescription = "文件内查找",
+                                            tint = if (state.isInFileSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { viewModel.toggleEditMode(!state.isEditMode) },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (state.isEditMode) Icons.Default.Visibility else Icons.Default.Edit,
+                                        contentDescription = if (state.isEditMode) "切换只读预览" else "编辑代码",
+                                        tint = if (state.isEditMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                if (state.hasUnsavedChanges) {
+                                    IconButton(
+                                        onClick = { showCommitDialog = true },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Save,
+                                            contentDescription = "提交更改",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Box {
+                                IconButton(
+                                    onClick = { fileMoreMenuExpanded = true },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.MoreVert,
+                                        contentDescription = "更多操作",
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = fileMoreMenuExpanded,
+                                    onDismissRequest = { fileMoreMenuExpanded = false }
+                                ) {
+                                    if (isEditableText && !state.isEditMode) {
+                                        DropdownMenuItem(
+                                            text = { Text("自动换行") },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.WrapText,
+                                                    contentDescription = null,
+                                                    tint = if (uiConfig.codeSoftWrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            },
+                                            trailingIcon = if (uiConfig.codeSoftWrap) {
+                                                {
+                                                    Icon(
+                                                        Icons.Default.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            } else null,
+                                            onClick = {
+                                                fileMoreMenuExpanded = false
+                                                viewModel.toggleSoftWrap()
+                                            }
+                                        )
+                                    }
+                                    if (isEditableText) {
+                                        DropdownMenuItem(
+                                            text = { Text("复制代码") },
+                                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                                            onClick = {
+                                                fileMoreMenuExpanded = false
+                                                clipboard.setText(AnnotatedString(if (state.isEditMode) state.editedContent else (file.textContent ?: "")))
+                                            }
+                                        )
+                                    }
                                     DropdownMenuItem(
-                                        text = { Text(b) },
+                                        text = { Text("重命名 / 移动") },
+                                        leadingIcon = { Icon(Icons.Default.DriveFileMove, contentDescription = null) },
                                         onClick = {
-                                            branchMenuExpanded = false
-                                            viewModel.switchBranch(b)
+                                            fileMoreMenuExpanded = false
+                                            showRenameDialog = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("提交历史") },
+                                        leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
+                                        onClick = {
+                                            fileMoreMenuExpanded = false
+                                            viewModel.openFileHistory()
+                                        }
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                    DropdownMenuItem(
+                                        text = { Text("删除文件", color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.DeleteOutline,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        },
+                                        onClick = {
+                                            fileMoreMenuExpanded = false
+                                            showDeleteFileDialog = true
                                         }
                                     )
                                 }
                             }
-                        }
-                        IconButton(onClick = { viewModel.toggleGlobalSearch(!state.isGlobalSearchOpen) }) {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = "全局搜索文件",
-                                tint = if (state.isGlobalSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        IconButton(onClick = { uploadFilePicker.launch(arrayOf("*/*")) }) {
-                            Icon(Icons.Default.UploadFile, contentDescription = "上传本地文件")
-                        }
-                        IconButton(onClick = { showNewFileDialog = true }) {
-                            Icon(Icons.Default.Add, contentDescription = "新建文件")
-                        }
-                    } else {
-                        if (!file.isBinaryOrTooLarge && !file.isImage) {
-                            if (!state.isEditMode) {
-                                IconButton(onClick = viewModel::toggleSoftWrap) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.WrapText,
-                                        contentDescription = "切换自动换行",
-                                        tint = if (uiConfig.codeSoftWrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                IconButton(onClick = { viewModel.toggleInFileSearch(!state.isInFileSearchOpen) }) {
-                                    Icon(
-                                        Icons.Default.Search,
-                                        contentDescription = "文件内查找",
-                                        tint = if (state.isInFileSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                            IconButton(onClick = {
-                                clipboard.setText(AnnotatedString(if (state.isEditMode) state.editedContent else (file.textContent ?: "")))
-                            }) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "复制代码")
-                            }
-                            IconButton(onClick = { viewModel.toggleEditMode(!state.isEditMode) }) {
-                                Icon(
-                                    imageVector = if (state.isEditMode) Icons.Default.Visibility else Icons.Default.Edit,
-                                    contentDescription = if (state.isEditMode) "切换只读预览" else "编辑代码"
-                                )
-                            }
-                            if (state.hasUnsavedChanges) {
-                                IconButton(onClick = { showCommitDialog = true }) {
-                                    Icon(Icons.Default.Save, contentDescription = "提交更改", tint = MaterialTheme.colorScheme.primary)
-                                }
-                            }
-                        }
-                        IconButton(onClick = { showRenameDialog = true }) {
-                            Icon(Icons.Default.DriveFileMove, contentDescription = "重命名或移动")
-                        }
-                        IconButton(onClick = viewModel::openFileHistory) {
-                            Icon(Icons.Default.History, contentDescription = "文件提交历史")
-                        }
-                        IconButton(onClick = { showDeleteFileDialog = true }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "删除文件", tint = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
