@@ -643,6 +643,7 @@ private fun MarkdownTable(
     val footerBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     val primaryColor = MaterialTheme.colorScheme.primary
     val codeBg = MaterialTheme.colorScheme.surfaceVariant
+    val _i18n = LocalStrings.current
     val showToolbar = totalRows > DEFAULT_TABLE_PREVIEW_ROWS || block.colCount >= 3
 
     Column(
