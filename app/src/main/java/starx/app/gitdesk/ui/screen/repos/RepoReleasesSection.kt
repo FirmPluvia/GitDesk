@@ -196,14 +196,9 @@ internal fun ReleasesTabContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = onRefresh, enabled = !state.isLoadingReleases) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
-                }
-            }
-            if (state.isOwner) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (state.isOwner) {
                     OutlinedButton(
                         onClick = onOpenWizard,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -220,6 +215,9 @@ internal fun ReleasesTabContent(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(LocalStrings.current["repo.new_release"], style = MaterialTheme.typography.labelMedium)
                     }
+                }
+                IconButton(onClick = onRefresh, enabled = !state.isLoadingReleases) {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
                 }
             }
         }

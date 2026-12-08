@@ -1667,13 +1667,13 @@ private fun IssuesTabContent(
                 FilterChip(selected = state.issueFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onRefresh, enabled = !state.isLoadingIssues) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
-                }
                 OutlinedButton(onClick = onOpenCreate) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("新建")
+                }
+                IconButton(onClick = onRefresh, enabled = !state.isLoadingIssues) {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1763,13 +1763,13 @@ private fun PullRequestsTabContent(
                 FilterChip(selected = state.prFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onRefresh, enabled = !state.isLoadingPrs) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
-                }
                 OutlinedButton(onClick = onOpenCreatePr) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(LocalStrings.current["repo.new_pr"])
+                }
+                IconButton(onClick = onRefresh, enabled = !state.isLoadingPrs) {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
                 }
             }
         }
