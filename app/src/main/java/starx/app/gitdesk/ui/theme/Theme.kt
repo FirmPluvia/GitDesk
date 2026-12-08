@@ -15,11 +15,13 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import starx.app.gitdesk.domain.model.LiquidGlassMode
 import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.domain.model.ThemeStyle
 
 val LocalIsMiuixStyle = compositionLocalOf { false }
 val LocalIsDarkTheme = compositionLocalOf { false }
+val LocalLiquidGlassMode = compositionLocalOf { LiquidGlassMode.OFF }
 
 private val DarkColorScheme = darkColorScheme(
     primary = GitHubBlueLight,
@@ -121,6 +123,7 @@ fun GitDeskTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
     dynamicColor: Boolean = true,
+    liquidGlassMode: LiquidGlassMode = LiquidGlassMode.OFF,
     content: @Composable () -> Unit
 ) {
     val darkTheme = when (themeMode) {
@@ -147,7 +150,8 @@ fun GitDeskTheme(
 
     CompositionLocalProvider(
         LocalIsMiuixStyle provides isMiuix,
-        LocalIsDarkTheme provides darkTheme
+        LocalIsDarkTheme provides darkTheme,
+        LocalLiquidGlassMode provides liquidGlassMode
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

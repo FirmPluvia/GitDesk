@@ -1,18 +1,26 @@
 package starx.app.gitdesk.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Explore
@@ -79,6 +87,13 @@ import starx.app.gitdesk.ui.screen.repos.ReposViewModel
 import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import starx.app.gitdesk.domain.model.LiquidGlassMode
+import starx.app.gitdesk.ui.components.LiquidGlassSurface
+import starx.app.gitdesk.ui.components.liquidGlassBackdrop
+import starx.app.gitdesk.ui.components.rememberLiquidGlassBackdropState
 import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
 import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
@@ -435,50 +450,146 @@ fun GitDeskRoot(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            NavigationBar(
-                containerColor = if (isMiuix) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = if (isMiuix) 0.dp else 3.dp
-            ) {
-                tabs.forEachIndexed { idx, tab ->
-                    NavigationBarItem(
-                        selected = pagerState.currentPage == idx,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
-                        icon = { Icon(tab.icon(), contentDescription = strings.bottomTabLabel(tab)) },
-                        label = { Text(strings.bottomTabLabel(tab)) },
-                        colors = if (isMiuix) {
-                            NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                            )
-                        } else {
-                            NavigationBarItemDefaults.colors()
-                        }
-                    )
+    val liquidGlassMode = uiConfig.liquidGlassMode
+    val backdropState = rememberLiquidGlassBackdropState()
+
+    if (liquidGlassMode == LiquidGlassMode.OFF) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    tonalElevation = if (isMiuix) 0.dp else 3.dp
+                ) {
+                    tabs.forEachIndexed { idx, tab ->
+                        NavigationBarItem(
+                            selected = pagerState.currentPage == idx,
+                            onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
+                            icon = { Icon(tab.icon(), contentDescription = strings.bottomTabLabel(tab)) },
+                            label = { Text(strings.bottomTabLabel(tab)) },
+                            colors = if (isMiuix) {
+                                NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                )
+                            } else {
+                                NavigationBarItemDefaults.colors()
+                            }
+                        )
+                    }
+                }
+            }
+        ) { innerPadding ->
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = uiConfig.enableBottomBarSwipe,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) { page ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when (tabs[page]) {
+                        BottomTabId.REPOS -> ReposScreen()
+                        BottomTabId.EXPLORE -> ExploreScreen()
+                        BottomTabId.PUSH -> PushScreen(
+                            incomingFileUri = pendingSharedFileUri,
+                            onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
+                        )
+                        BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+                    }
                 }
             }
         }
-    ) { innerPadding ->
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = uiConfig.enableBottomBarSwipe,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) { page ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                when (tabs[page]) {
-                    BottomTabId.REPOS -> ReposScreen()
-                    BottomTabId.EXPLORE -> ExploreScreen()
-                    BottomTabId.PUSH -> PushScreen(
-                        incomingFileUri = pendingSharedFileUri,
-                        onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
-                    )
-                    BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+    } else {
+        Box(modifier = Modifier.fillMaxSize()) {
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = uiConfig.enableBottomBarSwipe,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .liquidGlassBackdrop(backdropState)
+            ) { page ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when (tabs[page]) {
+                        BottomTabId.REPOS -> ReposScreen()
+                        BottomTabId.EXPLORE -> ExploreScreen()
+                        BottomTabId.PUSH -> PushScreen(
+                            incomingFileUri = pendingSharedFileUri,
+                            onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
+                        )
+                        BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+                    }
+                }
+            }
+
+            LiquidGlassSurface(
+                backdropState = backdropState,
+                mode = liquidGlassMode,
+                cornerRadius = 30.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 20.dp, vertical = 10.dp)
+                    .navigationBarsPadding()
+                    .fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEachIndexed { idx, tab ->
+                        val selected = pagerState.currentPage == idx
+                        val pillBg by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            } else {
+                                androidx.compose.ui.graphics.Color.Transparent
+                            },
+                            label = "liquidTabBg"
+                        )
+                        val contentColor by animateColorAsState(
+                            targetValue = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            label = "liquidTabColor"
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(pillBg)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
+                                    scope.launch { pagerState.animateScrollToPage(idx) }
+                                }
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                imageVector = tab.icon(),
+                                contentDescription = strings.bottomTabLabel(tab),
+                                tint = contentColor,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = strings.bottomTabLabel(tab),
+                                color = contentColor,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }

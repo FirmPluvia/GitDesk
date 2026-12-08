@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import starx.app.gitdesk.domain.model.BottomTabId
+import starx.app.gitdesk.domain.model.LiquidGlassMode
 import starx.app.gitdesk.domain.model.OverviewItemId
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.SyncStrategy
@@ -349,6 +350,36 @@ fun CustomizationSheet(
                                 }
                             )
                         }
+                        Text(
+                            _i18n.t("底栏液态玻璃效果（实验性）", "Bottom Bar Liquid Glass (Experimental)"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiquidGlassMode.entries.forEach { mode ->
+                                FilterChip(
+                                    selected = config.liquidGlassMode == mode,
+                                    onClick = { onUpdateConfig { it.copy(liquidGlassMode = mode) } },
+                                    label = {
+                                        Text(
+                                            when (mode) {
+                                                LiquidGlassMode.OFF -> _i18n.t("关闭", "Off")
+                                                LiquidGlassMode.FROSTED -> _i18n.t("轻量磨砂", "Frosted")
+                                                LiquidGlassMode.LIQUID -> _i18n.t("液态玻璃", "Liquid Glass")
+                                            }
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        Text(
+                            _i18n.t(
+                                "Android 13+ 启用 AGSL 折射与色散，Android 12 自动降级为磨砂模糊，旧版为半透明遮罩",
+                                "Android 13+ uses AGSL lens refraction & dispersion; Android 12 uses blur; older versions use translucent scrim"
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,

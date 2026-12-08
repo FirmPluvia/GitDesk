@@ -82,7 +82,8 @@ class MainActivity : ComponentActivity() {
             GitDeskTheme(
                 themeMode = uiConfig.themeMode,
                 themeStyle = uiConfig.themeStyle,
-                dynamicColor = uiConfig.dynamicColor
+                dynamicColor = uiConfig.dynamicColor,
+                liquidGlassMode = uiConfig.liquidGlassMode
             ) {
                 CompositionLocalProvider(
                     LocalStrings provides appStrings,

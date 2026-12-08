@@ -23,6 +23,13 @@ enum class ThemeStyle(val label: String) {
 }
 
 @Serializable
+enum class LiquidGlassMode(val label: String) {
+    OFF("关闭"),
+    FROSTED("轻量磨砂"),
+    LIQUID("液态玻璃")
+}
+
+@Serializable
 enum class ReleaseApkBehavior(val label: String, val description: String) {
     DOWNLOAD_AND_INSTALL("下载并自动调起安装", "下载完成后自动调用默认安装器（支持第三方安装器及退回策略）"),
     DOWNLOAD_ONLY("仅下载到指定目录", "不自动调起安装，直接保存至自定义下载目录"),
@@ -75,6 +82,7 @@ data class UiCustomizationConfig(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
     val dynamicColor: Boolean = true,
+    val liquidGlassMode: LiquidGlassMode = LiquidGlassMode.OFF,
     val codeFontSizeSp: Int = 13,
     val codeSoftWrap: Boolean = false,
     val defaultSyncStrategyName: String = SyncStrategy.MERGE_UPDATE.name,
