@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +72,7 @@ fun RepoSecretsSheet(
     viewModel: SecretsViewModel,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val templates by viewModel.templates.collectAsStateWithLifecycle()
 
@@ -110,17 +113,17 @@ fun RepoSecretsSheet(
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     IconButton(onClick = {
                         if (showVariablesTab) showCreateVarDialog = true else showCreateSecretDialog = true
                     }) {
-                        Icon(Icons.Default.Add, contentDescription = if (showVariablesTab) "新建 Variable" else "新建 Secret")
+                        Icon(Icons.Default.Add, contentDescription = if (showVariablesTab) _i18n.t("新建 Variable") else _i18n.t("新建 Secret"))
                     }
                     IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"))
                     }
                 }
             )
@@ -165,7 +168,7 @@ fun RepoSecretsSheet(
                     if (state.variables.isEmpty()) {
                         item {
                             Text(
-                                text = "该仓库暂无 Actions Variables（明文环境变量），可点击右上角 + 新建。",
+                                text = _i18n.t("该仓库暂无 Actions Variables（明文环境变量），可点击右上角 + 新建。"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -190,13 +193,13 @@ fun RepoSecretsSheet(
                                         )
                                     }
                                     IconButton(onClick = { clipboard.setText(AnnotatedString(variable.value)) }) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "复制值", modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.ContentCopy, contentDescription = _i18n.t("复制值"), modifier = Modifier.size(18.dp))
                                     }
                                     IconButton(onClick = { editingVariable = variable }) {
-                                        Icon(Icons.Default.Edit, contentDescription = "编辑", modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Edit, contentDescription = _i18n.t("编辑"), modifier = Modifier.size(18.dp))
                                     }
                                     IconButton(onClick = { deletingVariable = variable }) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("删除"), tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -238,12 +241,12 @@ fun RepoSecretsSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "本地签名模板一键写入",
+                            text = _i18n.t("本地签名模板一键写入"),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                         TextButton(onClick = { showTemplatesManager = true }) {
-                            Text("管理模板")
+                            Text(_i18n.t("管理模板"))
                         }
                     }
                 }
@@ -256,7 +259,7 @@ fun RepoSecretsSheet(
                         ) {
                             if (templates.isEmpty()) {
                                 Text(
-                                    text = "尚未导入签名密钥模板。可导入 .jks / .keystore 文件并自动匹配仓库 Secret 名称（支持前缀过滤）。",
+                                    text = _i18n.t("尚未导入签名密钥模板。可导入 .jks / .keystore 文件并自动匹配仓库 Secret 名称（支持前缀过滤）。"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -266,10 +269,10 @@ fun RepoSecretsSheet(
                                 ) {
                                     Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("导入签名模板 (.jks / .keystore)")
+                                    Text(_i18n.t("导入签名模板 (.jks / .keystore)"))
                                 }
                             } else {
-                                Text("选择签名模板", style = MaterialTheme.typography.labelMedium)
+                                Text(_i18n.t("选择签名模板"), style = MaterialTheme.typography.labelMedium)
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(templates, key = { it.id }) { tpl ->
                                         FilterChip(
@@ -281,13 +284,13 @@ fun RepoSecretsSheet(
                                 }
 
                                 if (state.mappingPreview.detectedPrefixes.isNotEmpty()) {
-                                    Text("检测到命名缀（点击过滤）", style = MaterialTheme.typography.labelMedium)
+                                    Text(_i18n.t("检测到命名缀（点击过滤）"), style = MaterialTheme.typography.labelMedium)
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         item {
                                             FilterChip(
                                                 selected = state.selectedPrefix == null,
                                                 onClick = { viewModel.selectPrefix(null) },
-                                                label = { Text("自动匹配") }
+                                                label = { Text(_i18n.t("自动匹配")) }
                                             )
                                         }
                                         items(state.mappingPreview.detectedPrefixes) { prefix ->
@@ -300,7 +303,7 @@ fun RepoSecretsSheet(
                                     }
                                 }
 
-                                Text("目标 Secret 名称映射", style = MaterialTheme.typography.labelMedium)
+                                Text(_i18n.t("目标 Secret 名称映射"), style = MaterialTheme.typography.labelMedium)
                                 SecretMappingField(
                                     label = "Keystore Base64",
                                     value = state.customKeystoreBase64Name,
@@ -361,7 +364,7 @@ fun RepoSecretsSheet(
                                 ) {
                                     Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (state.isSubmitting) "正在加密写入…" else "一键加密并写入 4 项签名密钥")
+                                    Text(if (state.isSubmitting) _i18n.t("正在加密写入…") else _i18n.t("一键加密并写入 4 项签名密钥"))
                                 }
                             }
                         }
@@ -392,7 +395,7 @@ fun RepoSecretsSheet(
                 } else if (state.secrets.isEmpty()) {
                     item {
                         Text(
-                            text = "该仓库暂无 Actions Secrets",
+                            text = _i18n.t("该仓库暂无 Actions Secrets"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -421,12 +424,12 @@ fun RepoSecretsSheet(
                                     }
                                 }
                                 IconButton(onClick = { editingSecretName = secret.name }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "更新值")
+                                    Icon(Icons.Default.Edit, contentDescription = _i18n.t("更新值"))
                                 }
                                 IconButton(onClick = { deletingSecret = secret }) {
                                     Icon(
                                         Icons.Default.DeleteOutline,
-                                        contentDescription = "删除",
+                                        contentDescription = _i18n.t("删除"),
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -450,13 +453,13 @@ fun RepoSecretsSheet(
                 showCreateSecretDialog = false
                 editingSecretName = null
             },
-            title = { Text(if (isEdit) "更新 Secret: $editingSecretName" else "新建 Repository Secret") },
+            title = { Text(if (isEdit) "更新 Secret: $editingSecretName" else _i18n.t("新建 Repository Secret")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it.uppercase().replace(" ", "_") },
-                        label = { Text("Secret 名称") },
+                        label = { Text(_i18n.t("Secret 名称")) },
                         enabled = !isEdit,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -464,7 +467,7 @@ fun RepoSecretsSheet(
                     OutlinedTextField(
                         value = valueInput,
                         onValueChange = { valueInput = it },
-                        label = { Text("Secret 明文值（将在本地加密后上传）") },
+                        label = { Text(_i18n.t("Secret 明文值（将在本地加密后上传）")) },
                         minLines = 3,
                         maxLines = 6,
                         modifier = Modifier.fillMaxWidth()
@@ -480,7 +483,7 @@ fun RepoSecretsSheet(
                     },
                     enabled = nameInput.isNotBlank() && valueInput.isNotEmpty()
                 ) {
-                    Text("加密保存")
+                    Text(_i18n.t("加密保存"))
                 }
             },
             dismissButton = {
@@ -490,7 +493,7 @@ fun RepoSecretsSheet(
                         editingSecretName = null
                     }
                 ) {
-                    Text("取消")
+                    Text(_i18n.t("取消"))
                 }
             }
         )
@@ -500,7 +503,7 @@ fun RepoSecretsSheet(
         val target = deletingSecret!!
         AlertDialog(
             onDismissRequest = { deletingSecret = null },
-            title = { Text("删除 Secret") },
+            title = { Text(_i18n.t("删除 Secret")) },
             text = { Text("确认删除仓库 Secret「${target.name}」吗？相关 Workflow 将无法读取该密钥。") },
             confirmButton = {
                 Button(
@@ -510,12 +513,12 @@ fun RepoSecretsSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("删除")
+                    Text(_i18n.t("删除"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingSecret = null }) {
-                    Text("取消")
+                    Text(_i18n.t("取消"))
                 }
             }
         )
@@ -531,13 +534,13 @@ fun RepoSecretsSheet(
                 showCreateVarDialog = false
                 editingVariable = null
             },
-            title = { Text(if (isEdit) "编辑 Variable: ${editingVariable?.name}" else "新建 Actions Variable") },
+            title = { Text(if (isEdit) "编辑 Variable: ${editingVariable?.name}" else _i18n.t("新建 Actions Variable")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = varName,
                         onValueChange = { varName = it.uppercase().replace(" ", "_") },
-                        label = { Text("变量名称 (Name)") },
+                        label = { Text(_i18n.t("变量名称 (Name)")) },
                         enabled = !isEdit,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -545,7 +548,7 @@ fun RepoSecretsSheet(
                     OutlinedTextField(
                         value = varVal,
                         onValueChange = { varVal = it },
-                        label = { Text("变量值 (Value)") },
+                        label = { Text(_i18n.t("变量值 (Value)")) },
                         minLines = 2,
                         maxLines = 5,
                         modifier = Modifier.fillMaxWidth()
@@ -560,13 +563,13 @@ fun RepoSecretsSheet(
                         editingVariable = null
                     },
                     enabled = varName.isNotBlank()
-                ) { Text("保存") }
+                ) { Text(_i18n.t("保存")) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showCreateVarDialog = false
                     editingVariable = null
-                }) { Text("取消") }
+                }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -575,7 +578,7 @@ fun RepoSecretsSheet(
         val target = deletingVariable!!
         AlertDialog(
             onDismissRequest = { deletingVariable = null },
-            title = { Text("删除 Variable") },
+            title = { Text(_i18n.t("删除 Variable")) },
             text = { Text("确认删除环境变量「${target.name}」吗？") },
             confirmButton = {
                 Button(
@@ -584,10 +587,10 @@ fun RepoSecretsSheet(
                         deletingVariable = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("删除") }
+                ) { Text(_i18n.t("删除")) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingVariable = null }) { Text("取消") }
+                TextButton(onClick = { deletingVariable = null }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -609,6 +612,7 @@ private fun SecretMappingField(
     existsInRepo: Boolean,
     onValueChange: (String) -> Unit
 ) {
+    val _i18n = LocalStrings.current
     OutlinedTextField(
         value = value,
         onValueChange = { onValueChange(it.uppercase().replace(" ", "_")) },
@@ -625,7 +629,7 @@ private fun SecretMappingField(
                 modifier = Modifier.padding(end = 6.dp)
             ) {
                 Text(
-                    text = if (existsInRepo) "覆盖" else "新建",
+                    text = if (existsInRepo) _i18n.t("覆盖") else _i18n.t("新建"),
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     color = if (existsInRepo) {

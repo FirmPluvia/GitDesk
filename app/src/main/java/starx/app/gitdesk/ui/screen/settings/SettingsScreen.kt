@@ -73,6 +73,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
     gistsViewModel: GistsViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
     val activeAccount by viewModel.activeAccount.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
@@ -150,7 +151,7 @@ fun SettingsScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             val scopeSummary = when {
-                                account.scopes.isEmpty() -> "Fine-grained / 默认"
+                                account.scopes.isEmpty() -> _i18n.t("Fine-grained / 默认")
                                 account.scopes.size <= 2 -> account.scopes.joinToString(", ")
                                 else -> "${account.scopes.take(2).joinToString(", ")} 等 ${account.scopes.size} 项"
                             }
@@ -165,12 +166,12 @@ fun SettingsScreen(
                         if (isActive) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
-                                contentDescription = "当前账号",
+                                contentDescription = _i18n.t("当前账号"),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         IconButton(onClick = { viewModel.removeAccount(account.id) }) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "移除账号")
+                            Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("移除账号"))
                         }
                     }
                 }
@@ -203,7 +204,7 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(strings["settings.profile_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "查看/编辑昵称、简介、公司、地区、博客、头像入口与完整 Token 权限",
+                                text = _i18n.t("查看/编辑昵称、简介、公司、地区、博客、头像入口与完整 Token 权限"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -229,7 +230,7 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(strings["settings.gists_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "查看、新建、编辑与删除公开或私密 Gist 代码片段",
+                                text = _i18n.t("查看、新建、编辑与删除公开或私密 Gist 代码片段"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -253,9 +254,9 @@ fun SettingsScreen(
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("AI 辅助设置", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(_i18n.t("AI 辅助设置"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "配置自定义 OpenAI / DeepSeek / Gemini API：日志诊断、README 摘要翻译、Commit 与 PR 总结",
+                            text = _i18n.t("配置自定义 OpenAI / DeepSeek / Gemini API：日志诊断、README 摘要翻译、Commit 与 PR 总结"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -276,9 +277,9 @@ fun SettingsScreen(
                     Icon(Icons.Default.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("应用锁与加密备份", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(_i18n.t("应用锁与加密备份"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "生物识别启动解锁，以及 AES-256-GCM 口令加密配置导出与换机一键恢复",
+                            text = _i18n.t("生物识别启动解锁，以及 AES-256-GCM 口令加密配置导出与换机一键恢复"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -325,7 +326,7 @@ fun SettingsScreen(
                         Text(strings["settings.language_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         val modeDesc = buildString {
                             append(uiConfig.appLanguage.label)
-                            if (uiConfig.fullChineseTerms) append(" • 全量中文")
+                            if (uiConfig.fullChineseTerms) append(_i18n.t(" • 全量中文"))
                             if (customTranslations.isNotEmpty()) append(" • 自定义 ${customTranslations.size} 项")
                         }
                         Text(
@@ -406,7 +407,7 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings["settings.download_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        val proxyTag = if (uiConfig.enableDownloadProxy) "加速已开启" else "直连"
+                        val proxyTag = if (uiConfig.enableDownloadProxy) _i18n.t("加速已开启") else _i18n.t("直连")
                         Text(
                             text = "${uiConfig.downloadDirDisplayName.ifBlank { "Download/GitDesk" }} • ${uiConfig.releaseApkBehavior.label} • $proxyTag",
                             style = MaterialTheme.typography.bodySmall,
@@ -421,7 +422,7 @@ fun SettingsScreen(
 
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("默认文件选择器", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(_i18n.t("默认文件选择器"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -432,7 +433,7 @@ fun SettingsScreen(
                             selected = pickerMode == TokenStorage.PICKER_SAF,
                             onClick = { viewModel.setPickerMode(TokenStorage.PICKER_SAF) }
                         )
-                        Text("系统文件选择器 (SAF)")
+                        Text(_i18n.t("系统文件选择器 (SAF)"))
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -444,7 +445,7 @@ fun SettingsScreen(
                             selected = pickerMode == TokenStorage.PICKER_BUILTIN,
                             onClick = { viewModel.setPickerMode(TokenStorage.PICKER_BUILTIN) }
                         )
-                        Text("App 内置文件管理器")
+                        Text(_i18n.t("App 内置文件管理器"))
                     }
 
                 }
@@ -492,7 +493,7 @@ fun SettingsScreen(
                             Column {
                                 Text(strings["settings.bg_notify_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "通过 WorkManager 定期检查未读通知与最近仓库 Actions 构建结果",
+                                    text = _i18n.t("通过 WorkManager 定期检查未读通知与最近仓库 Actions 构建结果"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -529,7 +530,7 @@ fun SettingsScreen(
                         onClick = { BackgroundMonitorScheduler.runOnceNow(settingsContext) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("立即后台检查一次通知并刷新桌面小组件")
+                        Text(_i18n.t("立即后台检查一次通知并刷新桌面小组件"))
                     }
                 }
             }

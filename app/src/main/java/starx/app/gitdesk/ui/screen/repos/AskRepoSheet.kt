@@ -271,6 +271,7 @@ fun AskRepoSheet(
     onDismiss: () -> Unit,
     viewModel: AskRepoViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var input by remember { mutableStateOf("") }
     var copiedIndex by remember { mutableIntStateOf(-1) }
@@ -286,11 +287,11 @@ fun AskRepoSheet(
             appendLine("仓库：$repoFullName（当前分支：$branch）")
             if (!description.isNullOrBlank()) appendLine("简介：$description")
             if (!readmeText.isNullOrBlank()) {
-                appendLine("\nREADME 节选：")
+                appendLine(_i18n.t("\nREADME 节选："))
                 appendLine(readmeText.take(5_000))
             }
             if (state.attachedFiles.isNotEmpty()) {
-                appendLine("\n用户附加的仓库源码文件：")
+                appendLine(_i18n.t("\n用户附加的仓库源码文件："))
                 state.attachedFiles.forEach { (path, content) ->
                     appendLine("\n--- 文件：$path ---")
                     appendLine("```")
@@ -357,7 +358,7 @@ fun AskRepoSheet(
                         },
                         navigationIcon = {
                             IconButton(onClick = onDismiss) {
-                                Icon(Icons.Default.Close, contentDescription = "关闭")
+                                Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                             }
                         },
                         actions = {
@@ -367,13 +368,13 @@ fun AskRepoSheet(
                             }) {
                                 Icon(
                                     Icons.Default.AttachFile,
-                                    contentDescription = "附加源码文件",
+                                    contentDescription = _i18n.t("附加源码文件"),
                                     tint = if (state.attachedFiles.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             if (state.messages.isNotEmpty()) {
                                 IconButton(onClick = viewModel::clearChat) {
-                                    Icon(Icons.Default.DeleteSweep, contentDescription = "清空对话")
+                                    Icon(Icons.Default.DeleteSweep, contentDescription = _i18n.t("清空对话"))
                                 }
                             }
                         }
@@ -411,7 +412,7 @@ fun AskRepoSheet(
                                             )
                                         },
                                         trailingIcon = {
-                                            Icon(Icons.Default.Close, contentDescription = "移除文件", modifier = Modifier.size(14.dp))
+                                            Icon(Icons.Default.Close, contentDescription = _i18n.t("移除文件"), modifier = Modifier.size(14.dp))
                                         }
                                     )
                                 }
@@ -428,7 +429,7 @@ fun AskRepoSheet(
                                 onValueChange = { input = it },
                                 placeholder = {
                                     Text(
-                                        "输入关于该仓库的问题…",
+                                        _i18n.t("输入关于该仓库的问题…"),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -445,7 +446,7 @@ fun AskRepoSheet(
                                 IconButton(onClick = viewModel::stopStreaming) {
                                     Icon(
                                         Icons.Default.StopCircle,
-                                        contentDescription = "停止生成",
+                                        contentDescription = _i18n.t("停止生成"),
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -456,7 +457,7 @@ fun AskRepoSheet(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.Send,
-                                        contentDescription = "发送",
+                                        contentDescription = _i18n.t("发送"),
                                         tint = if (input.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -493,7 +494,7 @@ fun AskRepoSheet(
                             )
                             if (state.messages.any { it.role == "user" } && !state.isStreaming) {
                                 TextButton(onClick = { viewModel.retryLast(repoContext) }) {
-                                    Text("重试")
+                                    Text(_i18n.t("重试"))
                                 }
                             }
                         }
@@ -519,7 +520,7 @@ fun AskRepoSheet(
                                 modifier = Modifier.size(38.dp)
                             )
                             Text(
-                                "围绕当前仓库自由提问",
+                                _i18n.t("围绕当前仓库自由提问"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -537,7 +538,7 @@ fun AskRepoSheet(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                listOf("这个项目的核心架构是什么？", "如何快速编译和运行？", "有哪些关键功能亮点？").forEach { prompt ->
+                                listOf(_i18n.t("这个项目的核心架构是什么？"), _i18n.t("如何快速编译和运行？"), _i18n.t("有哪些关键功能亮点？")).forEach { prompt ->
                                     AssistChip(
                                         onClick = { viewModel.ask(prompt, repoContext) },
                                         label = { Text(prompt, style = MaterialTheme.typography.labelSmall) }
@@ -579,7 +580,7 @@ fun AskRepoSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = if (isUser) "你" else "AI 助手",
+                                            text = if (isUser) _i18n.t("你") else _i18n.t("AI 助手"),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (isUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -594,7 +595,7 @@ fun AskRepoSheet(
                                             ) {
                                                 Icon(
                                                     imageVector = if (copiedIndex == index) Icons.Default.Check else Icons.Default.ContentCopy,
-                                                    contentDescription = "复制回答",
+                                                    contentDescription = _i18n.t("复制回答"),
                                                     modifier = Modifier.size(16.dp),
                                                     tint = if (copiedIndex == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -610,7 +611,7 @@ fun AskRepoSheet(
                                         ) {
                                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                             Text(
-                                                "思考中…",
+                                                _i18n.t("思考中…"),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -641,7 +642,7 @@ fun AskRepoSheet(
                     OutlinedTextField(
                         value = filePickerQuery,
                         onValueChange = { filePickerQuery = it },
-                        placeholder = { Text("搜索仓库文件路径…") },
+                        placeholder = { Text(_i18n.t("搜索仓库文件路径…")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -650,7 +651,7 @@ fun AskRepoSheet(
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                         }
                     } else if (filteredFiles.isEmpty()) {
-                        Text("未找到匹配的源码文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("未找到匹配的源码文件"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         LazyColumn(
                             modifier = Modifier
@@ -690,7 +691,7 @@ fun AskRepoSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showFilePickerDialog = false }) { Text("完成") }
+                TextButton(onClick = { showFilePickerDialog = false }) { Text(_i18n.t("完成")) }
             }
         )
     }

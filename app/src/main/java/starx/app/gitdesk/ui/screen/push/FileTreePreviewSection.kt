@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.push
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +39,7 @@ fun FileTreePreviewSection(
     onToggleDefaultExcludes: (Boolean) -> Unit,
     onCustomExcludesChange: (String) -> Unit
 ) {
+    val _i18n = LocalStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -82,7 +85,7 @@ fun FileTreePreviewSection(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("预处理与排除规则", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(_i18n.t("预处理与排除规则"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
 
                 if (workspace.canStripRootFolder) {
                     Row(
@@ -91,7 +94,7 @@ fun FileTreePreviewSection(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("去除顶层冗余文件夹", style = MaterialTheme.typography.bodyMedium)
+                            Text(_i18n.t("去除顶层冗余文件夹"), style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 "剥离顶层目录 \"${workspace.detectedRootFolderName}/\"",
                                 style = MaterialTheme.typography.bodySmall,
@@ -110,7 +113,7 @@ fun FileTreePreviewSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("应用 .gitignore 规则", style = MaterialTheme.typography.bodyMedium)
+                    Text(_i18n.t("应用 .gitignore 规则"), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = workspace.applyGitignore, onCheckedChange = onToggleGitignore)
                 }
 
@@ -120,7 +123,7 @@ fun FileTreePreviewSection(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("默认排除常见缓存", style = MaterialTheme.typography.bodyMedium)
+                        Text(_i18n.t("默认排除常见缓存"), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             ".git/, build/, node_modules/, .DS_Store",
                             style = MaterialTheme.typography.bodySmall,
@@ -133,8 +136,8 @@ fun FileTreePreviewSection(
                 OutlinedTextField(
                     value = workspace.customExcludesText,
                     onValueChange = onCustomExcludesChange,
-                    label = { Text("自定义排除规则（逗号分隔）") },
-                    placeholder = { Text("例如: *.log, dist/, *.tmp") },
+                    label = { Text(_i18n.t("自定义排除规则（逗号分隔）")) },
+                    placeholder = { Text(_i18n.t("例如: *.log, dist/, *.tmp")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -184,8 +187,8 @@ fun FileTreePreviewSection(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = when {
-                                entry.isOversized -> ">100MB 已拦截"
-                                entry.isExcluded -> entry.excludeReason ?: "已排除"
+                                entry.isOversized -> _i18n.t(">100MB 已拦截")
+                                entry.isExcluded -> entry.excludeReason ?: _i18n.t("已排除")
                                 else -> formatBytes(entry.sizeBytes)
                             },
                             style = MaterialTheme.typography.labelSmall,

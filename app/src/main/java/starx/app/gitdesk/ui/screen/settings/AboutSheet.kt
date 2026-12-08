@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import android.net.Uri
@@ -60,6 +62,7 @@ fun AboutSheet(
     onCheckUpdate: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
 
@@ -70,10 +73,10 @@ fun AboutSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("关于 GitDesk", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("关于 GitDesk"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             )
@@ -127,7 +130,7 @@ fun AboutSheet(
                             )
                         }
                         Text(
-                            text = "原生 Android GitHub 全量移动工作台",
+                            text = _i18n.t("原生 Android GitHub 全量移动工作台"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -153,7 +156,7 @@ fun AboutSheet(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("开发者", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("开发者"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("FirmPluvia", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -172,7 +175,7 @@ fun AboutSheet(
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("项目地址", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("项目地址"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
                                     text = AppUpdateChecker.REPO_URL,
                                     style = MaterialTheme.typography.bodySmall,
@@ -186,7 +189,7 @@ fun AboutSheet(
                                 onClick = { clipboard.setText(AnnotatedString(AppUpdateChecker.REPO_URL)) },
                                 modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = "复制地址", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.ContentCopy, contentDescription = _i18n.t("复制地址"), modifier = Modifier.size(18.dp))
                             }
                             IconButton(
                                 onClick = {
@@ -196,7 +199,7 @@ fun AboutSheet(
                                 },
                                 modifier = Modifier.size(36.dp)
                             ) {
-                                Icon(Icons.Default.OpenInBrowser, contentDescription = "打开项目主页", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.OpenInBrowser, contentDescription = _i18n.t("打开项目主页"), modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -217,7 +220,7 @@ fun AboutSheet(
                         Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (isCheckingUpdate) "正在检查更新…" else "检查新版本")
+                    Text(if (isCheckingUpdate) _i18n.t("正在检查更新…") else _i18n.t("检查新版本"))
                 }
 
                 if (!updateStatusMessage.isNullOrBlank()) {
@@ -238,7 +241,7 @@ fun AboutSheet(
                 ) {
                     Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("查看所有历史版本 (Releases)")
+                    Text(_i18n.t("查看所有历史版本 (Releases)"))
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -258,6 +261,7 @@ fun UpdateAvailableDialog(
     onCancelDownload: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     val isApkLink = updateInfo.downloadUrl.contains(".apk", ignoreCase = true)
     AlertDialog(
@@ -290,7 +294,7 @@ fun UpdateAvailableDialog(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                     Text(
-                        text = downloadProgressText ?: "正在下载更新包…",
+                        text = downloadProgressText ?: _i18n.t("正在下载更新包…"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -307,11 +311,11 @@ fun UpdateAvailableDialog(
         confirmButton = {
             if (isDownloading) {
                 OutlinedButton(onClick = { onCancelDownload?.invoke() }) {
-                    Text("取消下载")
+                    Text(_i18n.t("取消下载"))
                 }
             } else if (isApkLink && onDownloadAndInstall != null) {
                 Button(onClick = onDownloadAndInstall) {
-                    Text("应用内更新")
+                    Text(_i18n.t("应用内更新"))
                 }
             } else {
                 Button(
@@ -322,7 +326,7 @@ fun UpdateAvailableDialog(
                         onDismiss()
                     }
                 ) {
-                    Text("浏览器下载")
+                    Text(_i18n.t("浏览器下载"))
                 }
             }
         },
@@ -337,7 +341,7 @@ fun UpdateAvailableDialog(
                             onDismiss()
                         }
                     ) {
-                        Text("浏览器")
+                        Text(_i18n.t("浏览器"))
                     }
                 }
                 TextButton(
@@ -346,7 +350,7 @@ fun UpdateAvailableDialog(
                         onDismiss()
                     }
                 ) {
-                    Text("稍后再说")
+                    Text(_i18n.t("稍后再说"))
                 }
             }
         }

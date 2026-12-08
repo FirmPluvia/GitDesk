@@ -88,6 +88,7 @@ fun PushScreen(
     viewModel: PushViewModel = hiltViewModel(),
     tasksViewModel: TasksViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val presets by viewModel.presets.collectAsStateWithLifecycle()
     var showSavePresetDialog by remember { mutableStateOf(false) }
@@ -139,14 +140,14 @@ fun PushScreen(
             navigationIcon = {
                 if (state.wizardStep == PushWizardStep.TARGET_AND_DIFF) {
                     IconButton(onClick = viewModel::backToPreview) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回上一步")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = _i18n.t("返回上一步"))
                     }
                 }
             },
             actions = {
                 if (state.workspace != null) {
                     IconButton(onClick = viewModel::clearWorkspace) {
-                        Icon(Icons.Default.Clear, contentDescription = "清空重选")
+                        Icon(Icons.Default.Clear, contentDescription = _i18n.t("清空重选"))
                     }
                 }
             }
@@ -244,7 +245,7 @@ fun PushScreen(
 
                     if (presets.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("常用推送方案收藏", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(_i18n.t("常用推送方案收藏"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                         presets.forEach { preset ->
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Row(
@@ -263,7 +264,7 @@ fun PushScreen(
                                         )
                                     }
                                     IconButton(onClick = { viewModel.deletePreset(preset.id) }) {
-                                        Icon(Icons.Default.DeleteOutline, contentDescription = "删除方案", tint = MaterialTheme.colorScheme.error)
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("删除方案"), tint = MaterialTheme.colorScheme.error)
                                     }
                                 }
                             }
@@ -348,16 +349,16 @@ fun PushScreen(
 
     if (showSavePresetDialog) {
         var presetName by remember(state.selectedRepo?.id) {
-            mutableStateOf(state.selectedRepo?.name ?: "常用方案")
+            mutableStateOf(state.selectedRepo?.name ?: _i18n.t("常用方案"))
         }
         AlertDialog(
             onDismissRequest = { showSavePresetDialog = false },
-            title = { Text("收藏推送方案") },
+            title = { Text(_i18n.t("收藏推送方案")) },
             text = {
                 OutlinedTextField(
                     value = presetName,
                     onValueChange = { presetName = it },
-                    label = { Text("方案名称") },
+                    label = { Text(_i18n.t("方案名称")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -369,10 +370,10 @@ fun PushScreen(
                         viewModel.saveCurrentAsPreset(presetName)
                     },
                     enabled = presetName.isNotBlank()
-                ) { Text("保存") }
+                ) { Text(_i18n.t("保存")) }
             },
             dismissButton = {
-                TextButton(onClick = { showSavePresetDialog = false }) { Text("取消") }
+                TextButton(onClick = { showSavePresetDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -394,6 +395,7 @@ private fun TargetAndDiffSection(
     onSavePreset: () -> Unit,
     onStartPush: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var repoMenuExpanded by remember { mutableStateOf(false) }
     var branchMenuExpanded by remember { mutableStateOf(false) }
 
@@ -404,11 +406,11 @@ private fun TargetAndDiffSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("目标仓库与分支", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(_i18n.t("目标仓库与分支"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 TextButton(onClick = onOpenCreateRepo) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("新建仓库")
+                    Text(_i18n.t("新建仓库"))
                 }
             }
 
@@ -421,7 +423,7 @@ private fun TargetAndDiffSection(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = state.selectedRepo?.fullName ?: "选择目标仓库",
+                            text = state.selectedRepo?.fullName ?: _i18n.t("选择目标仓库"),
                             modifier = Modifier.weight(1f)
                         )
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -476,7 +478,7 @@ private fun TargetAndDiffSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("基于当前分支新建分支推送", style = MaterialTheme.typography.bodyMedium)
+                Text(_i18n.t("基于当前分支新建分支推送"), style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = state.createNewBranch, onCheckedChange = onToggleNewBranch)
             }
 
@@ -484,8 +486,8 @@ private fun TargetAndDiffSection(
                 OutlinedTextField(
                     value = state.newBranchName,
                     onValueChange = onNewBranchChange,
-                    label = { Text("新分支名称") },
-                    placeholder = { Text("例如: feat/sync-update") },
+                    label = { Text(_i18n.t("新分支名称")) },
+                    placeholder = { Text(_i18n.t("例如: feat/sync-update")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -495,7 +497,7 @@ private fun TargetAndDiffSection(
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("同步策略", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(_i18n.t("同步策略"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             SyncStrategy.entries.forEach { strategy ->
                 Row(
                     modifier = Modifier
@@ -519,8 +521,8 @@ private fun TargetAndDiffSection(
                 OutlinedTextField(
                     value = state.subdirectoryPrefix,
                     onValueChange = onSubdirChange,
-                    label = { Text("远程子目录路径") },
-                    placeholder = { Text("例如: packages/app") },
+                    label = { Text(_i18n.t("远程子目录路径")) },
+                    placeholder = { Text(_i18n.t("例如: packages/app")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -541,7 +543,7 @@ private fun TargetAndDiffSection(
                         if (state.isGeneratingCommitMsg) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = "AI 生成提交信息", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.AutoAwesome, contentDescription = _i18n.t("AI 生成提交信息"), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
                 },
@@ -555,7 +557,7 @@ private fun TargetAndDiffSection(
         enabled = state.selectedRepo != null && !state.isAnalyzingDiff,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(if (state.isAnalyzingDiff) "正在计算 SHA-1 并比对远程目录…" else "分析变更并预览 Diff")
+        Text(if (state.isAnalyzingDiff) _i18n.t("正在计算 SHA-1 并比对远程目录…") else _i18n.t("分析变更并预览 Diff"))
     }
 
     state.diffSummary?.let { diff ->
@@ -570,10 +572,10 @@ private fun TargetAndDiffSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("变更预览 (Diff Summary)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(_i18n.t("变更预览 (Diff Summary)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     if (changedItems.isNotEmpty()) {
                         TextButton(onClick = { showChangedDetails = !showChangedDetails }) {
-                            Text(if (showChangedDetails) "收起明细" else "展开明细 (${changedItems.size})")
+                            Text(if (showChangedDetails) _i18n.t("收起明细") else "展开明细 (${changedItems.size})")
                         }
                     }
                 }
@@ -622,7 +624,7 @@ private fun TargetAndDiffSection(
     ) {
         Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(modifier = Modifier.width(6.dp))
-        Text("收藏为常用推送方案")
+        Text(_i18n.t("收藏为常用推送方案"))
     }
 
     Button(
@@ -634,6 +636,6 @@ private fun TargetAndDiffSection(
     ) {
         Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(modifier = Modifier.width(8.dp))
-        Text("开始原子 Commit 推送")
+        Text(_i18n.t("开始原子 Commit 推送"))
     }
 }

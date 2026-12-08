@@ -307,6 +307,7 @@ fun RepoDiscussionsSheet(
     viewModel: RepoDiscussionsViewModel,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -343,7 +344,7 @@ fun RepoDiscussionsSheet(
                 if (active == null) {
                     if (state.repositoryId.isNotBlank() && state.categories.isNotEmpty()) {
                         IconButton(onClick = { showCreateDialog = true }) {
-                            Icon(Icons.Default.Add, contentDescription = "新建讨论")
+                            Icon(Icons.Default.Add, contentDescription = _i18n.t("新建讨论"))
                         }
                     }
                     IconButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
@@ -723,7 +724,7 @@ fun RepoDiscussionsSheet(
                                 onClick = { replyingToComment = null },
                                 modifier = Modifier.size(22.dp)
                             ) {
-                                Icon(Icons.Default.Close, contentDescription = "取消回复", modifier = Modifier.size(14.dp))
+                                Icon(Icons.Default.Close, contentDescription = _i18n.t("取消回复"), modifier = Modifier.size(14.dp))
                             }
                         }
                     }

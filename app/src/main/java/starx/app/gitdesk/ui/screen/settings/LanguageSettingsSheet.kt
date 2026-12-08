@@ -66,6 +66,7 @@ fun LanguageSettingsSheet(
     onClearCustomOverrides: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     val strings = LocalStrings.current
     var feedbackMessage by remember { mutableStateOf<String?>(null) }
@@ -77,7 +78,7 @@ fun LanguageSettingsSheet(
         if (uri != null) {
             runCatching {
                 val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                    ?: error("无法读取所选 JSON 文件")
+                    ?: error(_i18n.t("无法读取所选 JSON 文件"))
                 onImportCustomJson(raw).getOrThrow()
             }.onSuccess { count ->
                 isError = false
@@ -97,7 +98,7 @@ fun LanguageSettingsSheet(
                 val jsonText = onExportTemplateJson(strings.entries)
                 context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
                     it.write(jsonText)
-                } ?: error("无法写入目标文件")
+                } ?: error(_i18n.t("无法写入目标文件"))
             }.onSuccess {
                 isError = false
                 feedbackMessage = "已导出翻译模板（共 ${strings.entries.size} 项键名），编辑任意键值后即可导入覆盖"
@@ -118,7 +119,7 @@ fun LanguageSettingsSheet(
                 title = { Text(strings["settings.language_title"], fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             )
@@ -131,7 +132,7 @@ fun LanguageSettingsSheet(
                     .padding(bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("基础语言", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("基础语言"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         AppLanguage.entries.forEach { lang ->
@@ -151,7 +152,7 @@ fun LanguageSettingsSheet(
                     }
                 }
 
-                Text("专业术语翻译模式", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("专业术语翻译模式"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -163,9 +164,9 @@ fun LanguageSettingsSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("全量翻译为中文", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(_i18n.t("全量翻译为中文"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "关闭时保留 Actions、Issues、PR、Secrets、Fork 等开发术语；开启后全部替换为中文译名",
+                                    text = _i18n.t("关闭时保留 Actions、Issues、PR、Secrets、Fork 等开发术语；开启后全部替换为中文译名"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -179,7 +180,7 @@ fun LanguageSettingsSheet(
 
                         HorizontalDivider()
 
-                        Text("当前生效术语预览", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("当前生效术语预览"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -194,7 +195,7 @@ fun LanguageSettingsSheet(
                     }
                 }
 
-                Text("自定义翻译配置文件 (JSON)", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("自定义翻译配置文件 (JSON)"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -204,7 +205,7 @@ fun LanguageSettingsSheet(
                             text = if (customOverridesCount > 0) {
                                 "当前已加载 $customOverridesCount 条自定义翻译覆盖（优先级最高，实时生效）"
                             } else {
-                                "支持局部覆盖：导出模板 JSON 后，只保留并修改你想替换的词汇再导入即可，也支持导入完整第三方语言包。"
+                                _i18n.t("支持局部覆盖：导出模板 JSON 后，只保留并修改你想替换的词汇再导入即可，也支持导入完整第三方语言包。")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -216,7 +217,7 @@ fun LanguageSettingsSheet(
                         ) {
                             Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("导入自定义翻译 (.json)")
+                            Text(_i18n.t("导入自定义翻译 (.json)"))
                         }
 
                         OutlinedButton(
@@ -225,7 +226,7 @@ fun LanguageSettingsSheet(
                         ) {
                             Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("导出当前翻译模板 (.json)")
+                            Text(_i18n.t("导出当前翻译模板 (.json)"))
                         }
 
                         if (customOverridesCount > 0) {
@@ -233,14 +234,14 @@ fun LanguageSettingsSheet(
                                 onClick = {
                                     onClearCustomOverrides()
                                     isError = false
-                                    feedbackMessage = "已清空自定义翻译，恢复为内置词表"
+                                    feedbackMessage = _i18n.t("已清空自定义翻译，恢复为内置词表")
                                 },
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("清空自定义翻译覆盖")
+                                Text(_i18n.t("清空自定义翻译覆盖"))
                             }
                         }
                     }

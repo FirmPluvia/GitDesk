@@ -67,6 +67,7 @@ fun RepoCommunitySheet(
     onSelectForkRepo: (GitHubRepo) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab) }
     val strings = LocalStrings.current
 
@@ -79,13 +80,13 @@ fun RepoCommunitySheet(
                 ),
                 title = {
                     Column {
-                        Text("仓库社区", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(_i18n.t("仓库社区"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(repoFullName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             )
@@ -129,7 +130,7 @@ fun RepoCommunitySheet(
                             if (contributorsError != null) {
                                 item { Text(contributorsError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             } else if (contributors.isEmpty()) {
-                                item { Text("暂无贡献者记录", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                item { Text(_i18n.t("暂无贡献者记录"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             } else {
                                 items(contributors, key = { it.id }) { c ->
                                     Card(
@@ -165,7 +166,7 @@ fun RepoCommunitySheet(
                             if (stargazersError != null) {
                                 item { Text(stargazersError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             } else if (stargazers.isEmpty()) {
-                                item { Text("暂无 Star 用户", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                item { Text(_i18n.t("暂无 Star 用户"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             } else {
                                 items(stargazers, key = { it.id }) { u ->
                                     Card(
@@ -198,7 +199,7 @@ fun RepoCommunitySheet(
                             if (forksError != null) {
                                 item { Text(forksError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                             } else if (forks.isEmpty()) {
-                                item { Text("暂无 Fork 仓库", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                item { Text(_i18n.t("暂无 Fork 仓库"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             } else {
                                 items(forks, key = { it.id }) { f ->
                                     Card(

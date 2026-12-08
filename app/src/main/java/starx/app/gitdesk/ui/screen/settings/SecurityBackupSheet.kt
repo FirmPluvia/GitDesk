@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -145,6 +147,7 @@ fun SecurityBackupSheet(
     onDismiss: () -> Unit,
     viewModel: SecurityBackupViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     val isLockEnabled by viewModel.isAppLockEnabled.collectAsStateWithLifecycle()
     val statusMessage by viewModel.statusMessage.collectAsStateWithLifecycle()
@@ -181,13 +184,13 @@ fun SecurityBackupSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("应用锁与加密备份", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("应用锁与加密备份"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = {
                         viewModel.clearStatus()
                         onDismiss()
                     }) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             )
@@ -210,9 +213,9 @@ fun SecurityBackupSheet(
                         Icon(Icons.Default.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("生物识别应用锁", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(_i18n.t("生物识别应用锁"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "启动 GitDesk 时验证指纹、面容或设备锁屏密码，保护 Token、签名密钥与 AI Key",
+                                text = _i18n.t("启动 GitDesk 时验证指纹、面容或设备锁屏密码，保护 Token、签名密钥与 AI Key"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -223,12 +226,12 @@ fun SecurityBackupSheet(
                             onCheckedChange = { target ->
                                 if (target) {
                                     if (!viewModel.appLockManager.canAuthenticate(context)) {
-                                        viewModel.reportError("当前设备未设置指纹、面容或锁屏密码，无法开启应用锁")
+                                        viewModel.reportError(_i18n.t("当前设备未设置指纹、面容或锁屏密码，无法开启应用锁"))
                                     } else {
                                         viewModel.appLockManager.authenticate(
                                             context = context,
-                                            title = "开启 GitDesk 应用锁",
-                                            subtitle = "验证通过后将在启动时要求解锁",
+                                            title = _i18n.t("开启 GitDesk 应用锁"),
+                                            subtitle = _i18n.t("验证通过后将在启动时要求解锁"),
                                             onSuccess = { viewModel.setAppLockEnabled(true) },
                                             onError = { msg -> viewModel.reportError(msg) }
                                         )
@@ -236,8 +239,8 @@ fun SecurityBackupSheet(
                                 } else {
                                     viewModel.appLockManager.authenticate(
                                         context = context,
-                                        title = "关闭 GitDesk 应用锁",
-                                        subtitle = "请验证身份以关闭应用锁",
+                                        title = _i18n.t("关闭 GitDesk 应用锁"),
+                                        subtitle = _i18n.t("请验证身份以关闭应用锁"),
                                         onSuccess = { viewModel.setAppLockEnabled(false) },
                                         onError = { msg -> viewModel.reportError(msg) }
                                     )
@@ -254,10 +257,10 @@ fun SecurityBackupSheet(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("口令加密配置备份与恢复", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(_i18n.t("口令加密配置备份与恢复"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         }
                         Text(
-                            text = "使用 PBKDF2-SHA256 + AES-256-GCM 加密导出您的主题/布局定制、推送预设、签名密钥模板、置顶仓库与 AI 配置，换机时一键恢复。",
+                            text = _i18n.t("使用 PBKDF2-SHA256 + AES-256-GCM 加密导出您的主题/布局定制、推送预设、签名密钥模板、置顶仓库与 AI 配置，换机时一键恢复。"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -271,7 +274,7 @@ fun SecurityBackupSheet(
                             ) {
                                 Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("导出备份")
+                                Text(_i18n.t("导出备份"))
                             }
                             OutlinedButton(
                                 onClick = { importLauncher.launch(arrayOf("*/*")) },
@@ -279,7 +282,7 @@ fun SecurityBackupSheet(
                             ) {
                                 Icon(Icons.Default.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("导入恢复")
+                                Text(_i18n.t("导入恢复"))
                             }
                         }
                     }
@@ -302,13 +305,13 @@ fun SecurityBackupSheet(
         val valid = pass.length >= 4 && pass == passConfirm
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("设置备份加密口令") },
+            title = { Text(_i18n.t("设置备份加密口令")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = pass,
                         onValueChange = { pass = it },
-                        label = { Text("加密口令（至少 4 位）") },
+                        label = { Text(_i18n.t("加密口令（至少 4 位）")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
@@ -316,13 +319,13 @@ fun SecurityBackupSheet(
                     OutlinedTextField(
                         value = passConfirm,
                         onValueChange = { passConfirm = it },
-                        label = { Text("确认加密口令") },
+                        label = { Text(_i18n.t("确认加密口令")) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (passConfirm.isNotEmpty() && pass != passConfirm) {
-                        Text("两次输入的口令不一致", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(_i18n.t("两次输入的口令不一致"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             },
@@ -335,10 +338,10 @@ fun SecurityBackupSheet(
                         exportLauncher.launch("gitdesk-backup-$stamp.gitdesk")
                     },
                     enabled = valid
-                ) { Text("选择保存位置") }
+                ) { Text(_i18n.t("选择保存位置")) }
             },
             dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) { Text("取消") }
+                TextButton(onClick = { showExportDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -347,12 +350,12 @@ fun SecurityBackupSheet(
         var pass by remember(importUri) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { pendingImportUri = null },
-            title = { Text("输入备份解密口令") },
+            title = { Text(_i18n.t("输入备份解密口令")) },
             text = {
                 OutlinedTextField(
                     value = pass,
                     onValueChange = { pass = it },
-                    label = { Text("解密口令") },
+                    label = { Text(_i18n.t("解密口令")) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
@@ -365,10 +368,10 @@ fun SecurityBackupSheet(
                         pendingImportUri = null
                     },
                     enabled = pass.isNotBlank()
-                ) { Text("解密并恢复") }
+                ) { Text(_i18n.t("解密并恢复")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingImportUri = null }) { Text("取消") }
+                TextButton(onClick = { pendingImportUri = null }) { Text(_i18n.t("取消")) }
             }
         )
     }

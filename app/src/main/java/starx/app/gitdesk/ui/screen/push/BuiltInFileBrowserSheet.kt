@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.push
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.Manifest
 import android.content.Intent
@@ -94,6 +96,7 @@ fun BuiltInFileBrowserSheet(
     onConfirmSelection: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var hasStoragePerm by remember { mutableStateOf(checkStoragePermission(context)) }
@@ -118,7 +121,7 @@ fun BuiltInFileBrowserSheet(
         ) {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                title = { Text("内置文件管理器", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("内置文件管理器"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = {
                         val rootNorm = internalStoragePath.trimEnd('/')
@@ -130,19 +133,19 @@ fun BuiltInFileBrowserSheet(
                             onDismiss()
                         }
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回上一级")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = _i18n.t("返回上一级"))
                     }
                 },
                 actions = {
                     IconButton(onClick = onToggleHidden) {
                         Icon(
                             imageVector = if (showHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                            contentDescription = "显示/隐藏 . 文件"
+                            contentDescription = _i18n.t("显示/隐藏 . 文件")
                         )
                     }
                     Box {
                         IconButton(onClick = { sortMenuExpanded = true }) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "排序")
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = _i18n.t("排序"))
                         }
                         DropdownMenu(
                             expanded = sortMenuExpanded,
@@ -179,7 +182,7 @@ fun BuiltInFileBrowserSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "需要存储访问权限以浏览本地文件夹",
+                            text = _i18n.t("需要存储访问权限以浏览本地文件夹"),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
@@ -194,7 +197,7 @@ fun BuiltInFileBrowserSheet(
                                 legacyPermLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
                             }
                         }) {
-                            Text("去授权")
+                            Text(_i18n.t("去授权"))
                         }
                     }
                 }
@@ -208,7 +211,7 @@ fun BuiltInFileBrowserSheet(
                     .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AssistChip(onClick = { onNavigate(internalStoragePath) }, label = { Text("内部存储") })
+                AssistChip(onClick = { onNavigate(internalStoragePath) }, label = { Text(_i18n.t("内部存储")) })
                 AssistChip(onClick = { onNavigate(downloadPath) }, label = { Text("Download") })
 
             }
@@ -219,7 +222,7 @@ fun BuiltInFileBrowserSheet(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("过滤当前目录文件…") },
+                placeholder = { Text(_i18n.t("过滤当前目录文件…")) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
                 modifier = Modifier
@@ -245,7 +248,7 @@ fun BuiltInFileBrowserSheet(
                     }
                     entries.isEmpty() -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("目录为空", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(_i18n.t("目录为空"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     else -> {
@@ -316,7 +319,7 @@ fun BuiltInFileBrowserSheet(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("取消")
+                    Text(_i18n.t("取消"))
                 }
                 Button(
                     onClick = onConfirmSelection,
@@ -336,6 +339,7 @@ private fun BreadcrumbBar(
     rootPath: String,
     onNavigate: (String) -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val rootNorm = rootPath.trimEnd('/')
     val curNorm = currentPath.trimEnd('/')
     val relative = if (curNorm.startsWith(rootNorm)) curNorm.removePrefix(rootNorm).trimStart('/') else ""
@@ -349,7 +353,7 @@ private fun BreadcrumbBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "内部存储",
+            text = _i18n.t("内部存储"),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier

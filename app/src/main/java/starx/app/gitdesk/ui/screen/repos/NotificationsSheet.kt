@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +64,7 @@ fun NotificationsSheet(
     onOpenNotification: (GitHubNotification) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -70,18 +73,18 @@ fun NotificationsSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("通知中心", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("通知中心"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     IconButton(onClick = onMarkAllRead, enabled = notifications.any { it.unread }) {
-                        Icon(Icons.Default.DoneAll, contentDescription = "全部标为已读")
+                        Icon(Icons.Default.DoneAll, contentDescription = _i18n.t("全部标为已读"))
                     }
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"))
                     }
                 }
             )
@@ -99,12 +102,12 @@ fun NotificationsSheet(
                 FilterChip(
                     selected = !includeRead,
                     onClick = { onToggleIncludeRead(false) },
-                    label = { Text("仅未读") }
+                    label = { Text(_i18n.t("仅未读")) }
                 )
                 FilterChip(
                     selected = includeRead,
                     onClick = { onToggleIncludeRead(true) },
-                    label = { Text("全部通知") }
+                    label = { Text(_i18n.t("全部通知")) }
                 )
             }
 
@@ -131,7 +134,7 @@ fun NotificationsSheet(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = if (includeRead) "暂无通知记录" else "暂无未读通知",
+                            text = if (includeRead) _i18n.t("暂无通知记录") else _i18n.t("暂无未读通知"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -162,6 +165,7 @@ private fun NotificationCard(
     onClick: () -> Unit,
     onMarkRead: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val icon = when (item.subjectType) {
         "PullRequest" -> Icons.AutoMirrored.Filled.MergeType
         "Release" -> Icons.Default.NewReleases
@@ -235,7 +239,7 @@ private fun NotificationCard(
                 IconButton(onClick = onMarkRead, modifier = Modifier.size(32.dp)) {
                     Icon(
                         Icons.Default.MarkEmailRead,
-                        contentDescription = "标为已读",
+                        contentDescription = _i18n.t("标为已读"),
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.primary
                     )

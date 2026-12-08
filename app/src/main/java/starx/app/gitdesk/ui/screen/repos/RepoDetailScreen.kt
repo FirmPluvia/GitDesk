@@ -169,6 +169,7 @@ fun RepoDetailScreen(
     discussionsViewModel: RepoDiscussionsViewModel = hiltViewModel(),
     aiTaskViewModel: AiTaskViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
     val aiState by aiTaskViewModel.uiState.collectAsStateWithLifecycle()
@@ -311,7 +312,7 @@ fun RepoDetailScreen(
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "返回",
+                            contentDescription = _i18n.t("返回"),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -342,7 +343,7 @@ fun RepoDetailScreen(
                                 Icon(Icons.Default.Key, contentDescription = "Secrets & Variables", modifier = Modifier.size(23.dp))
                             }
                             IconButton(onClick = { onOpenSettings(repo) }, modifier = Modifier.size(38.dp)) {
-                                Icon(Icons.Default.Settings, contentDescription = "仓库设置", modifier = Modifier.size(23.dp))
+                                Icon(Icons.Default.Settings, contentDescription = _i18n.t("仓库设置"), modifier = Modifier.size(23.dp))
                             }
                         }
                     }
@@ -511,7 +512,7 @@ fun RepoDetailScreen(
                                 }
                             }
                             TextButton(onClick = viewModel::cancelActiveDownload) {
-                                Text("取消")
+                                Text(_i18n.t("取消"))
                             }
                         }
                         val progress = state.downloadProgress
@@ -822,13 +823,13 @@ fun RepoDetailScreen(
         var aiDraftError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showCreateIssueDialog = false },
-            title = { Text("新建 Issue") },
+            title = { Text(_i18n.t("新建 Issue")) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("标题") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(_i18n.t("标题")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
@@ -858,18 +859,18 @@ fun RepoDetailScreen(
                             if (isDraftingAi) {
                                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("AI 起草中…")
+                                Text(_i18n.t("AI 起草中…"))
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("AI 一键起草正文")
+                                Text(_i18n.t("AI 一键起草正文"))
                             }
                         }
                     }
                     if (!aiDraftError.isNullOrBlank()) {
                         Text(aiDraftError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                     }
-                    MarkdownEditorField(value = body, onValueChange = { body = it }, label = "详细说明 (支持 Markdown)", minLines = 3, modifier = Modifier.fillMaxWidth())
+                    MarkdownEditorField(value = body, onValueChange = { body = it }, label = _i18n.t("详细说明 (支持 Markdown)"), minLines = 3, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -879,9 +880,9 @@ fun RepoDetailScreen(
                         viewModel.createIssue(title, body)
                     },
                     enabled = title.isNotBlank()
-                ) { Text("提交") }
+                ) { Text(_i18n.t("提交")) }
             },
-            dismissButton = { TextButton(onClick = { showCreateIssueDialog = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showCreateIssueDialog = false }) { Text(_i18n.t("取消")) } }
         )
     }
 
@@ -900,7 +901,7 @@ fun RepoDetailScreen(
 
         AlertDialog(
             onDismissRequest = { showCreatePrDialog = false },
-            title = { Text("发起 Pull Request") },
+            title = { Text(_i18n.t("发起 Pull Request")) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -932,7 +933,7 @@ fun RepoDetailScreen(
                     OutlinedTextField(
                         value = prTitle,
                         onValueChange = { prTitle = it },
-                        label = { Text("PR 标题") },
+                        label = { Text(_i18n.t("PR 标题")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -965,11 +966,11 @@ fun RepoDetailScreen(
                             if (isDraftingPrAi) {
                                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("AI 起草中…")
+                                Text(_i18n.t("AI 起草中…"))
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("AI 一键起草 PR 说明")
+                                Text(_i18n.t("AI 一键起草 PR 说明"))
                             }
                         }
                     }
@@ -979,7 +980,7 @@ fun RepoDetailScreen(
                     MarkdownEditorField(
                         value = prBody,
                         onValueChange = { prBody = it },
-                        label = "变更说明 (支持 Markdown)",
+                        label = _i18n.t("变更说明 (支持 Markdown)"),
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -992,10 +993,10 @@ fun RepoDetailScreen(
                         viewModel.createPullRequest(prTitle, prBody, headBranch, baseBranch)
                     },
                     enabled = prTitle.isNotBlank() && headBranch.isNotBlank() && baseBranch.isNotBlank()
-                ) { Text("发起 PR") }
+                ) { Text(_i18n.t("发起 PR")) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreatePrDialog = false }) { Text("取消") }
+                TextButton(onClick = { showCreatePrDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -1142,7 +1143,7 @@ fun RepoDetailScreen(
                     title = {
                         Column {
                             Text(
-                                text = state.viewingJobLogTitle ?: "Job 日志",
+                                text = state.viewingJobLogTitle ?: _i18n.t("Job 日志"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1157,7 +1158,7 @@ fun RepoDetailScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = viewModel::closeJobFullLog) {
-                            Icon(Icons.Default.Close, contentDescription = "关闭")
+                            Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                         }
                     },
                     actions = {
@@ -1170,7 +1171,7 @@ fun RepoDetailScreen(
                             },
                             enabled = !state.isLoadingJobFullLog && !state.viewingJobFullLog.isNullOrBlank()
                         ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = "AI 诊断日志", tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Default.AutoAwesome, contentDescription = _i18n.t("AI 诊断日志"), tint = MaterialTheme.colorScheme.primary)
                         }
                         val logShareContext = LocalContext.current
                         IconButton(
@@ -1182,7 +1183,7 @@ fun RepoDetailScreen(
                                     putExtra(Intent.EXTRA_TEXT, text)
                                 }
                                 runCatching {
-                                    logShareContext.startActivity(Intent.createChooser(sendIntent, "分享/导出日志").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    logShareContext.startActivity(Intent.createChooser(sendIntent, _i18n.t("分享/导出日志")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 }
                             },
                             enabled = !state.isLoadingJobFullLog && logLines.isNotEmpty()
@@ -1193,7 +1194,7 @@ fun RepoDetailScreen(
                             onClick = { clipboard.setText(AnnotatedString(logLines.joinToString("\n"))) },
                             enabled = !state.isLoadingJobFullLog && logLines.isNotEmpty()
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "复制日志")
+                            Icon(Icons.Default.ContentCopy, contentDescription = _i18n.t("复制日志"))
                         }
                     }
                 )
@@ -1207,12 +1208,12 @@ fun RepoDetailScreen(
                     OutlinedTextField(
                         value = logQuery,
                         onValueChange = { logQuery = it },
-                        placeholder = { Text("过滤日志关键词（如 error / warning）…") },
+                        placeholder = { Text(_i18n.t("过滤日志关键词（如 error / warning）…")) },
                         singleLine = true,
                         trailingIcon = {
                             if (logQuery.isNotEmpty()) {
                                 IconButton(onClick = { logQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "清除")
+                                    Icon(Icons.Default.Close, contentDescription = _i18n.t("清除"))
                                 }
                             }
                         },
@@ -1222,12 +1223,12 @@ fun RepoDetailScreen(
                         FilterChip(
                             selected = !onlyErrorsAndWarnings,
                             onClick = { onlyErrorsAndWarnings = false },
-                            label = { Text("全部日志") }
+                            label = { Text(_i18n.t("全部日志")) }
                         )
                         FilterChip(
                             selected = onlyErrorsAndWarnings,
                             onClick = { onlyErrorsAndWarnings = !onlyErrorsAndWarnings },
-                            label = { Text("仅错误 / 警告") }
+                            label = { Text(_i18n.t("仅错误 / 警告")) }
                         )
                     }
                 }
@@ -1238,7 +1239,7 @@ fun RepoDetailScreen(
                     }
                 } else if (logLines.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("无匹配日志行", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("无匹配日志行"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     val hScroll = rememberScrollState()
@@ -1330,6 +1331,7 @@ private fun CommitsTabContent(
     onLoadMore: () -> Unit,
     onClickCommit: (starx.app.gitdesk.domain.model.RepoCommitSummary) -> Unit
 ) {
+    val _i18n = LocalStrings.current
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -1344,7 +1346,7 @@ private fun CommitsTabContent(
                 enabled = !isLoading,
                 modifier = Modifier.size(34.dp)
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"), modifier = Modifier.size(18.dp))
             }
         }
         if (isLoading) {
@@ -1372,7 +1374,7 @@ private fun CommitsTabContent(
                     enabled = !isLoadingMore,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isLoadingMore) "正在加载更多…" else LocalStrings.current["commits.load_more"])
+                    Text(if (isLoadingMore) _i18n.t("正在加载更多…") else LocalStrings.current["commits.load_more"])
                 }
             }
         }
@@ -1390,6 +1392,7 @@ private fun CommitDetailSheet(
     onCreateTagFromCommit: (tagName: String, sha: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val clipboard = LocalClipboardManager.current
     var showBranchDialog by remember { mutableStateOf(false) }
     var showTagDialog by remember { mutableStateOf(false) }
@@ -1397,8 +1400,8 @@ private fun CommitDetailSheet(
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                title = { Text("提交详情", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+                title = { Text(_i18n.t("提交详情"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭")) } }
             )
         if (isLoading || detail == null) {
             Box(modifier = Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
@@ -1425,11 +1428,11 @@ private fun CommitDetailSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(
                         onClick = { showBranchDialog = true },
-                        label = { Text("从此提交建分支", style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(_i18n.t("从此提交建分支"), style = MaterialTheme.typography.labelSmall) }
                     )
                     AssistChip(
                         onClick = { showTagDialog = true },
-                        label = { Text("从此提交打 Tag", style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(_i18n.t("从此提交打 Tag"), style = MaterialTheme.typography.labelSmall) }
                     )
                 }
                 Text(
@@ -1450,12 +1453,12 @@ private fun CommitDetailSheet(
         var newBranch by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showBranchDialog = false },
-            title = { Text("从此提交新建分支") },
+            title = { Text(_i18n.t("从此提交新建分支")) },
             text = {
                 OutlinedTextField(
                     value = newBranch,
                     onValueChange = { newBranch = it },
-                    label = { Text("新分支名称") },
+                    label = { Text(_i18n.t("新分支名称")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1467,9 +1470,9 @@ private fun CommitDetailSheet(
                         onCreateBranchFromCommit(newBranch.trim(), detail.sha)
                     },
                     enabled = newBranch.isNotBlank()
-                ) { Text("创建") }
+                ) { Text(_i18n.t("创建")) }
             },
-            dismissButton = { TextButton(onClick = { showBranchDialog = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showBranchDialog = false }) { Text(_i18n.t("取消")) } }
         )
     }
 
@@ -1477,12 +1480,12 @@ private fun CommitDetailSheet(
         var newTag by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showTagDialog = false },
-            title = { Text("从此提交创建 Tag") },
+            title = { Text(_i18n.t("从此提交创建 Tag")) },
             text = {
                 OutlinedTextField(
                     value = newTag,
                     onValueChange = { newTag = it },
-                    label = { Text("Tag 名称（如 v1.0.0）") },
+                    label = { Text(_i18n.t("Tag 名称（如 v1.0.0）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1494,9 +1497,9 @@ private fun CommitDetailSheet(
                         onCreateTagFromCommit(newTag.trim(), detail.sha)
                     },
                     enabled = newTag.isNotBlank()
-                ) { Text("创建") }
+                ) { Text(_i18n.t("创建")) }
             },
-            dismissButton = { TextButton(onClick = { showTagDialog = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showTagDialog = false }) { Text(_i18n.t("取消")) } }
         )
     }
 }
@@ -1509,6 +1512,7 @@ private fun ChangedFileDiffCard(
     inlineComments: List<PrReviewInlineComment> = emptyList(),
     onClickDiffLine: ((path: String, line: Int, codeLine: String) -> Unit)? = null
 ) {
+    val _i18n = LocalStrings.current
     var expanded by remember { mutableStateOf(false) }
     val cardShape = RoundedCornerShape(14.dp)
     val bgColor = if (file.patch != null) {
@@ -1553,7 +1557,7 @@ private fun ChangedFileDiffCard(
             if (expanded && !file.patch.isNullOrBlank()) {
                 if (onClickDiffLine != null) {
                     Text(
-                        text = "提示：点击任意新增/上下文代码行可发表行内评审评论",
+                        text = _i18n.t("提示：点击任意新增/上下文代码行可发表行内评审评论"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1689,6 +1693,7 @@ private fun IssuesTabContent(
     onSelectIssue: (RepoIssue) -> Unit,
     onLoadMore: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var selectedLabel by remember(state.issueFilterState) { mutableStateOf<String?>(null) }
     val displayedIssues = remember(state.issues, selectedLabel) {
         val lbl = selectedLabel
@@ -1723,7 +1728,7 @@ private fun IssuesTabContent(
                     enabled = !state.isLoadingIssues,
                     modifier = Modifier.size(34.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1739,7 +1744,7 @@ private fun IssuesTabContent(
                     selected = true,
                     onClick = { selectedLabel = null },
                     label = { Text("标签: $activeLabel") },
-                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = "清除筛选", modifier = Modifier.size(14.dp)) }
+                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = _i18n.t("清除筛选"), modifier = Modifier.size(14.dp)) }
                 )
                 Text(
                     text = "${displayedIssues.size} 条",
@@ -1751,7 +1756,7 @@ private fun IssuesTabContent(
         if (state.isLoadingIssues) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else if (displayedIssues.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Issues") }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(_i18n.t("暂无 Issues")) }
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(displayedIssues, key = { it.id }) { issue ->
@@ -1781,7 +1786,7 @@ private fun IssuesTabContent(
                             enabled = !state.isLoadingMoreIssues,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (state.isLoadingMoreIssues) "正在加载更多…" else "加载更多 Issues")
+                            Text(if (state.isLoadingMoreIssues) _i18n.t("正在加载更多…") else _i18n.t("加载更多 Issues"))
                         }
                     }
                 }
@@ -1800,6 +1805,7 @@ private fun PullRequestsTabContent(
     onSelectPr: (RepoPullRequest) -> Unit,
     onLoadMore: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -1827,7 +1833,7 @@ private fun PullRequestsTabContent(
                     enabled = !state.isLoadingPrs,
                     modifier = Modifier.size(34.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"), modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -1881,7 +1887,7 @@ private fun PullRequestsTabContent(
                             enabled = !state.isLoadingMorePrs,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (state.isLoadingMorePrs) "正在加载更多…" else LocalStrings.current["pr.load_more"])
+                            Text(if (state.isLoadingMorePrs) _i18n.t("正在加载更多…") else LocalStrings.current["pr.load_more"])
                         }
                     }
                 }
@@ -1911,6 +1917,7 @@ private fun IssueDetailSheet(
     onReactComment: (Long, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val draftContext = LocalContext.current
     val draftKey = "issue_reply_${issue.id}"
     var replyText by remember(draftKey) { mutableStateOf(DraftStorage.load(draftContext, draftKey)) }
@@ -1922,7 +1929,7 @@ private fun IssueDetailSheet(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = { Text("Issue #${issue.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭")) } }
             )
         Column(
             modifier = Modifier
@@ -1948,7 +1955,7 @@ private fun IssueDetailSheet(
                     onLoadLabels()
                     showMetaDialog = true
                 }) {
-                    Text("标签/指派")
+                    Text(_i18n.t("标签/指派"))
                 }
             }
             HorizontalDivider()
@@ -1981,7 +1988,7 @@ private fun IssueDetailSheet(
                     replyText = it
                     DraftStorage.save(draftContext, draftKey, it)
                 },
-                label = { Text("添加评论（草稿自动保存）") },
+                label = { Text(_i18n.t("添加评论（草稿自动保存）")) },
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
@@ -1992,7 +1999,7 @@ private fun IssueDetailSheet(
                 },
                 enabled = replyText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("发送评论") }
+            ) { Text(_i18n.t("发送评论")) }
         }
         }
     }
@@ -2017,8 +2024,8 @@ private fun IssueDetailSheet(
             title = { Text("编辑 Issue #${issue.number}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("标题") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("正文") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(_i18n.t("标题")) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text(_i18n.t("正文")) }, minLines = 4, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
@@ -2028,9 +2035,9 @@ private fun IssueDetailSheet(
                         onEditIssue(title, body)
                     },
                     enabled = title.isNotBlank()
-                ) { Text("保存") }
+                ) { Text(_i18n.t("保存")) }
             },
-            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showEditDialog = false }) { Text(_i18n.t("取消")) } }
         )
     }
 }
@@ -2059,6 +2066,7 @@ private fun PullRequestDetailSheet(
     onAiSummarizePr: (RepoPullRequest, List<RepoChangedFile>) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var replyText by remember { mutableStateOf("") }
     var mergeMethod by remember { mutableStateOf("merge") }
     var showReviewDialog by remember { mutableStateOf(false) }
@@ -2070,7 +2078,7 @@ private fun PullRequestDetailSheet(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = { Text("Pull Request #${pr.number}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭")) } }
             )
         Column(
             modifier = Modifier
@@ -2101,7 +2109,7 @@ private fun PullRequestDetailSheet(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { showReviewDialog = true }, modifier = Modifier.weight(1f)) {
-                        Text("提交 Review 审查")
+                        Text(_i18n.t("提交 Review 审查"))
                     }
                     OutlinedButton(
                         onClick = {
@@ -2110,13 +2118,13 @@ private fun PullRequestDetailSheet(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("标签与指派")
+                        Text(_i18n.t("标签与指派"))
                     }
                 }
             }
             if (!pr.isMerged) {
                 OutlinedButton(onClick = onTogglePrState, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (pr.state == "open") "关闭 Pull Request" else "重新打开 Pull Request")
+                    Text(if (pr.state == "open") _i18n.t("关闭 Pull Request") else _i18n.t("重新打开 Pull Request"))
                 }
             }
 
@@ -2134,7 +2142,7 @@ private fun PullRequestDetailSheet(
                     ) {
                         Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("AI 总结 Diff", style = MaterialTheme.typography.labelSmall)
+                        Text(_i18n.t("AI 总结 Diff"), style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 files.forEach { file ->
@@ -2187,7 +2195,7 @@ private fun PullRequestDetailSheet(
                     replyText = it
                     DraftStorage.save(prDraftContext, prDraftKey, it)
                 },
-                label = { Text("添加 PR 评论（草稿自动保存）") },
+                label = { Text(_i18n.t("添加 PR 评论（草稿自动保存）")) },
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
@@ -2198,7 +2206,7 @@ private fun PullRequestDetailSheet(
                 },
                 enabled = replyText.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("发送评论") }
+            ) { Text(_i18n.t("发送评论")) }
         }
         }
     }
@@ -2207,7 +2215,7 @@ private fun PullRequestDetailSheet(
         var inlineBody by remember(path, line) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { inlineCommentTarget = null },
-            title = { Text("行内评审评论") },
+            title = { Text(_i18n.t("行内评审评论")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -2227,7 +2235,7 @@ private fun PullRequestDetailSheet(
                     OutlinedTextField(
                         value = inlineBody,
                         onValueChange = { inlineBody = it },
-                        label = { Text("评审评论内容") },
+                        label = { Text(_i18n.t("评审评论内容")) },
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2240,10 +2248,10 @@ private fun PullRequestDetailSheet(
                         inlineCommentTarget = null
                     },
                     enabled = inlineBody.isNotBlank()
-                ) { Text("发表") }
+                ) { Text(_i18n.t("发表")) }
             },
             dismissButton = {
-                TextButton(onClick = { inlineCommentTarget = null }) { Text("取消") }
+                TextButton(onClick = { inlineCommentTarget = null }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -2257,7 +2265,7 @@ private fun PullRequestDetailSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("APPROVE" to "批准", "REQUEST_CHANGES" to "请求修改", "COMMENT" to "仅评论").forEach { (ev, label) ->
+                        listOf("APPROVE" to _i18n.t("批准"), "REQUEST_CHANGES" to _i18n.t("请求修改"), "COMMENT" to _i18n.t("仅评论")).forEach { (ev, label) ->
                             FilterChip(
                                 selected = reviewEvent == ev,
                                 onClick = { reviewEvent = ev },
@@ -2268,7 +2276,7 @@ private fun PullRequestDetailSheet(
                     OutlinedTextField(
                         value = reviewBody,
                         onValueChange = { reviewBody = it },
-                        label = { Text("审查意见（请求修改/仅评论时必填）") },
+                        label = { Text(_i18n.t("审查意见（请求修改/仅评论时必填）")) },
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2281,10 +2289,10 @@ private fun PullRequestDetailSheet(
                         onSubmitReview(reviewEvent, reviewBody)
                     },
                     enabled = reviewEvent == "APPROVE" || reviewBody.isNotBlank()
-                ) { Text("提交审查") }
+                ) { Text(_i18n.t("提交审查")) }
             },
             dismissButton = {
-                TextButton(onClick = { showReviewDialog = false }) { Text("取消") }
+                TextButton(onClick = { showReviewDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -2310,20 +2318,21 @@ private fun LabelsAssigneesDialog(
     onSave: (labels: List<String>, assignees: List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var selectedLabels by remember { mutableStateOf(initialLabels.toSet()) }
     var customLabelsInput by remember { mutableStateOf("") }
     var assigneesInput by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("管理标签与指派人") },
+        title = { Text(_i18n.t("管理标签与指派人")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (availableLabels.isNotEmpty()) {
-                    Text("仓库已有标签（点击多选）", style = MaterialTheme.typography.labelMedium)
+                    Text(_i18n.t("仓库已有标签（点击多选）"), style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         availableLabels.forEach { label ->
                             val picked = label in selectedLabels
@@ -2340,14 +2349,14 @@ private fun LabelsAssigneesDialog(
                 OutlinedTextField(
                     value = customLabelsInput,
                     onValueChange = { customLabelsInput = it },
-                    label = { Text("额外标签（逗号分隔，可选）") },
+                    label = { Text(_i18n.t("额外标签（逗号分隔，可选）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = assigneesInput,
                     onValueChange = { assigneesInput = it },
-                    label = { Text("指派人 GitHub 用户名（逗号分隔，可选）") },
+                    label = { Text(_i18n.t("指派人 GitHub 用户名（逗号分隔，可选）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2359,10 +2368,10 @@ private fun LabelsAssigneesDialog(
                 val finalLabels = (selectedLabels + extra).toList()
                 val assignees = assigneesInput.split(",").map { it.trim().removePrefix("@") }.filter { it.isNotEmpty() }
                 onSave(finalLabels, assignees)
-            }) { Text("保存") }
+            }) { Text(_i18n.t("保存")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(_i18n.t("取消")) }
         }
     )
 }
@@ -2378,6 +2387,7 @@ private fun EnhancedCommentCard(
     onDelete: () -> Unit,
     onReact: (String) -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var showEdit by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
 
@@ -2397,10 +2407,10 @@ private fun EnhancedCommentCard(
                 if (isAuthor) {
                     Row {
                         IconButton(onClick = { showEdit = true }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.Edit, contentDescription = "编辑评论", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Edit, contentDescription = _i18n.t("编辑评论"), modifier = Modifier.size(16.dp))
                         }
                         IconButton(onClick = { showDelete = true }, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "删除评论", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("删除评论"), tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -2421,7 +2431,7 @@ private fun EnhancedCommentCard(
         var draft by remember(comment.id) { mutableStateOf(comment.body) }
         AlertDialog(
             onDismissRequest = { showEdit = false },
-            title = { Text("编辑评论") },
+            title = { Text(_i18n.t("编辑评论")) },
             text = {
                 OutlinedTextField(
                     value = draft,
@@ -2437,17 +2447,17 @@ private fun EnhancedCommentCard(
                         onEdit(draft)
                     },
                     enabled = draft.isNotBlank()
-                ) { Text("保存") }
+                ) { Text(_i18n.t("保存")) }
             },
-            dismissButton = { TextButton(onClick = { showEdit = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showEdit = false }) { Text(_i18n.t("取消")) } }
         )
     }
 
     if (showDelete) {
         AlertDialog(
             onDismissRequest = { showDelete = false },
-            title = { Text("删除评论") },
-            text = { Text("确认删除这条评论吗？") },
+            title = { Text(_i18n.t("删除评论")) },
+            text = { Text(_i18n.t("确认删除这条评论吗？")) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -2455,9 +2465,9 @@ private fun EnhancedCommentCard(
                         onDelete()
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("删除") }
+                ) { Text(_i18n.t("删除")) }
             },
-            dismissButton = { TextButton(onClick = { showDelete = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showDelete = false }) { Text(_i18n.t("取消")) } }
         )
     }
 }

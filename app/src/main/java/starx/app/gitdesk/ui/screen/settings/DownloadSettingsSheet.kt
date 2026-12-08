@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,6 +60,7 @@ fun DownloadSettingsSheet(
     onUpdateConfig: ((UiCustomizationConfig) -> UiCustomizationConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     var proxyInput by remember(config.downloadProxyBaseUrl) { mutableStateOf(config.downloadProxyBaseUrl) }
 
@@ -71,7 +74,7 @@ fun DownloadSettingsSheet(
             }
             val displayName = DocumentFile.fromTreeUri(context, uri)?.name
                 ?: uri.lastPathSegment?.substringAfterLast(':')
-                ?: "自定义目录"
+                ?: _i18n.t("自定义目录")
             onUpdateConfig {
                 it.copy(
                     downloadDirUri = uri.toString(),
@@ -88,10 +91,10 @@ fun DownloadSettingsSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("下载与加速设置", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("下载与加速设置"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             )
@@ -105,7 +108,7 @@ fun DownloadSettingsSheet(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 1. Custom Download Directory
-                Text("文件下载保存目录", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("文件下载保存目录"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -117,7 +120,7 @@ fun DownloadSettingsSheet(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "适用于 Release 附件、源码 ZIP 与 Actions 构建产物下载。",
+                            text = _i18n.t("适用于 Release 附件、源码 ZIP 与 Actions 构建产物下载。"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -128,7 +131,7 @@ fun DownloadSettingsSheet(
                             ) {
                                 Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("修改下载目录")
+                                Text(_i18n.t("修改下载目录"))
                             }
                             if (config.downloadDirUri.isNotBlank()) {
                                 OutlinedButton(
@@ -138,7 +141,7 @@ fun DownloadSettingsSheet(
                                         }
                                     }
                                 ) {
-                                    Text("恢复默认")
+                                    Text(_i18n.t("恢复默认"))
                                 }
                             }
                         }
@@ -146,7 +149,7 @@ fun DownloadSettingsSheet(
                 }
 
                 // 2. Release APK Action Behavior
-                Text("Release APK 点击行为", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("Release APK 点击行为"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         ReleaseApkBehavior.entries.forEach { mode ->
@@ -172,7 +175,7 @@ fun DownloadSettingsSheet(
                 }
 
                 // 3. GitHub Download Acceleration Proxy
-                Text("GitHub 下载加速代理", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("GitHub 下载加速代理"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -184,9 +187,9 @@ fun DownloadSettingsSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("开启下载加速代理", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(_i18n.t("开启下载加速代理"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "加速 Release 文件、分支源码 ZIP、Raw 文件与更新包下载（默认 https://gh.dpik.top/）",
+                                    text = _i18n.t("加速 Release 文件、分支源码 ZIP、Raw 文件与更新包下载（默认 https://gh.dpik.top/）"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -208,9 +211,9 @@ fun DownloadSettingsSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("GitHub API 同步走代理", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(_i18n.t("GitHub API 同步走代理"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "将 api.github.com 请求转发至下方代理节点；注意第三方代理会经手请求头，仅建议直连受限时开启",
+                                    text = _i18n.t("将 api.github.com 请求转发至下方代理节点；注意第三方代理会经手请求头，仅建议直连受限时开启"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -229,7 +232,7 @@ fun DownloadSettingsSheet(
                         OutlinedTextField(
                             value = proxyInput,
                             onValueChange = { proxyInput = it },
-                            label = { Text("代理节点地址（以 / 结尾）") },
+                            label = { Text(_i18n.t("代理节点地址（以 / 结尾）")) },
                             placeholder = { Text(DownloadProxyHelper.DEFAULT_PROXY_URL) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -246,7 +249,7 @@ fun DownloadSettingsSheet(
                                 },
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("保存加速节点")
+                                Text(_i18n.t("保存加速节点"))
                             }
                             OutlinedButton(
                                 onClick = {
@@ -256,7 +259,7 @@ fun DownloadSettingsSheet(
                             ) {
                                 Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("默认节点")
+                                Text(_i18n.t("默认节点"))
                             }
                         }
                     }

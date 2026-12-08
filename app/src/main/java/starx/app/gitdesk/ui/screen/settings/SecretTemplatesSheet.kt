@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Context
 import android.net.Uri
@@ -62,6 +64,7 @@ fun SecretTemplatesSheet(
     onDeleteTemplate: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var editingTemplate by remember { mutableStateOf<SigningSecretTemplate?>(null) }
     var syncingTemplate by remember { mutableStateOf<SigningSecretTemplate?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -73,15 +76,15 @@ fun SecretTemplatesSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("签名密钥模板", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("签名密钥模板"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "新建模板")
+                        Icon(Icons.Default.Add, contentDescription = _i18n.t("新建模板"))
                     }
                 }
             )
@@ -93,7 +96,7 @@ fun SecretTemplatesSheet(
             ) {
                 item {
                     Text(
-                        text = "导入 .jks / .keystore 文件并加密保存于本机，可在任意仓库的 Actions Secrets 中一键匹配后缀并批量写入。",
+                        text = _i18n.t("导入 .jks / .keystore 文件并加密保存于本机，可在任意仓库的 Actions Secrets 中一键匹配后缀并批量写入。"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -109,11 +112,11 @@ fun SecretTemplatesSheet(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("暂无签名密钥模板", style = MaterialTheme.typography.titleSmall)
+                                Text(_i18n.t("暂无签名密钥模板"), style = MaterialTheme.typography.titleSmall)
                                 Button(onClick = { showCreateDialog = true }) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("导入 .jks / .keystore")
+                                    Text(_i18n.t("导入 .jks / .keystore"))
                                 }
                             }
                         }
@@ -145,15 +148,15 @@ fun SecretTemplatesSheet(
                                     )
                                 }
                                 IconButton(onClick = { syncingTemplate = tpl }) {
-                                    Icon(Icons.Default.Sync, contentDescription = "批量同步到多仓库", tint = MaterialTheme.colorScheme.primary)
+                                    Icon(Icons.Default.Sync, contentDescription = _i18n.t("批量同步到多仓库"), tint = MaterialTheme.colorScheme.primary)
                                 }
                                 IconButton(onClick = { editingTemplate = tpl }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "编辑")
+                                    Icon(Icons.Default.Edit, contentDescription = _i18n.t("编辑"))
                                 }
                                 IconButton(onClick = { onDeleteTemplate(tpl.id) }) {
                                     Icon(
                                         Icons.Default.DeleteOutline,
-                                        contentDescription = "删除",
+                                        contentDescription = _i18n.t("删除"),
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -196,6 +199,7 @@ private fun TemplateEditorDialog(
     onDismiss: () -> Unit,
     onSave: (SigningSecretTemplate) -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     var title by remember(initial?.id) { mutableStateOf(initial?.title ?: "") }
     var fileName by remember(initial?.id) { mutableStateOf(initial?.keystoreFileName ?: "") }
@@ -211,7 +215,7 @@ private fun TemplateEditorDialog(
         if (uri != null) {
             runCatching {
                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: error("无法读取所选文件")
+                    ?: error(_i18n.t("无法读取所选文件"))
                 val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                 val resolvedName = resolveFileName(context, uri)
                 keystoreBase64 = b64
@@ -221,20 +225,20 @@ private fun TemplateEditorDialog(
                 }
                 fileError = null
             }.onFailure {
-                fileError = it.message ?: "读取文件失败"
+                fileError = it.message ?: _i18n.t("读取文件失败")
             }
         }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "新建签名密钥模板" else "编辑签名密钥模板") },
+        title = { Text(if (initial == null) _i18n.t("新建签名密钥模板") else _i18n.t("编辑签名密钥模板")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("模板名称（例如：GitDesk 正式签名）") },
+                    label = { Text(_i18n.t("模板名称（例如：GitDesk 正式签名）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -245,7 +249,7 @@ private fun TemplateEditorDialog(
                     Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (fileName.isNotBlank()) "已选择: $fileName" else "选择 .jks / .keystore 文件"
+                        text = if (fileName.isNotBlank()) "已选择: $fileName" else _i18n.t("选择 .jks / .keystore 文件")
                     )
                 }
                 if (fileError != null) {
@@ -254,7 +258,7 @@ private fun TemplateEditorDialog(
                 OutlinedTextField(
                     value = keystorePassword,
                     onValueChange = { keystorePassword = it },
-                    label = { Text("Keystore 密码 (KEYSTORE_PASSWORD)") },
+                    label = { Text(_i18n.t("Keystore 密码 (KEYSTORE_PASSWORD)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -268,7 +272,7 @@ private fun TemplateEditorDialog(
                 OutlinedTextField(
                     value = keyPassword,
                     onValueChange = { keyPassword = it },
-                    label = { Text("Key 密码 (KEY_PASSWORD)") },
+                    label = { Text(_i18n.t("Key 密码 (KEY_PASSWORD)")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -280,7 +284,7 @@ private fun TemplateEditorDialog(
                     onSave(
                         SigningSecretTemplate(
                             id = initial?.id ?: UUID.randomUUID().toString(),
-                            title = title.trim().ifBlank { fileName.ifBlank { "签名模板" } },
+                            title = title.trim().ifBlank { fileName.ifBlank { _i18n.t("签名模板") } },
                             keystoreFileName = fileName,
                             keystoreBase64 = keystoreBase64,
                             keystorePassword = keystorePassword,
@@ -291,11 +295,11 @@ private fun TemplateEditorDialog(
                 },
                 enabled = keystoreBase64.isNotBlank() && keyAlias.isNotBlank()
             ) {
-                Text("保存模板")
+                Text(_i18n.t("保存模板"))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(_i18n.t("取消")) }
         }
     )
 }

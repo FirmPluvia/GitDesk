@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.components
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -149,6 +151,7 @@ fun AiResultSheet(
     state: AiTaskUiState,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     if (!state.visible) return
     val clipboard = LocalClipboardManager.current
 
@@ -170,13 +173,13 @@ fun AiResultSheet(
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     if (state.resultMarkdown.isNotBlank()) {
                         IconButton(onClick = { clipboard.setText(AnnotatedString(state.resultMarkdown)) }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "复制内容")
+                            Icon(Icons.Default.ContentCopy, contentDescription = _i18n.t("复制内容"))
                         }
                     }
                 }
@@ -195,7 +198,7 @@ fun AiResultSheet(
                         ) {
                             CircularProgressIndicator()
                             Text(
-                                text = "AI 正在分析生成中…",
+                                text = _i18n.t("AI 正在分析生成中…"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

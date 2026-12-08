@@ -57,22 +57,23 @@ fun CustomizationSheet(
     onReset: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                title = { Text("界面与布局自定义", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("界面与布局自定义"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     TextButton(onClick = onReset) {
                         Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("恢复默认")
+                        Text(_i18n.t("恢复默认"))
                     }
                 }
             )
@@ -86,7 +87,7 @@ fun CustomizationSheet(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 1. 底部导航栏顺序 & 默认启动页
-                Text("底部导航栏顺序与启动页", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("底部导航栏顺序与启动页"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         config.bottomTabOrder.forEachIndexed { idx, tab ->
@@ -104,17 +105,17 @@ fun CustomizationSheet(
                                         onUpdateConfig { it.copy(bottomTabOrder = moveItem(it.bottomTabOrder, idx, idx - 1)) }
                                     },
                                     enabled = idx > 0
-                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = "上移", modifier = Modifier.size(18.dp)) }
+                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = _i18n.t("上移"), modifier = Modifier.size(18.dp)) }
                                 IconButton(
                                     onClick = {
                                         onUpdateConfig { it.copy(bottomTabOrder = moveItem(it.bottomTabOrder, idx, idx + 1)) }
                                     },
                                     enabled = idx < config.bottomTabOrder.lastIndex
-                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = "下移", modifier = Modifier.size(18.dp)) }
+                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = _i18n.t("下移"), modifier = Modifier.size(18.dp)) }
                             }
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
-                        Text("默认启动页面", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("默认启动页面"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(6.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             BottomTabId.entries.forEach { tab ->
@@ -129,7 +130,7 @@ fun CustomizationSheet(
                 }
 
                 // 2. 仓库详情页顶栏 Tab 顺序与显隐
-                Text("仓库详情顶栏顺序与显示", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("仓库详情顶栏顺序与显示"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         config.repoTabOrder.forEachIndexed { idx, tab ->
@@ -157,20 +158,20 @@ fun CustomizationSheet(
                                         onUpdateConfig { it.copy(repoTabOrder = moveItem(it.repoTabOrder, idx, idx - 1)) }
                                     },
                                     enabled = idx > 0
-                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = "上移", modifier = Modifier.size(18.dp)) }
+                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = _i18n.t("上移"), modifier = Modifier.size(18.dp)) }
                                 IconButton(
                                     onClick = {
                                         onUpdateConfig { it.copy(repoTabOrder = moveItem(it.repoTabOrder, idx, idx + 1)) }
                                     },
                                     enabled = idx < config.repoTabOrder.lastIndex
-                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = "下移", modifier = Modifier.size(18.dp)) }
+                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = _i18n.t("下移"), modifier = Modifier.size(18.dp)) }
                             }
                         }
                     }
                 }
 
                 // 3. 仓库概览页菜单顺序与显隐
-                Text("仓库概览页菜单顺序与显示", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("仓库概览页菜单顺序与显示"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         config.overviewItemOrder.forEachIndexed { idx, item ->
@@ -195,13 +196,13 @@ fun CustomizationSheet(
                                         onUpdateConfig { it.copy(overviewItemOrder = moveItem(it.overviewItemOrder, idx, idx - 1)) }
                                     },
                                     enabled = idx > 0
-                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = "上移", modifier = Modifier.size(18.dp)) }
+                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = _i18n.t("上移"), modifier = Modifier.size(18.dp)) }
                                 IconButton(
                                     onClick = {
                                         onUpdateConfig { it.copy(overviewItemOrder = moveItem(it.overviewItemOrder, idx, idx + 1)) }
                                     },
                                     enabled = idx < config.overviewItemOrder.lastIndex
-                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = "下移", modifier = Modifier.size(18.dp)) }
+                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = _i18n.t("下移"), modifier = Modifier.size(18.dp)) }
                             }
                         }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
@@ -210,7 +211,7 @@ fun CustomizationSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("在概览页底部显示 README.md", style = MaterialTheme.typography.bodyMedium)
+                            Text(_i18n.t("在概览页底部显示 README.md"), style = MaterialTheme.typography.bodyMedium)
                             Switch(
                                 checked = config.showReadmeInOverview,
                                 onCheckedChange = { checked ->
@@ -223,7 +224,7 @@ fun CustomizationSheet(
 
                 // 4. 外观与编辑器偏好
                 // 手势交互开关
-                Text("手势与切换交互", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("手势与切换交互"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -232,9 +233,9 @@ fun CustomizationSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("底部主栏左右滑动切换", style = MaterialTheme.typography.bodyMedium)
+                                Text(_i18n.t("底部主栏左右滑动切换"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "开启后可在仓库/探索/推送/设置页面间左右滑动",
+                                    _i18n.t("开启后可在仓库/探索/推送/设置页面间左右滑动"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -253,9 +254,9 @@ fun CustomizationSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("仓库详情顶栏左右滑动切换", style = MaterialTheme.typography.bodyMedium)
+                                Text(_i18n.t("仓库详情顶栏左右滑动切换"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "开启后可在概览/提交/Issues/PR/Actions/Releases 间左右滑动",
+                                    _i18n.t("开启后可在概览/提交/Issues/PR/Actions/Releases 间左右滑动"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -274,9 +275,9 @@ fun CustomizationSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("启用下拉关闭二级界面", style = MaterialTheme.typography.bodyMedium)
+                                Text(_i18n.t("启用下拉关闭二级界面"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "默认关闭，关闭后将禁止通过下拉手势关闭工作流、代码浏览/编辑等二级界面",
+                                    _i18n.t("默认关闭，关闭后将禁止通过下拉手势关闭工作流、代码浏览/编辑等二级界面"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -295,9 +296,9 @@ fun CustomizationSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("启用预测性返回手势 (Android 14+)", style = MaterialTheme.typography.bodyMedium)
+                                Text(_i18n.t("启用预测性返回手势 (Android 14+)"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "开启后支持系统预测性返回手势预览；关闭后使用传统即时返回退出",
+                                    _i18n.t("开启后支持系统预测性返回手势预览；关闭后使用传统即时返回退出"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -312,10 +313,10 @@ fun CustomizationSheet(
                     }
                 }
 
-                Text("外观主题与编辑器设置", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("外观主题与编辑器设置"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("界面风格", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("界面风格"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeStyle.entries.forEach { style ->
                                 FilterChip(
@@ -325,7 +326,7 @@ fun CustomizationSheet(
                                 )
                             }
                         }
-                        Text("深浅模式", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("深浅模式"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeMode.entries.forEach { mode ->
                                 FilterChip(
@@ -340,7 +341,7 @@ fun CustomizationSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Material You 动态取色 (Android 12+)", style = MaterialTheme.typography.bodyMedium)
+                            Text(_i18n.t("Material You 动态取色 (Android 12+)"), style = MaterialTheme.typography.bodyMedium)
                             Switch(
                                 checked = config.dynamicColor,
                                 onCheckedChange = { checked ->
@@ -354,9 +355,9 @@ fun CustomizationSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("代码阅读器自动换行（软换行）", style = MaterialTheme.typography.bodyMedium)
+                                Text(_i18n.t("代码阅读器自动换行（软换行）"), style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "开启后长代码行将自动折行，关闭时支持横向滚动",
+                                    _i18n.t("开启后长代码行将自动折行，关闭时支持横向滚动"),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

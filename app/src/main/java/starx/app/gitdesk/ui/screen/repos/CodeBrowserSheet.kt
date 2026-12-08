@@ -135,6 +135,7 @@ fun CodeBrowserSheet(
     viewModel: CodeBrowserViewModel = hiltViewModel(),
     aiTaskViewModel: AiTaskViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
     val aiTaskState by aiTaskViewModel.uiState.collectAsStateWithLifecycle()
@@ -223,7 +224,7 @@ fun CodeBrowserSheet(
                             } else {
                                 Icons.Default.Close
                             },
-                            contentDescription = "返回",
+                            contentDescription = _i18n.t("返回"),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -275,7 +276,7 @@ fun CodeBrowserSheet(
                             ) {
                                 Icon(
                                     Icons.Default.Search,
-                                    contentDescription = "全局搜索文件",
+                                    contentDescription = _i18n.t("全局搜索文件"),
                                     tint = if (state.isGlobalSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -286,7 +287,7 @@ fun CodeBrowserSheet(
                             ) {
                                 Icon(
                                     Icons.Default.UploadFile,
-                                    contentDescription = "上传本地文件",
+                                    contentDescription = _i18n.t("上传本地文件"),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -306,7 +307,7 @@ fun CodeBrowserSheet(
                             ) {
                                 Icon(
                                     Icons.Default.Add,
-                                    contentDescription = "新建文件",
+                                    contentDescription = _i18n.t("新建文件"),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -322,7 +323,7 @@ fun CodeBrowserSheet(
                                     ) {
                                         Icon(
                                             imageVector = if (isMarkdownPreview) Icons.Default.Code else Icons.AutoMirrored.Filled.Article,
-                                            contentDescription = if (isMarkdownPreview) "查看源码" else "Markdown 渲染预览",
+                                            contentDescription = if (isMarkdownPreview) _i18n.t("查看源码") else _i18n.t("Markdown 渲染预览"),
                                             tint = if (isMarkdownPreview) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -335,7 +336,7 @@ fun CodeBrowserSheet(
                                     ) {
                                         Icon(
                                             Icons.Default.Search,
-                                            contentDescription = "文件内查找",
+                                            contentDescription = _i18n.t("文件内查找"),
                                             tint = if (state.isInFileSearchOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -347,7 +348,7 @@ fun CodeBrowserSheet(
                                 ) {
                                     Icon(
                                         imageVector = if (state.isEditMode) Icons.Default.Visibility else Icons.Default.Edit,
-                                        contentDescription = if (state.isEditMode) "切换只读预览" else "编辑代码",
+                                        contentDescription = if (state.isEditMode) _i18n.t("切换只读预览") else _i18n.t("编辑代码"),
                                         tint = if (state.isEditMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -359,7 +360,7 @@ fun CodeBrowserSheet(
                                     ) {
                                         Icon(
                                             Icons.Default.Save,
-                                            contentDescription = "提交更改",
+                                            contentDescription = _i18n.t("提交更改"),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -373,7 +374,7 @@ fun CodeBrowserSheet(
                                 ) {
                                     Icon(
                                         Icons.Default.MoreVert,
-                                        contentDescription = "更多操作",
+                                        contentDescription = _i18n.t("更多操作"),
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -383,7 +384,7 @@ fun CodeBrowserSheet(
                                 ) {
                                     if (isEditableText && !state.isEditMode && !isMarkdownPreview) {
                                         DropdownMenuItem(
-                                            text = { Text("AI 解释与审查此文件") },
+                                            text = { Text(_i18n.t("AI 解释与审查此文件")) },
                                             leadingIcon = {
                                                 Icon(
                                                     Icons.Default.AutoAwesome,
@@ -400,7 +401,7 @@ fun CodeBrowserSheet(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("跳转到行号") },
+                                            text = { Text(_i18n.t("跳转到行号")) },
                                             leadingIcon = { Icon(Icons.Default.FormatListNumbered, contentDescription = null) },
                                             onClick = {
                                                 fileMoreMenuExpanded = false
@@ -508,7 +509,7 @@ fun CodeBrowserSheet(
                     OutlinedTextField(
                         value = state.globalSearchQuery,
                         onValueChange = viewModel::updateGlobalSearchQuery,
-                        placeholder = { Text("全局搜索仓库内任意文件路径…") },
+                        placeholder = { Text(_i18n.t("全局搜索仓库内任意文件路径…")) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier
@@ -523,7 +524,7 @@ fun CodeBrowserSheet(
                         val matches = state.filteredGlobalFiles
                         if (matches.isEmpty()) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("未找到匹配文件", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("未找到匹配文件"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
                             LazyColumn(
@@ -571,7 +572,7 @@ fun CodeBrowserSheet(
                     }
                 } else if (state.entries.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("目录为空", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("目录为空"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(
@@ -669,7 +670,7 @@ fun CodeBrowserSheet(
                             )
                         }
                         Text(
-                            text = "支持双指缩放与双击放大/还原",
+                            text = _i18n.t("支持双指缩放与双击放大/还原"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -687,13 +688,13 @@ fun CodeBrowserSheet(
                         ) {
                             Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("在浏览器查看原图")
+                            Text(_i18n.t("在浏览器查看原图"))
                         }
                     }
                 } else if (openFile.isBinaryOrTooLarge) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "该文件为二进制文件或超过 512 KB，暂不支持在线文本预览与编辑。",
+                            text = _i18n.t("该文件为二进制文件或超过 512 KB，暂不支持在线文本预览与编辑。"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(24.dp)
@@ -714,27 +715,27 @@ fun CodeBrowserSheet(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = viewModel::undo, enabled = state.canUndo, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "撤销", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = _i18n.t("撤销"), modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = viewModel::redo, enabled = state.canRedo, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "重做", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = _i18n.t("重做"), modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(onClick = viewModel::appendIndent, modifier = Modifier.size(34.dp)) {
-                                    Icon(Icons.AutoMirrored.Filled.KeyboardTab, contentDescription = "插入缩进", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardTab, contentDescription = _i18n.t("插入缩进"), modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(
                                     onClick = { showDiffPreviewDialog = true },
                                     enabled = state.hasUnsavedChanges,
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = "预览 Diff", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = _i18n.t("预览 Diff"), modifier = Modifier.size(18.dp))
                                 }
                             }
                             Button(
                                 onClick = { showCommitDialog = true },
                                 enabled = state.hasUnsavedChanges && !state.isSaving
                             ) {
-                                Text("提交更改")
+                                Text(_i18n.t("提交更改"))
                             }
                         }
 
@@ -883,7 +884,7 @@ fun CodeBrowserSheet(
                                     OutlinedTextField(
                                         value = state.inFileSearchQuery,
                                         onValueChange = viewModel::updateInFileSearchQuery,
-                                        placeholder = { Text("在当前文件中查找…") },
+                                        placeholder = { Text(_i18n.t("在当前文件中查找…")) },
                                         singleLine = true,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -909,7 +910,7 @@ fun CodeBrowserSheet(
                                         },
                                         modifier = Modifier.size(34.dp)
                                     ) {
-                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "上一处匹配", modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = _i18n.t("上一处匹配"), modifier = Modifier.size(20.dp))
                                     }
                                     IconButton(
                                         enabled = matchingLineIndices.isNotEmpty(),
@@ -924,7 +925,7 @@ fun CodeBrowserSheet(
                                         },
                                         modifier = Modifier.size(34.dp)
                                     ) {
-                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "下一处匹配", modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = _i18n.t("下一处匹配"), modifier = Modifier.size(20.dp))
                                     }
                                 }
                                 if (matchingLineIndices.isNotEmpty()) {
@@ -1012,7 +1013,7 @@ fun CodeBrowserSheet(
                             var lineInput by remember { mutableStateOf(highlightedLine?.toString().orEmpty()) }
                             AlertDialog(
                                 onDismissRequest = { showGoToLineDialog = false },
-                                title = { Text("跳转到行号") },
+                                title = { Text(_i18n.t("跳转到行号")) },
                                 text = {
                                     OutlinedTextField(
                                         value = lineInput,
@@ -1036,10 +1037,10 @@ fun CodeBrowserSheet(
                                             }
                                         },
                                         enabled = lineInput.toIntOrNull() != null
-                                    ) { Text("跳转") }
+                                    ) { Text(_i18n.t("跳转")) }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { showGoToLineDialog = false }) { Text("取消") }
+                                    TextButton(onClick = { showGoToLineDialog = false }) { Text(_i18n.t("取消")) }
                                 }
                             )
                         }
@@ -1055,7 +1056,7 @@ fun CodeBrowserSheet(
         }
         AlertDialog(
             onDismissRequest = { showDiffPreviewDialog = false },
-            title = { Text("修改对比 (Diff 预览)") },
+            title = { Text(_i18n.t("修改对比 (Diff 预览)")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -1066,7 +1067,7 @@ fun CodeBrowserSheet(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     if (diffLines.isEmpty()) {
-                        Text("内容未发生变化", style = MaterialTheme.typography.bodySmall)
+                        Text(_i18n.t("内容未发生变化"), style = MaterialTheme.typography.bodySmall)
                     } else {
                         diffLines.forEach { (prefix, line) ->
                             val bg = when (prefix) {
@@ -1101,12 +1102,12 @@ fun CodeBrowserSheet(
                     showDiffPreviewDialog = false
                     showCommitDialog = true
                 }) {
-                    Text("确认并提交")
+                    Text(_i18n.t("确认并提交"))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiffPreviewDialog = false }) {
-                    Text("返回编辑")
+                    Text(_i18n.t("返回编辑"))
                 }
             }
         )
@@ -1118,7 +1119,7 @@ fun CodeBrowserSheet(
         var aiMsgError by remember { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { showCommitDialog = false },
-            title = { Text("提交文件更改") },
+            title = { Text(_i18n.t("提交文件更改")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -1140,7 +1141,7 @@ fun CodeBrowserSheet(
                                     isGeneratingAiMsg = false
                                     res.fold(
                                         onSuccess = { generated -> msg = generated },
-                                        onFailure = { err -> aiMsgError = err.message ?: "生成失败" }
+                                        onFailure = { err -> aiMsgError = err.message ?: _i18n.t("生成失败") }
                                     )
                                 }
                             },
@@ -1149,11 +1150,11 @@ fun CodeBrowserSheet(
                             if (isGeneratingAiMsg) {
                                 CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("AI 生成中…")
+                                Text(_i18n.t("AI 生成中…"))
                             } else {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("AI 生成提交信息")
+                                Text(_i18n.t("AI 生成提交信息"))
                             }
                         }
                     }
@@ -1175,7 +1176,7 @@ fun CodeBrowserSheet(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCommitDialog = false }) { Text("取消") }
+                TextButton(onClick = { showCommitDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -1186,20 +1187,20 @@ fun CodeBrowserSheet(
         var commitMsg by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showNewFileDialog = false },
-            title = { Text("在当前目录新建文件") },
+            title = { Text(_i18n.t("在当前目录新建文件")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = fileName,
                         onValueChange = { fileName = it },
-                        label = { Text("文件名（支持子路径如 src/Test.kt）") },
+                        label = { Text(_i18n.t("文件名（支持子路径如 src/Test.kt）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = fileContent,
                         onValueChange = { fileContent = it },
-                        label = { Text("文件内容") },
+                        label = { Text(_i18n.t("文件内容")) },
                         minLines = 4,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth()
@@ -1207,7 +1208,7 @@ fun CodeBrowserSheet(
                     OutlinedTextField(
                         value = commitMsg,
                         onValueChange = { commitMsg = it },
-                        label = { Text("Commit Message（可选）") },
+                        label = { Text(_i18n.t("Commit Message（可选）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1225,7 +1226,7 @@ fun CodeBrowserSheet(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showNewFileDialog = false }) { Text("取消") }
+                TextButton(onClick = { showNewFileDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -1248,7 +1249,7 @@ fun CodeBrowserSheet(
                     OutlinedTextField(
                         value = commitMsg,
                         onValueChange = { commitMsg = it },
-                        label = { Text("Commit Message（可选）") },
+                        label = { Text(_i18n.t("Commit Message（可选）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1268,7 +1269,7 @@ fun CodeBrowserSheet(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showNewFolderDialog = false }) { Text("取消") }
+                TextButton(onClick = { showNewFolderDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -1282,7 +1283,7 @@ fun CodeBrowserSheet(
                     state.isLoadingFileHistory -> Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
-                    state.fileHistory.isEmpty() -> Text("暂无该文件的提交记录")
+                    state.fileHistory.isEmpty() -> Text(_i18n.t("暂无该文件的提交记录"))
                     else -> Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1306,7 +1307,7 @@ fun CodeBrowserSheet(
                                         )
                                     }
                                     IconButton(onClick = { clipboard.setText(AnnotatedString(c.sha)) }) {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = "复制 SHA", modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Default.ContentCopy, contentDescription = _i18n.t("复制 SHA"), modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -1315,7 +1316,7 @@ fun CodeBrowserSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = viewModel::dismissFileHistory) { Text("关闭") }
+                TextButton(onClick = viewModel::dismissFileHistory) { Text(_i18n.t("关闭")) }
             }
         )
     }
@@ -1326,7 +1327,7 @@ fun CodeBrowserSheet(
         var commitMsg by remember(uri) { mutableStateOf("feat: upload $pendingUploadName") }
         AlertDialog(
             onDismissRequest = { pendingUploadUri = null },
-            title = { Text("上传文件到当前目录") },
+            title = { Text(_i18n.t("上传文件到当前目录")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -1337,7 +1338,7 @@ fun CodeBrowserSheet(
                     OutlinedTextField(
                         value = targetName,
                         onValueChange = { targetName = it },
-                        label = { Text("保存文件名") },
+                        label = { Text(_i18n.t("保存文件名")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1357,10 +1358,10 @@ fun CodeBrowserSheet(
                         viewModel.uploadFileToCurrentDir(uri, targetName, commitMsg)
                     },
                     enabled = targetName.isNotBlank()
-                ) { Text("上传并提交") }
+                ) { Text(_i18n.t("上传并提交")) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingUploadUri = null }) { Text("取消") }
+                TextButton(onClick = { pendingUploadUri = null }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -1371,13 +1372,13 @@ fun CodeBrowserSheet(
         var commitMsg by remember(current.path) { mutableStateOf("refactor: move ${current.name}") }
         AlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            title = { Text("重命名或移动文件") },
+            title = { Text(_i18n.t("重命名或移动文件")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = newPath,
                         onValueChange = { newPath = it },
-                        label = { Text("目标完整路径（含文件名）") },
+                        label = { Text(_i18n.t("目标完整路径（含文件名）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1397,10 +1398,10 @@ fun CodeBrowserSheet(
                         viewModel.renameOrMoveOpenFile(newPath, commitMsg)
                     },
                     enabled = newPath.isNotBlank() && newPath.trim().trim('/') != current.path
-                ) { Text("确认移动") }
+                ) { Text(_i18n.t("确认移动")) }
             },
             dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) { Text("取消") }
+                TextButton(onClick = { showRenameDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -1426,11 +1427,11 @@ fun CodeBrowserSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("确认删除")
+                    Text(_i18n.t("确认删除"))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteFileDialog = false }) { Text("取消") }
+                TextButton(onClick = { showDeleteFileDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }

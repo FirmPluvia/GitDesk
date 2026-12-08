@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.components
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +40,7 @@ fun MarkdownEditorField(
     minLines: Int = 4,
     maxLines: Int = 8
 ) {
+    val _i18n = LocalStrings.current
     var previewMode by remember { mutableStateOf(false) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -50,12 +53,12 @@ fun MarkdownEditorField(
                 FilterChip(
                     selected = !previewMode,
                     onClick = { previewMode = false },
-                    label = { Text("编辑") }
+                    label = { Text(_i18n.t("编辑")) }
                 )
                 FilterChip(
                     selected = previewMode,
                     onClick = { previewMode = true },
-                    label = { Text("预览") }
+                    label = { Text(_i18n.t("预览")) }
                 )
             }
             Text(
@@ -74,15 +77,15 @@ fun MarkdownEditorField(
             ) {
                 val snippets = listOf(
                     "H2" to "\n## ",
-                    "B" to "**粗体**",
-                    "I" to "*斜体*",
+                    "B" to _i18n.t("**粗体**"),
+                    "I" to _i18n.t("*斜体*"),
                     "`Code`" to "`code`",
-                    "代码块" to "\n```\n\n```\n",
-                    "清单" to "\n- [ ] ",
-                    "引用" to "\n> ",
-                    "链接" to "[标题](https://)",
-                    "表格" to "\n| 列1 | 列2 |\n| --- | --- |\n| 内容 | 内容 |\n",
-                    "折叠块" to "\n<details>\n<summary>点击展开</summary>\n\n</details>\n"
+                    _i18n.t("代码块") to "\n```\n\n```\n",
+                    _i18n.t("清单") to "\n- [ ] ",
+                    _i18n.t("引用") to "\n> ",
+                    _i18n.t("链接") to _i18n.t("[标题](https://)"),
+                    _i18n.t("表格") to _i18n.t("\n| 列1 | 列2 |\n| --- | --- |\n| 内容 | 内容 |\n"),
+                    _i18n.t("折叠块") to _i18n.t("\n<details>\n<summary>点击展开</summary>\n\n</details>\n")
                 )
                 snippets.forEach { (btnLabel, snippet) ->
                     AssistChip(
@@ -112,7 +115,7 @@ fun MarkdownEditorField(
             ) {
                 if (value.isBlank()) {
                     Text(
-                        text = "暂无预览内容",
+                        text = _i18n.t("暂无预览内容"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

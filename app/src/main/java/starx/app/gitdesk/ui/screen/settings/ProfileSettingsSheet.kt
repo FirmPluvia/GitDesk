@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import android.net.Uri
@@ -67,6 +69,7 @@ fun ProfileSettingsSheet(
     onSave: (name: String, bio: String, company: String, location: String, blog: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
@@ -76,15 +79,15 @@ fun ProfileSettingsSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("个人资料与账号权限", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("个人资料与账号权限"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"))
                     }
                 }
             )
@@ -123,7 +126,7 @@ fun ProfileSettingsSheet(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(
                                     model = profile?.avatarUrl ?: account?.avatarUrl,
-                                    contentDescription = "头像",
+                                    contentDescription = _i18n.t("头像"),
                                     modifier = Modifier
                                         .size(64.dp)
                                         .clip(CircleShape)
@@ -161,10 +164,10 @@ fun ProfileSettingsSheet(
                             ) {
                                 Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("前往 GitHub 网页修改头像")
+                                Text(_i18n.t("前往 GitHub 网页修改头像"))
                             }
                             Text(
-                                text = "注：GitHub REST API 暂不支持第三方客户端直接上传头像文件，点击上方按钮可在官方网页更换头像。",
+                                text = _i18n.t("注：GitHub REST API 暂不支持第三方客户端直接上传头像文件，点击上方按钮可在官方网页更换头像。"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -178,19 +181,19 @@ fun ProfileSettingsSheet(
                         Text(statusMessage, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
                     }
 
-                    Text("可编辑个人资料", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(_i18n.t("可编辑个人资料"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("显示名称 (Name)") },
+                        label = { Text(_i18n.t("显示名称 (Name)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = bio,
                         onValueChange = { bio = it },
-                        label = { Text("个人简介 (Bio)") },
+                        label = { Text(_i18n.t("个人简介 (Bio)")) },
                         minLines = 2,
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth()
@@ -198,21 +201,21 @@ fun ProfileSettingsSheet(
                     OutlinedTextField(
                         value = company,
                         onValueChange = { company = it },
-                        label = { Text("公司 / 组织 (Company)") },
+                        label = { Text(_i18n.t("公司 / 组织 (Company)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = location,
                         onValueChange = { location = it },
-                        label = { Text("所在地 (Location)") },
+                        label = { Text(_i18n.t("所在地 (Location)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = blog,
                         onValueChange = { blog = it },
-                        label = { Text("个人主页 / 博客 (Blog)") },
+                        label = { Text(_i18n.t("个人主页 / 博客 (Blog)")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -231,16 +234,16 @@ fun ProfileSettingsSheet(
                         enabled = !isSaving,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(if (isSaving) "保存中…" else "保存个人资料")
+                        Text(if (isSaving) _i18n.t("保存中…") else _i18n.t("保存个人资料"))
                     }
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
-                    Text("当前 Token 权限详情", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(_i18n.t("当前 Token 权限详情"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     val scopes = account?.scopes.orEmpty()
                     if (scopes.isEmpty()) {
                         Text(
-                            text = "Fine-grained PAT 或默认权限（未返回 X-OAuth-Scopes 头）",
+                            text = _i18n.t("Fine-grained PAT 或默认权限（未返回 X-OAuth-Scopes 头）"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

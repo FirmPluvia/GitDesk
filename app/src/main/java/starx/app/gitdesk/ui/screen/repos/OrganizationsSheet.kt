@@ -112,6 +112,7 @@ fun OrganizationsSheet(
     onOpenRepo: (GitHubRepo) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
@@ -130,11 +131,11 @@ fun OrganizationsSheet(
             navigationIcon = {
                 if (state.selectedOrg != null) {
                     IconButton(onClick = viewModel::backToOrgList) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回组织列表")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = _i18n.t("返回组织列表"))
                     }
                 } else {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             }
@@ -154,7 +155,7 @@ fun OrganizationsSheet(
             state.selectedOrg == null -> {
                 if (state.orgs.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("暂无已加入的组织（请确认 Token 包含 read:org 权限）", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("暂无已加入的组织（请确认 Token 包含 read:org 权限）"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -196,7 +197,7 @@ fun OrganizationsSheet(
             else -> {
                 if (state.orgRepos.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("该组织暂无可见仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("该组织暂无可见仓库"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else {
                     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

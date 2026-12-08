@@ -232,6 +232,7 @@ private fun MarkdownSimpleBlock(
     onAnchorClick: ((String) -> Unit)? = null,
     onLinkClick: ((String) -> Boolean)? = null
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val isDark = LocalIsDarkTheme.current
@@ -381,7 +382,7 @@ private fun MarkdownSimpleBlock(
                         ) {
                             Icon(
                                 imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                                contentDescription = "复制代码块",
+                                contentDescription = _i18n.t("复制代码块"),
                                 tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -423,7 +424,7 @@ private fun MarkdownSimpleBlock(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = rememberInlineAnnotated(block.summary.ifBlank { "详情" }, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
+                        text = rememberInlineAnnotated(block.summary.ifBlank { _i18n.t("详情") }, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
@@ -549,6 +550,7 @@ private fun FullScreenImagePreviewSheet(
     alt: String,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val context = LocalContext.current
     var imgScale by remember(imageUrl) { mutableFloatStateOf(1f) }
     var imgOffset by remember(imageUrl) { mutableStateOf(Offset.Zero) }
@@ -562,7 +564,7 @@ private fun FullScreenImagePreviewSheet(
                 ),
                 title = {
                     Text(
-                        text = alt.ifBlank { "图片预览" },
+                        text = alt.ifBlank { _i18n.t("图片预览") },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -576,7 +578,7 @@ private fun FullScreenImagePreviewSheet(
                 },
                 actions = {
                     IconButton(onClick = { openExternalUrl(context, imageUrl) }) {
-                        Icon(Icons.Default.OpenInBrowser, contentDescription = "浏览器查看原图")
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = _i18n.t("浏览器查看原图"))
                     }
                 }
             )
@@ -871,6 +873,7 @@ private fun FullScreenTableSheet(
     onLinkClick: ((String) -> Boolean)? = null,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var query by remember { mutableStateOf("") }
     var cardViewMode by remember { mutableStateOf(block.colCount >= 3) }
     var tableRenderLimit by remember(query) { mutableIntStateOf(100) }
@@ -920,7 +923,7 @@ private fun FullScreenTableSheet(
                     IconButton(onClick = { cardViewMode = !cardViewMode }) {
                         Icon(
                             imageVector = if (cardViewMode) Icons.Default.TableChart else Icons.Default.ViewAgenda,
-                            contentDescription = if (cardViewMode) "切换表格视图" else "切换卡片视图"
+                            contentDescription = if (cardViewMode) _i18n.t("切换表格视图") else _i18n.t("切换卡片视图")
                         )
                     }
                 }
@@ -1285,6 +1288,7 @@ private fun MermaidDiagramBlock(
     primaryColor: Color,
     onCopy: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var showSource by remember(code) { mutableStateOf(false) }
     var copied by remember(code) { mutableStateOf(false) }
     val parsedGraph = remember(code) { parseMermaidFlowchart(code) }
@@ -1305,7 +1309,7 @@ private fun MermaidDiagramBlock(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (parsedGraph != null && !showSource) "mermaid · 架构流程图" else "mermaid",
+                text = if (parsedGraph != null && !showSource) _i18n.t("mermaid · 架构流程图") else "mermaid",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontFamily = FontFamily.Monospace
@@ -1317,7 +1321,7 @@ private fun MermaidDiagramBlock(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.height(28.dp)
                     ) {
-                        Text(if (showSource) "图表" else "源码", style = MaterialTheme.typography.labelSmall)
+                        Text(if (showSource) _i18n.t("图表") else _i18n.t("源码"), style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 IconButton(
@@ -1329,7 +1333,7 @@ private fun MermaidDiagramBlock(
                 ) {
                     Icon(
                         imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                        contentDescription = "复制 Mermaid",
+                        contentDescription = _i18n.t("复制 Mermaid"),
                         tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(15.dp)
                     )

@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -135,6 +137,7 @@ fun MyDashboardSheet(
     onDismiss: () -> Unit,
     viewModel: MyDashboardViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
@@ -148,15 +151,15 @@ fun MyDashboardSheet(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent
                 ),
-                title = { Text("个人工作台", fontWeight = FontWeight.SemiBold) },
+                title = { Text(_i18n.t("个人工作台"), fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     IconButton(onClick = viewModel::loadCurrentTab) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"))
                     }
                 }
             )
@@ -192,7 +195,7 @@ fun MyDashboardSheet(
                 state.selectedTab == DashboardTab.ACTIVITY_FEED -> {
                     if (state.activities.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("暂无最近动态", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(_i18n.t("暂无最近动态"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(
@@ -253,7 +256,7 @@ fun MyDashboardSheet(
                 else -> {
                     if (state.items.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("当前分类暂无待办条目", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(_i18n.t("当前分类暂无待办条目"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
                         LazyColumn(

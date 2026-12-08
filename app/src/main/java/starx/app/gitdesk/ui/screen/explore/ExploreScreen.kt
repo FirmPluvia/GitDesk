@@ -95,6 +95,7 @@ fun ExploreScreen(
     secretsViewModel: SecretsViewModel = hiltViewModel(),
     userProfileViewModel: UserProfileViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalStrings.current
     var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
@@ -151,7 +152,7 @@ fun ExploreScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = viewModel::closeUserRepos) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = _i18n.t("返回"))
                     }
                 },
                 actions = {
@@ -160,7 +161,7 @@ fun ExploreScreen(
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(user.htmlUrl)))
                         }
                     }) {
-                        Icon(Icons.Default.OpenInBrowser, contentDescription = "在浏览器打开")
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = _i18n.t("在浏览器打开"))
                     }
                 }
             )
@@ -171,7 +172,7 @@ fun ExploreScreen(
                 }
             } else if (state.selectedUserRepos.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("该用户暂无公开仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(_i18n.t("该用户暂无公开仓库"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -211,7 +212,7 @@ fun ExploreScreen(
                     if (state.searchType == ExploreSearchType.REPOS) {
                         Box {
                             IconButton(onClick = { sortMenuExpanded = true }) {
-                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "排序")
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = _i18n.t("排序"))
                             }
                             DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
                                 ExploreSortOrder.entries.forEach { order ->
@@ -227,7 +228,7 @@ fun ExploreScreen(
                         }
                     }
                     IconButton(onClick = viewModel::search) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"))
                     }
                 }
             )
@@ -239,7 +240,7 @@ fun ExploreScreen(
                     Text(
                         when (state.searchType) {
                             ExploreSearchType.REPOS -> strings["explore.search_repos_hint"]
-                            ExploreSearchType.TRENDING -> "筛选热门趋势关键词（可选）…"
+                            ExploreSearchType.TRENDING -> _i18n.t("筛选热门趋势关键词（可选）…")
                             ExploreSearchType.USERS -> strings["explore.search_users_hint"]
                             ExploreSearchType.CODE -> strings["explore.search_code_hint"]
                         }
@@ -253,11 +254,11 @@ fun ExploreScreen(
                                 viewModel.updateQuery("")
                                 if (state.searchType == ExploreSearchType.REPOS || state.searchType == ExploreSearchType.TRENDING) viewModel.search()
                             }) {
-                                Icon(Icons.Default.Clear, contentDescription = "清空")
+                                Icon(Icons.Default.Clear, contentDescription = _i18n.t("清空"))
                             }
                         }
                         IconButton(onClick = viewModel::search) {
-                            Icon(Icons.Default.Search, contentDescription = "搜索")
+                            Icon(Icons.Default.Search, contentDescription = _i18n.t("搜索"))
                         }
                     }
                 },
@@ -349,11 +350,11 @@ fun ExploreScreen(
                                 detailViewModel.openRepo(target)
                                 activeRepoDetail = target
                             }) {
-                                Text("打开 Fork")
+                                Text(_i18n.t("打开 Fork"))
                             }
                         } else {
                             TextButton(onClick = viewModel::dismissBanner) {
-                                Text("关闭")
+                                Text(_i18n.t("关闭"))
                             }
                         }
                     }
@@ -369,7 +370,7 @@ fun ExploreScreen(
                     ExploreSearchType.REPOS, ExploreSearchType.TRENDING -> {
                         if (state.repos.isEmpty() && !state.isLoading) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("暂无匹配的公开仓库", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("暂无匹配的公开仓库"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
                             LazyColumn(
@@ -415,7 +416,7 @@ fun ExploreScreen(
                     ExploreSearchType.USERS -> {
                         if (state.users.isEmpty() && !state.isLoading) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("暂无匹配的用户或组织", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("暂无匹配的用户或组织"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
                             LazyColumn(
@@ -448,7 +449,7 @@ fun ExploreScreen(
                                                     fontWeight = FontWeight.SemiBold
                                                 )
                                                 Text(
-                                                    text = if (user.type.equals("Organization", ignoreCase = true)) "组织 (Organization)" else "开发者 (User)",
+                                                    text = if (user.type.equals("Organization", ignoreCase = true)) _i18n.t("组织 (Organization)") else _i18n.t("开发者 (User)"),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -466,7 +467,7 @@ fun ExploreScreen(
                     ExploreSearchType.CODE -> {
                         if (state.codeResults.isEmpty() && !state.isLoading) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("输入关键词以搜索 GitHub 公开代码", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("输入关键词以搜索 GitHub 公开代码"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         } else {
                             LazyColumn(
@@ -538,6 +539,7 @@ private fun ExploreRepoCard(
     onCopyClone: () -> Unit,
     onOpenBrowser: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -630,7 +632,7 @@ private fun ExploreRepoCard(
                     IconButton(onClick = onCopyClone, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = Icons.Default.ContentCopy,
-                            contentDescription = "复制克隆链接",
+                            contentDescription = _i18n.t("复制克隆链接"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(17.dp)
                         )
@@ -638,7 +640,7 @@ private fun ExploreRepoCard(
                     IconButton(onClick = onOpenBrowser, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = Icons.Default.OpenInBrowser,
-                            contentDescription = "在浏览器打开",
+                            contentDescription = _i18n.t("在浏览器打开"),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -656,6 +658,7 @@ private fun ExploreCodeCard(
     onOpenCode: () -> Unit,
     onFork: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -682,8 +685,8 @@ private fun ExploreCodeCard(
                 overflow = TextOverflow.Ellipsis
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = onOpenCode, label = { Text("浏览代码") })
-                AssistChip(onClick = onFork, label = { Text("Fork 仓库") })
+                AssistChip(onClick = onOpenCode, label = { Text(_i18n.t("浏览代码")) })
+                AssistChip(onClick = onFork, label = { Text(_i18n.t("Fork 仓库")) })
             }
         }
     }

@@ -164,6 +164,7 @@ fun GistsSheet(
     viewModel: GistsViewModel,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -182,15 +183,15 @@ fun GistsSheet(
                 title = { Text(LocalStrings.current["settings.gists_title"], fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "新建 Gist")
+                        Icon(Icons.Default.Add, contentDescription = _i18n.t("新建 Gist"))
                     }
                     IconButton(onClick = viewModel::loadGists) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"))
                     }
                 }
             )
@@ -223,7 +224,7 @@ fun GistsSheet(
                 }
             } else if (state.gists.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("暂无 Gist，点击右上角 + 新建代码片段", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(_i18n.t("暂无 Gist，点击右上角 + 新建代码片段"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 LazyColumn(
@@ -232,7 +233,7 @@ fun GistsSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(state.gists, key = { it.id }) { gist ->
-                        val primaryFile = gist.files.firstOrNull()?.filename ?: "未命名片段"
+                        val primaryFile = gist.files.firstOrNull()?.filename ?: _i18n.t("未命名片段")
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -263,7 +264,7 @@ fun GistsSheet(
                                     )
                                 }
                                 IconButton(onClick = { deletingGist = gist }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("删除"), tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -279,7 +280,7 @@ fun GistsSheet(
         val firstFile = detail.files.firstOrNull()
         AlertDialog(
             onDismissRequest = viewModel::closeSelectedGist,
-            title = { Text(firstFile?.filename ?: "Gist 详情") },
+            title = { Text(firstFile?.filename ?: _i18n.t("Gist 详情")) },
             text = {
                 Column(
                     modifier = Modifier
@@ -313,7 +314,7 @@ fun GistsSheet(
                     }) {
                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("复制")
+                        Text(_i18n.t("复制"))
                     }
                     TextButton(onClick = {
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(detail.htmlUrl))) }
@@ -323,12 +324,12 @@ fun GistsSheet(
                     Button(onClick = { editingGist = detail }) {
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("编辑")
+                        Text(_i18n.t("编辑"))
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::closeSelectedGist) { Text("关闭") }
+                TextButton(onClick = viewModel::closeSelectedGist) { Text(_i18n.t("关闭")) }
             }
         )
     }
@@ -347,7 +348,7 @@ fun GistsSheet(
                 showCreateDialog = false
                 editingGist = null
             },
-            title = { Text(if (target == null) "新建 Gist" else "编辑 Gist") },
+            title = { Text(if (target == null) _i18n.t("新建 Gist") else _i18n.t("编辑 Gist")) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -356,7 +357,7 @@ fun GistsSheet(
                     OutlinedTextField(
                         value = filename,
                         onValueChange = { filename = it },
-                        label = { Text("文件名（例如 build.sh / note.md）") },
+                        label = { Text(_i18n.t("文件名（例如 build.sh / note.md）")) },
                         enabled = target == null,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -364,14 +365,14 @@ fun GistsSheet(
                     OutlinedTextField(
                         value = desc,
                         onValueChange = { desc = it },
-                        label = { Text("描述（可选）") },
+                        label = { Text(_i18n.t("描述（可选）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = content,
                         onValueChange = { content = it },
-                        label = { Text("代码 / 文本内容") },
+                        label = { Text(_i18n.t("代码 / 文本内容")) },
                         minLines = 5,
                         maxLines = 10,
                         modifier = Modifier.fillMaxWidth()
@@ -382,7 +383,7 @@ fun GistsSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("公开 Gist (Public)", style = MaterialTheme.typography.bodyMedium)
+                            Text(_i18n.t("公开 Gist (Public)"), style = MaterialTheme.typography.bodyMedium)
                             Switch(checked = isPublic, onCheckedChange = { isPublic = it })
                         }
                     }
@@ -400,13 +401,13 @@ fun GistsSheet(
                         editingGist = null
                     },
                     enabled = filename.isNotBlank() && content.isNotEmpty()
-                ) { Text("保存") }
+                ) { Text(_i18n.t("保存")) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     showCreateDialog = false
                     editingGist = null
-                }) { Text("取消") }
+                }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -415,7 +416,7 @@ fun GistsSheet(
         val target = deletingGist!!
         AlertDialog(
             onDismissRequest = { deletingGist = null },
-            title = { Text("删除 Gist") },
+            title = { Text(_i18n.t("删除 Gist")) },
             text = { Text("确认删除该 Gist（${target.files.firstOrNull()?.filename ?: target.id}）吗？") },
             confirmButton = {
                 Button(
@@ -424,10 +425,10 @@ fun GistsSheet(
                         deletingGist = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("删除") }
+                ) { Text(_i18n.t("删除")) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingGist = null }) { Text("取消") }
+                TextButton(onClick = { deletingGist = null }) { Text(_i18n.t("取消")) }
             }
         )
     }

@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -67,6 +69,7 @@ fun RepoCompareSheet(
     onCompare: (base: String, head: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val refOptions = remember(branches, tags, activeBranch, defaultBranch) {
         (branches.map { it.name } + tags.map { it.name } + listOf(defaultBranch, activeBranch))
             .filter { it.isNotBlank() }
@@ -92,13 +95,13 @@ fun RepoCompareSheet(
             ),
             title = {
                 Column {
-                    Text("分支 / Tag 对比", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(_i18n.t("分支 / Tag 对比"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(repoFullName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             navigationIcon = {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "关闭")
+                    Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                 }
             }
         )
@@ -144,7 +147,7 @@ fun RepoCompareSheet(
                 enabled = !isComparing && baseRef.isNotBlank() && headRef.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (isComparing) "对比中…" else "开始对比 ($baseRef ... $headRef)")
+                Text(if (isComparing) _i18n.t("对比中…") else "开始对比 ($baseRef ... $headRef)")
             }
 
             if (isComparing) {

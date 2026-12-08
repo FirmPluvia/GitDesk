@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.explore
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import android.net.Uri
@@ -167,6 +169,7 @@ fun UserProfileSheet(
     onOpenRepo: (GitHubRepo) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var selectedTab by remember(state.username) { mutableIntStateOf(0) }
@@ -188,7 +191,7 @@ fun UserProfileSheet(
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
@@ -199,7 +202,7 @@ fun UserProfileSheet(
                             )
                         }
                     }) {
-                        Icon(Icons.Default.OpenInBrowser, contentDescription = "在浏览器打开")
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = _i18n.t("在浏览器打开"))
                     }
                 }
             )
@@ -297,7 +300,7 @@ fun UserProfileSheet(
                                         ) {
                                             Icon(Icons.Default.PersonRemove, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("已关注（点击取消）")
+                                            Text(_i18n.t("已关注（点击取消）"))
                                         }
                                     } else {
                                         Button(
@@ -307,7 +310,7 @@ fun UserProfileSheet(
                                         ) {
                                             Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("关注 (Follow)")
+                                            Text(_i18n.t("关注 (Follow)"))
                                         }
                                     }
                                 }
@@ -329,7 +332,7 @@ fun UserProfileSheet(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("近 12 周公开活跃度", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(_i18n.t("近 12 周公开活跃度"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                         Text("$totalEvents 次事件", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     }
                                     val weeks = remember(state.heatmap) { state.heatmap.chunked(7) }
@@ -383,7 +386,7 @@ fun UserProfileSheet(
                     when (selectedTab) {
                         0 -> {
                             if (state.repos.isEmpty()) {
-                                item { Text("暂无公开仓库", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                                item { Text(_i18n.t("暂无公开仓库"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                             } else {
                                 items(state.repos, key = { it.id }) { repo ->
                                     Card(

@@ -98,6 +98,7 @@ fun ReposScreen(
     organizationsViewModel: OrganizationsViewModel = hiltViewModel(),
     accessWebhooksViewModel: RepoAccessWebhooksViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val strings = LocalStrings.current
     var activeRepoDetail by remember { mutableStateOf<GitHubRepo?>(null) }
@@ -132,7 +133,7 @@ fun ReposScreen(
                         ) {
                             Icon(
                                 Icons.Default.Dashboard,
-                                contentDescription = "个人工作台",
+                                contentDescription = _i18n.t("个人工作台"),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -156,7 +157,7 @@ fun ReposScreen(
                             ) {
                                 Icon(
                                     Icons.Default.Notifications,
-                                    contentDescription = "通知中心",
+                                    contentDescription = _i18n.t("通知中心"),
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -170,7 +171,7 @@ fun ReposScreen(
                         ) {
                             Icon(
                                 Icons.Default.Groups,
-                                contentDescription = "我的组织",
+                                contentDescription = _i18n.t("我的组织"),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -180,7 +181,7 @@ fun ReposScreen(
                         ) {
                             Icon(
                                 Icons.Default.Add,
-                                contentDescription = "新建仓库",
+                                contentDescription = _i18n.t("新建仓库"),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -190,7 +191,7 @@ fun ReposScreen(
                         ) {
                             Icon(
                                 Icons.Default.Refresh,
-                                contentDescription = "刷新",
+                                contentDescription = _i18n.t("刷新"),
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -343,7 +344,7 @@ fun ReposScreen(
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = "在左侧选择一个仓库以查看详情",
+                            text = _i18n.t("在左侧选择一个仓库以查看详情"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -512,6 +513,7 @@ fun CreateRepositoryDialog(
     onDismiss: () -> Unit,
     onCreate: (name: String, description: String, isPrivate: Boolean, autoInit: Boolean, gitignore: String?, license: String?) -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var name by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var isPrivate by remember { mutableStateOf(false) }
@@ -521,7 +523,7 @@ fun CreateRepositoryDialog(
 
     AlertDialog(
         onDismissRequest = { if (!isLoading) onDismiss() },
-        title = { Text("新建 GitHub 仓库") },
+        title = { Text(_i18n.t("新建 GitHub 仓库")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -530,14 +532,14 @@ fun CreateRepositoryDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("仓库名称 *") },
+                    label = { Text(_i18n.t("仓库名称 *")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("简介（可选）") },
+                    label = { Text(_i18n.t("简介（可选）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -546,7 +548,7 @@ fun CreateRepositoryDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("私有仓库 (Private)")
+                    Text(_i18n.t("私有仓库 (Private)"))
                     Switch(checked = isPrivate, onCheckedChange = { isPrivate = it })
                 }
                 Row(
@@ -554,20 +556,20 @@ fun CreateRepositoryDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("初始化 README")
+                    Text(_i18n.t("初始化 README"))
                     Switch(checked = autoInit, onCheckedChange = { autoInit = it })
                 }
                 OutlinedTextField(
                     value = gitignore,
                     onValueChange = { gitignore = it },
-                    label = { Text(".gitignore 模板（如 Android / Python）") },
+                    label = { Text(_i18n.t(".gitignore 模板（如 Android / Python）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = license,
                     onValueChange = { license = it },
-                    label = { Text("开源协议（如 mit / apache-2.0）") },
+                    label = { Text(_i18n.t("开源协议（如 mit / apache-2.0）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -590,12 +592,12 @@ fun CreateRepositoryDialog(
                 },
                 enabled = !isLoading && name.isNotBlank()
             ) {
-                Text(if (isLoading) "创建中…" else "创建")
+                Text(if (isLoading) _i18n.t("创建中…") else _i18n.t("创建"))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isLoading) {
-                Text("取消")
+                Text(_i18n.t("取消"))
             }
         }
     )
@@ -614,6 +616,7 @@ fun RepoSettingsSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
@@ -652,13 +655,13 @@ fun RepoSettingsSheet(
                     ),
                     title = {
                         Column {
-                            Text("仓库设置", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(_i18n.t("仓库设置"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(detail.fullName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "关闭")
+                            Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                         }
                     }
                 )
@@ -671,10 +674,10 @@ fun RepoSettingsSheet(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
 
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("仓库名称") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("描述") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(_i18n.t("仓库名称")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text(_i18n.t("描述")) }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = homepage, onValueChange = { homepage = it }, label = { Text("Homepage URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = topicsText, onValueChange = { topicsText = it }, label = { Text("Topics（逗号分隔）") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = topicsText, onValueChange = { topicsText = it }, label = { Text(_i18n.t("Topics（逗号分隔）")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 if (branches.isNotEmpty()) {
                     Box {
@@ -696,17 +699,17 @@ fun RepoSettingsSheet(
                     }
                 }
 
-                SettingSwitchRow("私有仓库 (Private)", isPrivate) { isPrivate = it }
-                SettingSwitchRow("开启 Issues", hasIssues) { hasIssues = it }
-                SettingSwitchRow("开启 Wiki", hasWiki) { hasWiki = it }
-                SettingSwitchRow("开启 Projects", hasProjects) { hasProjects = it }
-                SettingSwitchRow("开启 Discussions", hasDiscussions) { hasDiscussions = it }
-                SettingSwitchRow("归档仓库 (Archived)", isArchived) { isArchived = it }
+                SettingSwitchRow(_i18n.t("私有仓库 (Private)"), isPrivate) { isPrivate = it }
+                SettingSwitchRow(_i18n.t("开启 Issues"), hasIssues) { hasIssues = it }
+                SettingSwitchRow(_i18n.t("开启 Wiki"), hasWiki) { hasWiki = it }
+                SettingSwitchRow(_i18n.t("开启 Projects"), hasProjects) { hasProjects = it }
+                SettingSwitchRow(_i18n.t("开启 Discussions"), hasDiscussions) { hasDiscussions = it }
+                SettingSwitchRow(_i18n.t("归档仓库 (Archived)"), isArchived) { isArchived = it }
 
                 if (statusMessage != null) {
                     Text(
                         text = statusMessage,
-                        color = if (statusMessage.contains("已保存")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        color = if (statusMessage.contains(_i18n.t("已保存"))) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -732,7 +735,7 @@ fun RepoSettingsSheet(
                     enabled = !isLoading && name.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isLoading) "保存中…" else "保存设置")
+                    Text(if (isLoading) _i18n.t("保存中…") else _i18n.t("保存设置"))
                 }
 
                 OutlinedButton(
@@ -742,7 +745,7 @@ fun RepoSettingsSheet(
                 ) {
                     Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("管理仓库 Secrets & Variables")
+                    Text(_i18n.t("管理仓库 Secrets & Variables"))
                 }
 
                 OutlinedButton(
@@ -765,7 +768,7 @@ fun RepoSettingsSheet(
                 ) {
                     Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("删除此仓库")
+                    Text(_i18n.t("删除此仓库"))
                 }
             }
             }
@@ -774,7 +777,7 @@ fun RepoSettingsSheet(
                 var confirmInput by remember { mutableStateOf("") }
                 AlertDialog(
                     onDismissRequest = { showDeleteConfirm = false },
-                    title = { Text("确认删除仓库") },
+                    title = { Text(_i18n.t("确认删除仓库")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("此操作不可逆！请输入仓库名 ${detail.name} 以确认删除（不区分大小写）：")
@@ -797,12 +800,12 @@ fun RepoSettingsSheet(
                                 confirmInput.trim().equals(detail.fullName, ignoreCase = true),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
-                            Text("确认永久删除")
+                            Text(_i18n.t("确认永久删除"))
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showDeleteConfirm = false }) {
-                            Text("取消")
+                            Text(_i18n.t("取消"))
                         }
                     }
                 )
@@ -830,6 +833,7 @@ private fun RepoCard(
     onTogglePin: () -> Unit = {},
     onClick: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth()
@@ -857,7 +861,7 @@ private fun RepoCard(
                 ) {
                     Icon(
                         imageVector = if (isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
-                        contentDescription = if (isPinned) "取消置顶" else "置顶仓库",
+                        contentDescription = if (isPinned) _i18n.t("取消置顶") else _i18n.t("置顶仓库"),
                         tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                         modifier = Modifier.size(17.dp)
                     )

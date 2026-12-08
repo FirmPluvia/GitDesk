@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -171,6 +173,7 @@ fun RepoAccessWebhooksSheet(
     viewModel: RepoAccessWebhooksViewModel,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddCollab by remember { mutableStateOf(false) }
@@ -184,13 +187,13 @@ fun RepoAccessWebhooksSheet(
             ),
             title = {
                 Column {
-                    Text("协作者与 Webhooks", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(_i18n.t("协作者与 Webhooks"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("${state.owner}/${state.repo}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             navigationIcon = {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "关闭")
+                    Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                 }
             }
         )
@@ -217,11 +220,11 @@ fun RepoAccessWebhooksSheet(
                     OutlinedButton(onClick = { showAddCollab = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("邀请协作者")
+                        Text(_i18n.t("邀请协作者"))
                     }
                 }
                 if (state.collaborators.isEmpty()) {
-                    item { Text("暂无协作者或缺少管理权限", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                    item { Text(_i18n.t("暂无协作者或缺少管理权限"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 } else {
                     items(state.collaborators, key = { it.id }) { collab ->
                         Card(modifier = Modifier.fillMaxWidth()) {
@@ -233,7 +236,7 @@ fun RepoAccessWebhooksSheet(
                                     Text("权限：${collab.roleName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 IconButton(onClick = { viewModel.removeCollaborator(collab.login) }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "移除", tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("移除"), tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -246,11 +249,11 @@ fun RepoAccessWebhooksSheet(
                     OutlinedButton(onClick = { showAddHook = true }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("新建 Webhook")
+                        Text(_i18n.t("新建 Webhook"))
                     }
                 }
                 if (state.webhooks.isEmpty()) {
-                    item { Text("暂无 Webhook 配置", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+                    item { Text(_i18n.t("暂无 Webhook 配置"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 } else {
                     items(state.webhooks, key = { it.id }) { hook ->
                         Card(modifier = Modifier.fillMaxWidth()) {
@@ -264,7 +267,7 @@ fun RepoAccessWebhooksSheet(
                                     )
                                 }
                                 IconButton(onClick = { viewModel.deleteWebhook(hook.id) }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("删除"), tint = MaterialTheme.colorScheme.error)
                                 }
                             }
                         }
@@ -279,10 +282,10 @@ fun RepoAccessWebhooksSheet(
         var permission by remember { mutableStateOf("push") }
         AlertDialog(
             onDismissRequest = { showAddCollab = false },
-            title = { Text("邀请协作者") },
+            title = { Text(_i18n.t("邀请协作者")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("GitHub 用户名") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text(_i18n.t("GitHub 用户名")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("pull", "push", "admin").forEach { perm ->
                             FilterChip(selected = permission == perm, onClick = { permission = perm }, label = { Text(perm) })
@@ -297,9 +300,9 @@ fun RepoAccessWebhooksSheet(
                         viewModel.addCollaborator(username, permission)
                     },
                     enabled = username.isNotBlank()
-                ) { Text("邀请") }
+                ) { Text(_i18n.t("邀请")) }
             },
-            dismissButton = { TextButton(onClick = { showAddCollab = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showAddCollab = false }) { Text(_i18n.t("取消")) } }
         )
     }
 
@@ -308,7 +311,7 @@ fun RepoAccessWebhooksSheet(
         var selectedEvents by remember { mutableStateOf(setOf("push")) }
         AlertDialog(
             onDismissRequest = { showAddHook = false },
-            title = { Text("新建 Webhook") },
+            title = { Text(_i18n.t("新建 Webhook")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = hookUrl, onValueChange = { hookUrl = it }, label = { Text("Payload URL (https://...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -333,9 +336,9 @@ fun RepoAccessWebhooksSheet(
                         viewModel.createWebhook(hookUrl, selectedEvents.toList())
                     },
                     enabled = hookUrl.startsWith("http")
-                ) { Text("创建") }
+                ) { Text(_i18n.t("创建")) }
             },
-            dismissButton = { TextButton(onClick = { showAddHook = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showAddHook = false }) { Text(_i18n.t("取消")) } }
         )
     }
 }

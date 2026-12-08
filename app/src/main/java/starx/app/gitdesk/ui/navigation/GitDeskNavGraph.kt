@@ -279,6 +279,7 @@ class RootViewModel @Inject constructor(
 fun GitDeskRoot(
     rootViewModel: RootViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val activeAccount by rootViewModel.activeAccount.collectAsStateWithLifecycle()
     val isAppLockEnabled by rootViewModel.appLockManager.isEnabled.collectAsStateWithLifecycle()
     val isAppUnlocked by rootViewModel.appLockManager.isUnlocked.collectAsStateWithLifecycle()
@@ -333,10 +334,10 @@ fun GitDeskRoot(
                     modifier = Modifier.size(64.dp)
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("GitDesk 已锁定", style = MaterialTheme.typography.headlineSmall)
+                Text(_i18n.t("GitDesk 已锁定"), style = MaterialTheme.typography.headlineSmall)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "请使用指纹、面容或设备密码解锁",
+                    text = _i18n.t("请使用指纹、面容或设备密码解锁"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -352,7 +353,7 @@ fun GitDeskRoot(
                 Button(onClick = triggerUnlock) {
                     Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("立即验证解锁")
+                    Text(_i18n.t("立即验证解锁"))
                 }
             }
         }

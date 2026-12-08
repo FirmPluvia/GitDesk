@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -155,6 +157,7 @@ fun BatchSecretsSyncSheet(
     onDismiss: () -> Unit,
     viewModel: BatchSecretsSyncViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var prefix by remember { mutableStateOf("") }
@@ -179,13 +182,13 @@ fun BatchSecretsSyncSheet(
                 ),
                 title = {
                     Column {
-                        Text("多仓库批量同步 Secrets", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(_i18n.t("多仓库批量同步 Secrets"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text("模板：${template.title}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             )
@@ -203,7 +206,7 @@ fun BatchSecretsSyncSheet(
                 OutlinedTextField(
                     value = prefix,
                     onValueChange = { prefix = it },
-                    label = { Text("Secret 名称前缀（可选，如 ANDROID_）") },
+                    label = { Text(_i18n.t("Secret 名称前缀（可选，如 ANDROID_）")) },
                     singleLine = true,
                     enabled = !state.isSyncing,
                     modifier = Modifier.fillMaxWidth()
@@ -211,7 +214,7 @@ fun BatchSecretsSyncSheet(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("搜索仓库名称…") },
+                    placeholder = { Text(_i18n.t("搜索仓库名称…")) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -226,7 +229,7 @@ fun BatchSecretsSyncSheet(
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (state.isSyncing) "正在批量加密写入…" else "同步到已选 ${selectedIds.size} 个仓库")
+                    Text(if (state.isSyncing) _i18n.t("正在批量加密写入…") else "同步到已选 ${selectedIds.size} 个仓库")
                 }
             }
 
@@ -283,7 +286,7 @@ fun BatchSecretsSyncSheet(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(repo.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(if (repo.isPrivate) "私有仓库" else "公开仓库", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(if (repo.isPrivate) _i18n.t("私有仓库") else _i18n.t("公开仓库"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

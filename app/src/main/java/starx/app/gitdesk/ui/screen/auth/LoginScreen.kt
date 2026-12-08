@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.auth
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -60,6 +62,7 @@ fun LoginScreen(
     onCancel: (() -> Unit)? = null,
     viewModel: LoginViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showToken by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
@@ -94,7 +97,7 @@ fun LoginScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "手机端一键将文件夹与压缩包同步到 GitHub",
+                text = _i18n.t("手机端一键将文件夹与压缩包同步到 GitHub"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -105,12 +108,12 @@ fun LoginScreen(
                 Tab(
                     selected = state.selectedTab == 0,
                     onClick = { viewModel.selectTab(0) },
-                    text = { Text("PAT 令牌登录") }
+                    text = { Text(_i18n.t("PAT 令牌登录")) }
                 )
                 Tab(
                     selected = state.selectedTab == 1,
                     onClick = { viewModel.selectTab(1) },
-                    text = { Text("OAuth 浏览器授权") }
+                    text = { Text(_i18n.t("OAuth 浏览器授权")) }
                 )
             }
 
@@ -121,14 +124,14 @@ fun LoginScreen(
                     value = state.patToken,
                     onValueChange = viewModel::updatePatToken,
                     label = { Text("Personal Access Token (Classic / Fine-grained)") },
-                    placeholder = { Text("ghp_... 或 github_pat_...") },
+                    placeholder = { Text(_i18n.t("ghp_... 或 github_pat_...")) },
                     singleLine = true,
                     visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showToken = !showToken }) {
                             Icon(
                                 imageVector = if (showToken) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = "切换显示"
+                                contentDescription = _i18n.t("切换显示")
                             )
                         }
                     },
@@ -136,7 +139,7 @@ fun LoginScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "建议权限：repo（读写仓库）、delete_repo（可选，用于删除仓库）",
+                    text = _i18n.t("建议权限：repo（读写仓库）、delete_repo（可选，用于删除仓库）"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth()
@@ -164,7 +167,7 @@ fun LoginScreen(
                                 modifier = Modifier.padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text("请在浏览器中输入以下授权码：", style = MaterialTheme.typography.bodyMedium)
+                                Text(_i18n.t("请在浏览器中输入以下授权码："), style = MaterialTheme.typography.bodyMedium)
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = flowState.userCode,
@@ -180,7 +183,7 @@ fun LoginScreen(
                                     }) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.size(6.dp))
-                                        Text("复制")
+                                        Text(_i18n.t("复制"))
                                     }
                                     Button(onClick = {
                                         clipboard.setText(AnnotatedString(flowState.userCode))
@@ -189,12 +192,12 @@ fun LoginScreen(
                                     }) {
                                         Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.size(6.dp))
-                                        Text("打开授权页")
+                                        Text(_i18n.t("打开授权页"))
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "正在等待 GitHub 授权确认…",
+                                    text = _i18n.t("正在等待 GitHub 授权确认…"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -207,7 +210,7 @@ fun LoginScreen(
                             enabled = !state.isLoading,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("获取 Device Flow 授权码")
+                            Text(_i18n.t("获取 Device Flow 授权码"))
                         }
                     }
                 }
@@ -215,7 +218,7 @@ fun LoginScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
             TextButton(onClick = viewModel::toggleAdvanced) {
-                Text(if (state.showAdvanced) "隐藏高级设置" else "高级设置（自定义 API 地址 / GHE）")
+                Text(if (state.showAdvanced) _i18n.t("隐藏高级设置") else _i18n.t("高级设置（自定义 API 地址 / GHE）"))
             }
 
             AnimatedVisibility(visible = state.showAdvanced) {
@@ -257,7 +260,7 @@ fun LoginScreen(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     } else {
-                        Text("验证并登录")
+                        Text(_i18n.t("验证并登录"))
                     }
                 }
             }
@@ -265,7 +268,7 @@ fun LoginScreen(
             if (onCancel != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 TextButton(onClick = onCancel) {
-                    Text("返回")
+                    Text(_i18n.t("返回"))
                 }
             }
             Spacer(modifier = Modifier.height(32.dp))

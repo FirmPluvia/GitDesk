@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -122,6 +124,7 @@ fun RepoInsightsSheet(
     onDismiss: () -> Unit,
     viewModel: RepoInsightsViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(owner, repoName) {
@@ -137,18 +140,18 @@ fun RepoInsightsSheet(
                 ),
                 title = {
                     Column {
-                        Text("仓库洞察 · Insights", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(_i18n.t("仓库洞察 · Insights"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text("$owner/$repoName", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.load(owner, repoName) }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = _i18n.t("刷新"))
                     }
                 }
             )
@@ -169,9 +172,9 @@ fun RepoInsightsSheet(
                     // 1. Language breakdown
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("语言占比", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(_i18n.t("语言占比"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             if (state.languages.isEmpty()) {
-                                Text("暂无语言统计数据", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("暂无语言统计数据"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
                                 Row(
                                     modifier = Modifier
@@ -223,7 +226,7 @@ fun RepoInsightsSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("近 16 周提交活跃度", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(_i18n.t("近 16 周提交活跃度"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     text = "$totalRecent commits",
                                     style = MaterialTheme.typography.labelMedium,
@@ -232,7 +235,7 @@ fun RepoInsightsSheet(
                             }
                             if (recentWeeks.isEmpty()) {
                                 Text(
-                                    text = "GitHub 正在后台统计提交数据，请稍后点击右上角刷新",
+                                    text = _i18n.t("GitHub 正在后台统计提交数据，请稍后点击右上角刷新"),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -265,9 +268,9 @@ fun RepoInsightsSheet(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("16 周前", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(_i18n.t("16 周前"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text("单周最高 $maxVal 次", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("本周", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(_i18n.t("本周"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -278,7 +281,7 @@ fun RepoInsightsSheet(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Top 贡献者 (${state.contributors.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             if (state.contributors.isEmpty()) {
-                                Text("暂无贡献者数据", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("暂无贡献者数据"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {
                                 val topList = state.contributors.take(8)
                                 val maxContrib = (topList.maxOfOrNull { it.contributions } ?: 1).coerceAtLeast(1)

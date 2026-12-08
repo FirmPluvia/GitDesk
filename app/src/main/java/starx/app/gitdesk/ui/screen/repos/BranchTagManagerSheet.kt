@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +79,7 @@ fun BranchTagManagerSheet(
     onMergeBranches: (base: String, head: String, message: String) -> Unit = { _, _, _ -> },
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var showTagsTab by remember { mutableStateOf(false) }
     var showCreateBranchDialog by remember { mutableStateOf(false) }
     var showCreateTagDialog by remember { mutableStateOf(false) }
@@ -95,13 +98,13 @@ fun BranchTagManagerSheet(
                 ),
                 title = {
                     Column {
-                        Text("分支与标签管理", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(_i18n.t("分支与标签管理"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(repo.fullName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 },
                 actions = {
@@ -111,7 +114,7 @@ fun BranchTagManagerSheet(
                         },
                         enabled = activeBranchObj != null
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = if (showTagsTab) "新建标签" else "新建分支")
+                        Icon(Icons.Default.Add, contentDescription = if (showTagsTab) _i18n.t("新建标签") else _i18n.t("新建分支"))
                     }
                 }
             )
@@ -145,7 +148,7 @@ fun BranchTagManagerSheet(
                         enabled = !isLoading,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("合并分支（将某分支直接合并到目标分支）")
+                        Text(_i18n.t("合并分支（将某分支直接合并到目标分支）"))
                     }
                 }
 
@@ -182,7 +185,7 @@ fun BranchTagManagerSheet(
                     if (branches.isEmpty() && !isLoading) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                                Text("暂无分支", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("暂无分支"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     } else {
@@ -212,7 +215,7 @@ fun BranchTagManagerSheet(
                                                     shape = MaterialTheme.shapes.extraSmall
                                                 ) {
                                                     Text(
-                                                        "默认",
+                                                        _i18n.t("默认"),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
@@ -222,7 +225,7 @@ fun BranchTagManagerSheet(
                                             if (branch.isProtected) {
                                                 Icon(
                                                     Icons.Default.Lock,
-                                                    contentDescription = "受保护",
+                                                    contentDescription = _i18n.t("受保护"),
                                                     modifier = Modifier.size(14.dp),
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
@@ -237,7 +240,7 @@ fun BranchTagManagerSheet(
                                     if (isActive) {
                                         Icon(
                                             Icons.Default.CheckCircle,
-                                            contentDescription = "当前分支",
+                                            contentDescription = _i18n.t("当前分支"),
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -246,7 +249,7 @@ fun BranchTagManagerSheet(
                                         IconButton(onClick = { deletingBranch = branch }) {
                                             Icon(
                                                 Icons.Default.DeleteOutline,
-                                                contentDescription = "删除分支",
+                                                contentDescription = _i18n.t("删除分支"),
                                                 tint = MaterialTheme.colorScheme.error
                                             )
                                         }
@@ -259,7 +262,7 @@ fun BranchTagManagerSheet(
                     if (tags.isEmpty() && !isLoading) {
                         item {
                             Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                                Text("暂无标签 (Tags)", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t("暂无标签 (Tags)"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     } else {
@@ -289,7 +292,7 @@ fun BranchTagManagerSheet(
                                     IconButton(onClick = { deletingTag = tag }) {
                                         Icon(
                                             Icons.Default.DeleteOutline,
-                                            contentDescription = "删除标签",
+                                            contentDescription = _i18n.t("删除标签"),
                                             tint = MaterialTheme.colorScheme.error
                                         )
                                     }
@@ -313,7 +316,7 @@ fun BranchTagManagerSheet(
         var baseMenu by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showMergeBranchDialog = false },
-            title = { Text("合并分支") },
+            title = { Text(_i18n.t("合并分支")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
@@ -351,7 +354,7 @@ fun BranchTagManagerSheet(
                     OutlinedTextField(
                         value = mergeMsg,
                         onValueChange = { mergeMsg = it },
-                        label = { Text("合并提交信息（可选）") },
+                        label = { Text(_i18n.t("合并提交信息（可选）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -364,10 +367,10 @@ fun BranchTagManagerSheet(
                         onMergeBranches(baseBranch, headBranch, mergeMsg)
                     },
                     enabled = headBranch != baseBranch
-                ) { Text("确认合并") }
+                ) { Text(_i18n.t("确认合并")) }
             },
             dismissButton = {
-                TextButton(onClick = { showMergeBranchDialog = false }) { Text("取消") }
+                TextButton(onClick = { showMergeBranchDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -376,7 +379,7 @@ fun BranchTagManagerSheet(
         var newName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateBranchDialog = false },
-            title = { Text("新建分支") },
+            title = { Text(_i18n.t("新建分支")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -386,7 +389,7 @@ fun BranchTagManagerSheet(
                     OutlinedTextField(
                         value = newName,
                         onValueChange = { newName = it.replace(" ", "-") },
-                        label = { Text("新分支名称（例如 feature/xxx）") },
+                        label = { Text(_i18n.t("新分支名称（例如 feature/xxx）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -399,10 +402,10 @@ fun BranchTagManagerSheet(
                         showCreateBranchDialog = false
                     },
                     enabled = newName.isNotBlank()
-                ) { Text("创建") }
+                ) { Text(_i18n.t("创建")) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateBranchDialog = false }) { Text("取消") }
+                TextButton(onClick = { showCreateBranchDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -411,7 +414,7 @@ fun BranchTagManagerSheet(
         var newTag by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreateTagDialog = false },
-            title = { Text("新建标签 (Tag)") },
+            title = { Text(_i18n.t("新建标签 (Tag)")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -421,7 +424,7 @@ fun BranchTagManagerSheet(
                     OutlinedTextField(
                         value = newTag,
                         onValueChange = { newTag = it.replace(" ", "") },
-                        label = { Text("标签名（例如 v2.3.0）") },
+                        label = { Text(_i18n.t("标签名（例如 v2.3.0）")) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -434,10 +437,10 @@ fun BranchTagManagerSheet(
                         showCreateTagDialog = false
                     },
                     enabled = newTag.isNotBlank()
-                ) { Text("创建") }
+                ) { Text(_i18n.t("创建")) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateTagDialog = false }) { Text("取消") }
+                TextButton(onClick = { showCreateTagDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -446,7 +449,7 @@ fun BranchTagManagerSheet(
         val target = deletingBranch!!
         AlertDialog(
             onDismissRequest = { deletingBranch = null },
-            title = { Text("删除分支") },
+            title = { Text(_i18n.t("删除分支")) },
             text = { Text("确认删除远端分支「${target.name}」吗？") },
             confirmButton = {
                 Button(
@@ -455,10 +458,10 @@ fun BranchTagManagerSheet(
                         deletingBranch = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("删除") }
+                ) { Text(_i18n.t("删除")) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingBranch = null }) { Text("取消") }
+                TextButton(onClick = { deletingBranch = null }) { Text(_i18n.t("取消")) }
             }
         )
     }
@@ -467,7 +470,7 @@ fun BranchTagManagerSheet(
         val target = deletingTag!!
         AlertDialog(
             onDismissRequest = { deletingTag = null },
-            title = { Text("删除标签") },
+            title = { Text(_i18n.t("删除标签")) },
             text = { Text("确认删除标签「${target.name}」吗？") },
             confirmButton = {
                 Button(
@@ -476,10 +479,10 @@ fun BranchTagManagerSheet(
                         deletingTag = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("删除") }
+                ) { Text(_i18n.t("删除")) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingTag = null }) { Text("取消") }
+                TextButton(onClick = { deletingTag = null }) { Text(_i18n.t("取消")) }
             }
         )
     }

@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.tasks
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,8 +57,9 @@ import starx.app.gitdesk.domain.model.PushTaskState
 fun TasksScreen(
     viewModel: TasksViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("任务控制台", fontWeight = FontWeight.SemiBold) })
+        TopAppBar(title = { Text(_i18n.t("任务控制台"), fontWeight = FontWeight.SemiBold) })
         TasksContent(viewModel = viewModel)
     }
 }
@@ -65,6 +68,7 @@ fun TasksScreen(
 fun TasksContent(
     viewModel: TasksViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val tasks by viewModel.tasks.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -80,7 +84,7 @@ fun TasksContent(
                 TextButton(onClick = viewModel::clearHistory) {
                     Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("清空历史")
+                    Text(_i18n.t("清空历史"))
                 }
             }
         }
@@ -98,10 +102,10 @@ fun TasksContent(
                     modifier = Modifier.size(56.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Text("暂无同步任务", style = MaterialTheme.typography.titleMedium)
+                Text(_i18n.t("暂无同步任务"), style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "在“推送”页面选择文件夹或压缩包发起原子提交",
+                    text = _i18n.t("在“推送”页面选择文件夹或压缩包发起原子提交"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -130,6 +134,7 @@ private fun TaskCard(
     onCancel: () -> Unit,
     onRetry: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     var expandedLogs by remember { mutableStateOf(!task.isFinished) }
     val clipboard = LocalClipboardManager.current
 
@@ -216,7 +221,7 @@ private fun TaskCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (expandedLogs) "收起日志" else "查看日志 (${task.logs.size})")
+                    Text(if (expandedLogs) _i18n.t("收起日志") else "查看日志 (${task.logs.size})")
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,13 +229,13 @@ private fun TaskCard(
                         OutlinedButton(onClick = onCancel) {
                             Icon(Icons.Default.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("取消")
+                            Text(_i18n.t("取消"))
                         }
                     } else if (task.request != null && (task.stage == PushStage.FAILED || task.stage == PushStage.CANCELLED)) {
                         OutlinedButton(onClick = onRetry) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("重试")
+                            Text(_i18n.t("重试"))
                         }
                     }
                 }
@@ -249,7 +254,7 @@ private fun TaskCard(
                         IconButton(onClick = {
                             clipboard.setText(AnnotatedString(task.logs.joinToString("\n")))
                         }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "复制日志", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ContentCopy, contentDescription = _i18n.t("复制日志"), modifier = Modifier.size(18.dp))
                         }
                     }
                     Text(

@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.LocalStrings
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -150,6 +152,7 @@ fun AiSettingsSheet(
     onDismiss: () -> Unit,
     viewModel: AiSettingsViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val savedConfig by viewModel.config.collectAsStateWithLifecycle()
     val savedPresets by viewModel.savedPresets.collectAsStateWithLifecycle()
     val isTesting by viewModel.isTesting.collectAsStateWithLifecycle()
@@ -175,7 +178,7 @@ fun AiSettingsSheet(
                 ),
                 title = {
                     Text(
-                        text = "AI 辅助设置",
+                        text = _i18n.t("AI 辅助设置"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -185,7 +188,7 @@ fun AiSettingsSheet(
                         viewModel.clearStatus()
                         onDismiss()
                     }) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = _i18n.t("关闭"))
                     }
                 }
             )
@@ -207,9 +210,9 @@ fun AiSettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("启用 AI 辅助工作流", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(_i18n.t("启用 AI 辅助工作流"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
-                                text = "支持 Actions 报错诊断、README 摘要/翻译、Commit Message 生成与 PR Diff 总结",
+                                text = _i18n.t("支持 Actions 报错诊断、README 摘要/翻译、Commit Message 生成与 PR Diff 总结"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -219,7 +222,7 @@ fun AiSettingsSheet(
                     }
                 }
 
-                Text("快捷预设（OpenAI 兼容接口）", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(_i18n.t("快捷预设（OpenAI 兼容接口）"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -249,14 +252,14 @@ fun AiSettingsSheet(
                 OutlinedTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
-                    label = { Text("API Key（本地 AES-256 加密存储）") },
+                    label = { Text(_i18n.t("API Key（本地 AES-256 加密存储）")) },
                     singleLine = true,
                     visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showKey = !showKey }) {
                             Icon(
                                 imageVector = if (showKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (showKey) "隐藏密钥" else "显示密钥"
+                                contentDescription = if (showKey) _i18n.t("隐藏密钥") else _i18n.t("显示密钥")
                             )
                         }
                     },
@@ -266,7 +269,7 @@ fun AiSettingsSheet(
                 OutlinedTextField(
                     value = model,
                     onValueChange = { model = it },
-                    label = { Text("模型名称 (Model)") },
+                    label = { Text(_i18n.t("模型名称 (Model)")) },
                     placeholder = { Text("gpt-4o-mini / deepseek-chat / gemini-2.5-flash") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -302,7 +305,7 @@ fun AiSettingsSheet(
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(6.dp))
                         }
-                        Text(if (isTesting) "测试中…" else "测试连接")
+                        Text(if (isTesting) _i18n.t("测试中…") else _i18n.t("测试连接"))
                     }
 
                     Button(
@@ -318,7 +321,7 @@ fun AiSettingsSheet(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("保存配置")
+                        Text(_i18n.t("保存配置"))
                     }
                 }
 
@@ -329,12 +332,12 @@ fun AiSettingsSheet(
                 ) {
                     Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("将当前配置存为模型预设")
+                    Text(_i18n.t("将当前配置存为模型预设"))
                 }
 
                 if (savedPresets.isNotEmpty()) {
                     Text(
-                        "我的已保存预设（点击一键切换）",
+                        _i18n.t("我的已保存预设（点击一键切换）"),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -368,7 +371,7 @@ fun AiSettingsSheet(
                                 IconButton(onClick = { viewModel.deletePreset(preset.id) }) {
                                     Icon(
                                         Icons.Default.DeleteOutline,
-                                        contentDescription = "删除预设",
+                                        contentDescription = _i18n.t("删除预设"),
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
@@ -379,7 +382,7 @@ fun AiSettingsSheet(
 
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "提示：所有 AI 请求直接由本机发往你填写的 API 端点，不会附带 GitHub Token。",
+                    text = _i18n.t("提示：所有 AI 请求直接由本机发往你填写的 API 端点，不会附带 GitHub Token。"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -388,15 +391,15 @@ fun AiSettingsSheet(
     }
 
     if (showSavePresetDialog) {
-        var presetName by remember { mutableStateOf(model.substringAfterLast('/').ifBlank { "我的模型" }) }
+        var presetName by remember { mutableStateOf(model.substringAfterLast('/').ifBlank { _i18n.t("我的模型") }) }
         AlertDialog(
             onDismissRequest = { showSavePresetDialog = false },
-            title = { Text("保存模型预设") },
+            title = { Text(_i18n.t("保存模型预设")) },
             text = {
                 OutlinedTextField(
                     value = presetName,
                     onValueChange = { presetName = it },
-                    label = { Text("预设名称（如 DeepSeek / 本地 Ollama）") },
+                    label = { Text(_i18n.t("预设名称（如 DeepSeek / 本地 Ollama）")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -408,10 +411,10 @@ fun AiSettingsSheet(
                         viewModel.saveAsPreset(presetName, baseUrl, apiKey, model)
                     },
                     enabled = presetName.isNotBlank()
-                ) { Text("保存") }
+                ) { Text(_i18n.t("保存")) }
             },
             dismissButton = {
-                TextButton(onClick = { showSavePresetDialog = false }) { Text("取消") }
+                TextButton(onClick = { showSavePresetDialog = false }) { Text(_i18n.t("取消")) }
             }
         )
     }

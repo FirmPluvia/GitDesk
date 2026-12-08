@@ -593,6 +593,7 @@ internal fun WorkflowRunDetailSheet(
     onCancel: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val _i18n = LocalStrings.current
     val clipboard = LocalClipboardManager.current
     AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -725,7 +726,7 @@ internal fun WorkflowRunDetailSheet(
                                                 onClick = { clipboard.setText(AnnotatedString(job.errorLogExcerpt)) },
                                                 modifier = Modifier.size(24.dp)
                                             ) {
-                                                Icon(Icons.Default.ContentCopy, contentDescription = "复制失败日志", modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Default.ContentCopy, contentDescription = _i18n.t("复制失败日志"), modifier = Modifier.size(16.dp))
                                             }
                                         }
                                         Box(modifier = Modifier.horizontalScroll(rememberScrollState())) {

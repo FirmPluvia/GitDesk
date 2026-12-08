@@ -408,6 +408,7 @@ fun ReleaseWizardSheet(
     onDismiss: () -> Unit,
     viewModel: ReleaseWizardViewModel = hiltViewModel()
 ) {
+    val _i18n = LocalStrings.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -642,7 +643,7 @@ fun ReleaseWizardSheet(
                                 ) {
                                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(if (state.isDownloadingApk) "正在下载 APK…" else "一键下载并安装 APK")
+                                    Text(if (state.isDownloadingApk) _i18n.t("正在下载 APK…") else _i18n.t("一键下载并安装 APK"))
                                 }
                             }
                         }
