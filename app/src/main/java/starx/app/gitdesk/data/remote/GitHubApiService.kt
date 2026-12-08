@@ -353,7 +353,8 @@ interface GitHubApiService {
     suspend fun listReleases(
         @Path("owner") owner: String,
         @Path("repo") repo: String,
-        @Query("per_page") perPage: Int = 20
+        @Query("per_page") perPage: Int = 20,
+        @Query("page") page: Int = 1
     ): List<ReleaseDto>
 
     @POST("repos/{owner}/{repo}/releases")

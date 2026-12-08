@@ -33,7 +33,8 @@ data class GitHubRepoDetailDto(
     val language: String? = null,
     @SerialName("stargazers_count") val stargazersCount: Int = 0,
     @SerialName("updated_at") val updatedAt: String = "",
-    @SerialName("html_url") val htmlUrl: String = ""
+    @SerialName("html_url") val htmlUrl: String = "",
+    val permissions: RepoPermissionsDto? = null
 )
 
 @Serializable

@@ -103,6 +103,7 @@ data class PullRequestDto(
     val head: PrBranchRefDto,
     val base: PrBranchRefDto,
     val merged: Boolean = false,
+    val draft: Boolean = false,
     val mergeable: Boolean? = null,
     val additions: Int = 0,
     val deletions: Int = 0,
@@ -214,7 +215,8 @@ data class CheckAnnotationDto(
 
 @Serializable
 data class DispatchWorkflowRequestDto(
-    val ref: String
+    val ref: String,
+    val inputs: Map<String, String>? = null
 )
 
 @Serializable

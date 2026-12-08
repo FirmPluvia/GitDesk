@@ -174,13 +174,21 @@ internal fun ActionsTabContent(
     onLoadMore: () -> Unit = {}
 ) {
     var selectedFilter by remember(state.repo?.fullName) { mutableStateOf(ActionRunFilter.ALL) }
+    var runSearchQuery by remember(state.repo?.fullName) { mutableStateOf("") }
     var showAllWorkflowsSheet by remember { mutableStateOf(false) }
-    val filteredRuns = remember(state.workflowRuns, selectedFilter) {
-        when (selectedFilter) {
+    val filteredRuns = remember(state.workflowRuns, selectedFilter, runSearchQuery) {
+        val statusFiltered = when (selectedFilter) {
             ActionRunFilter.ALL -> state.workflowRuns
             ActionRunFilter.IN_PROGRESS -> state.workflowRuns.filter { it.status != "completed" }
             ActionRunFilter.SUCCESS -> state.workflowRuns.filter { it.status == "completed" && it.conclusion == "success" }
             ActionRunFilter.FAILED -> state.workflowRuns.filter { it.status == "completed" && it.conclusion != "success" }
+        }
+        val q = runSearchQuery.trim()
+        if (q.isEmpty()) statusFiltered
+        else statusFiltered.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.branch.contains(q, ignoreCase = true) ||
+                it.actorLogin.contains(q, ignoreCase = true)
         }
     }
     if (state.isLoadingActions) {
@@ -249,6 +257,26 @@ internal fun ActionsTabContent(
                 if (state.workflows.isEmpty()) {
                     IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "刷新") }
                 }
+            }
+        }
+
+        if (state.workflowRuns.isNotEmpty()) {
+            item(key = "actions_runs_search") {
+                OutlinedTextField(
+                    value = runSearchQuery,
+                    onValueChange = { runSearchQuery = it },
+                    placeholder = { Text("按工作流名称、分支或触发者筛选") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (runSearchQuery.isNotEmpty()) {
+                            IconButton(onClick = { runSearchQuery = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = "清除")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 
@@ -637,4 +665,142 @@ internal fun WorkflowRunDetailSheet(
     }
 }
 
+@Composable
+internal fun WorkflowDispatchDialog(
+    workflow: starx.app.gitdesk.domain.model.RepoWorkflow,
+    defaultBranch: String,
+    branches: List<RepoBranch>,
+    inputs: List<WorkflowDispatchInput>,
+    onConfirm: (ref: String, values: Map<String, String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedRef by remember(defaultBranch) { mutableStateOf(defaultBranch) }
+    val values = remember(workflow.id, inputs) {
+        androidx.compose.runtime.mutableStateMapOf<String, String>().apply {
+            inputs.forEach { inp ->
+                put(inp.name, inp.defaultValue.ifBlank {
+                    when (inp.type) {
+                        "boolean" -> "false"
+                        "choice" -> inp.options.firstOrNull().orEmpty()
+                        else -> ""
+                    }
+                })
+            }
+        }
+    }
+    var branchMenuExpanded by remember { mutableStateOf(false) }
+    val allValid = inputs.all { !it.required || !values[it.name].isNullOrBlank() } && selectedRef.isNotBlank()
 
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("触发工作流 · ${workflow.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = { branchMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("分支: $selectedRef", modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                    }
+                    DropdownMenu(
+                        expanded = branchMenuExpanded,
+                        onDismissRequest = { branchMenuExpanded = false }
+                    ) {
+                        val branchNames = (listOf(defaultBranch) + branches.map { it.name }).distinct()
+                        branchNames.forEach { br ->
+                            DropdownMenuItem(
+                                text = { Text(br) },
+                                onClick = {
+                                    selectedRef = br
+                                    branchMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+                inputs.forEach { inp ->
+                    val labelText = inp.name + if (inp.required) " *" else ""
+                    when (inp.type) {
+                        "boolean" -> {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(labelText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                    if (inp.description.isNotBlank()) {
+                                        Text(inp.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Switch(
+                                    checked = values[inp.name].equals("true", ignoreCase = true),
+                                    onCheckedChange = { values[inp.name] = it.toString() }
+                                )
+                            }
+                        }
+                        "choice" -> if (inp.options.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(labelText, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                                if (inp.description.isNotBlank()) {
+                                    Text(inp.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    inp.options.forEach { opt ->
+                                        FilterChip(
+                                            selected = values[inp.name] == opt,
+                                            onClick = { values[inp.name] = opt },
+                                            label = { Text(opt, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            OutlinedTextField(
+                                value = values[inp.name].orEmpty(),
+                                onValueChange = { values[inp.name] = it },
+                                label = { Text(labelText) },
+                                supportingText = if (inp.description.isNotBlank()) {
+                                    { Text(inp.description) }
+                                } else null,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        else -> {
+                            OutlinedTextField(
+                                value = values[inp.name].orEmpty(),
+                                onValueChange = { values[inp.name] = it },
+                                label = { Text(labelText) },
+                                supportingText = if (inp.description.isNotBlank()) {
+                                    { Text(inp.description) }
+                                } else null,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selectedRef, values.toMap()) },
+                enabled = allValid
+            ) { Text("运行") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}

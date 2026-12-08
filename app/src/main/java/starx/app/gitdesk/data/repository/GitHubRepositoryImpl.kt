@@ -349,6 +349,7 @@ class GitHubRepositoryImpl @Inject constructor(
                     headBranch = dto.head.ref,
                     baseBranch = dto.base.ref,
                     isMerged = dto.merged,
+                    isDraft = dto.draft,
                     additions = dto.additions,
                     deletions = dto.deletions,
                     changedFiles = dto.changedFiles,
@@ -373,6 +374,7 @@ class GitHubRepositoryImpl @Inject constructor(
                 headBranch = dto.head.ref,
                 baseBranch = dto.base.ref,
                 isMerged = dto.merged,
+                    isDraft = dto.draft,
                 additions = dto.additions,
                 deletions = dto.deletions,
                 changedFiles = dto.changedFiles,
@@ -593,16 +595,27 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun dispatchWorkflow(owner: String, repo: String, workflowId: Long, ref: String): Result<Unit> {
+    override suspend fun dispatchWorkflow(
+        owner: String,
+        repo: String,
+        workflowId: Long,
+        ref: String,
+        inputs: Map<String, String>
+    ): Result<Unit> {
         return runCatching {
-            val resp = apiService.dispatchWorkflow(owner, repo, workflowId, DispatchWorkflowRequestDto(ref))
+            val resp = apiService.dispatchWorkflow(
+                owner,
+                repo,
+                workflowId,
+                DispatchWorkflowRequestDto(ref = ref, inputs = inputs.takeIf { it.isNotEmpty() })
+            )
             if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "触发工作流失败（请确认工作流配置了 workflow_dispatch）"))
         }
     }
 
-    override suspend fun listReleases(owner: String, repo: String): Result<List<RepoRelease>> {
+    override suspend fun listReleases(owner: String, repo: String, page: Int): Result<List<RepoRelease>> {
         return runCatching {
-            apiService.listReleases(owner, repo).map { dto ->
+            apiService.listReleases(owner, repo, page = page).map { dto ->
                 RepoRelease(
                     id = dto.id,
                     tagName = dto.tagName,
@@ -1646,6 +1659,7 @@ class GitHubRepositoryImpl @Inject constructor(
                 headBranch = dto.head.ref,
                 baseBranch = dto.base.ref,
                 isMerged = dto.merged,
+                    isDraft = dto.draft,
                 mergeable = dto.mergeable,
                 additions = dto.additions,
                 deletions = dto.deletions,
@@ -1836,6 +1850,7 @@ class GitHubRepositoryImpl @Inject constructor(
                 headBranch = dto.head.ref,
                 baseBranch = dto.base.ref,
                 isMerged = dto.merged,
+                    isDraft = dto.draft,
                 mergeable = dto.mergeable,
                 additions = dto.additions,
                 deletions = dto.deletions,
@@ -2389,7 +2404,9 @@ class GitHubRepositoryImpl @Inject constructor(
         language = language,
         stargazersCount = stargazersCount,
         updatedAt = updatedAt,
-        htmlUrl = htmlUrl
+        htmlUrl = htmlUrl,
+        canPush = permissions?.let { it.push || it.maintain || it.admin } ?: false,
+        canAdmin = permissions?.admin ?: false
     )
 
     private fun GitHubRepoDetailDto.toDetailDomain() = GitHubRepoDetail(
@@ -2406,6 +2423,8 @@ class GitHubRepositoryImpl @Inject constructor(
         hasIssues = hasIssues,
         hasWiki = hasWiki,
         hasProjects = hasProjects,
-        hasDiscussions = hasDiscussions
+        hasDiscussions = hasDiscussions,
+        canPush = permissions?.let { it.push || it.maintain || it.admin } ?: false,
+        canAdmin = permissions?.admin ?: false
     )
 }

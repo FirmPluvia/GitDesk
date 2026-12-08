@@ -13,7 +13,9 @@ data class GitHubRepo(
     val language: String?,
     val stargazersCount: Int,
     val updatedAt: String,
-    val htmlUrl: String
+    val htmlUrl: String,
+    val canPush: Boolean = false,
+    val canAdmin: Boolean = false
 )
 
 data class GitHubRepoDetail(
@@ -30,7 +32,9 @@ data class GitHubRepoDetail(
     val hasIssues: Boolean,
     val hasWiki: Boolean,
     val hasProjects: Boolean,
-    val hasDiscussions: Boolean
+    val hasDiscussions: Boolean,
+    val canPush: Boolean = false,
+    val canAdmin: Boolean = false
 )
 
 data class RepoBranch(

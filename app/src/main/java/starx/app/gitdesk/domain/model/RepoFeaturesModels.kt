@@ -30,6 +30,7 @@ data class RepoPullRequest(
     val headBranch: String,
     val baseBranch: String,
     val isMerged: Boolean,
+    val isDraft: Boolean = false,
     val mergeable: Boolean? = null,
     val additions: Int,
     val deletions: Int,

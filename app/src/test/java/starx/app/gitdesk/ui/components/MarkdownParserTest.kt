@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 import starx.app.gitdesk.domain.model.RepoTabId
+import starx.app.gitdesk.ui.screen.repos.parseWorkflowDispatchInputs
 
 class MarkdownParserTest {
 
@@ -196,5 +197,53 @@ class MarkdownParserTest {
             )
         )
         assertNull(parseGitHubInAppTarget("https://github.com/settings/tokens", "FirmPluvia", "GitDesk", "main"))
+    }
+
+    @Test
+    fun `parseGitHubInAppTarget resolves release tag, issue number, and pr number`() {
+        assertEquals(
+            RepoInAppTarget.ReleaseTag("v2.9.3"),
+            parseGitHubInAppTarget("https://github.com/FirmPluvia/GitDesk/releases/tag/v2.9.3", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.IssueDetail(12),
+            parseGitHubInAppTarget("https://github.com/FirmPluvia/GitDesk/issues/12", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.PullRequestDetail(34),
+            parseGitHubInAppTarget("https://github.com/FirmPluvia/GitDesk/pull/34", "FirmPluvia", "GitDesk", "main")
+        )
+    }
+
+    @Test
+    fun `parseWorkflowDispatchInputs parses string, boolean, and choice inputs`() {
+        val yaml = """
+            name: Build
+            on:
+              workflow_dispatch:
+                inputs:
+                  version:
+                    description: 'Target version'
+                    required: true
+                    default: '1.0.0'
+                    type: string
+                  dry_run:
+                    description: 'Dry run'
+                    type: boolean
+                    default: 'true'
+                  flavor:
+                    type: choice
+                    options:
+                      - release
+                      - debug
+        """.trimIndent()
+        val parsed = parseWorkflowDispatchInputs(yaml)
+        assertEquals(3, parsed.size)
+        assertEquals("version", parsed[0].name)
+        assertTrue(parsed[0].required)
+        assertEquals("1.0.0", parsed[0].defaultValue)
+        assertEquals("boolean", parsed[1].type)
+        assertEquals("choice", parsed[2].type)
+        assertEquals(listOf("release", "debug"), parsed[2].options)
     }
 }

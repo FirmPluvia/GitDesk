@@ -1951,6 +1951,9 @@ private fun parseInline(
 
 sealed interface RepoInAppTarget {
     data class Tab(val tab: RepoTabId) : RepoInAppTarget
+    data class ReleaseTag(val tag: String) : RepoInAppTarget
+    data class IssueDetail(val number: Int) : RepoInAppTarget
+    data class PullRequestDetail(val number: Int) : RepoInAppTarget
     data object Discussions : RepoInAppTarget
     data class CodePath(val branch: String, val path: String, val isFile: Boolean) : RepoInAppTarget
     data class Commit(val sha: String) : RepoInAppTarget
@@ -1986,12 +1989,25 @@ fun parseRepoInAppTarget(
     if (rest.isEmpty()) return RepoInAppTarget.Tab(RepoTabId.OVERVIEW)
     return when (rest[0].lowercase()) {
         "releases" -> {
-            if (rest.getOrNull(1).equals("download", ignoreCase = true)) null
-            else RepoInAppTarget.Tab(RepoTabId.RELEASES)
+            val sub = rest.getOrNull(1)
+            when {
+                sub.equals("download", ignoreCase = true) -> null
+                sub.equals("tag", ignoreCase = true) && !rest.getOrNull(2).isNullOrBlank() -> {
+                    val decodedTag = runCatching { java.net.URLDecoder.decode(rest[2], "UTF-8") }.getOrDefault(rest[2])
+                    RepoInAppTarget.ReleaseTag(decodedTag)
+                }
+                else -> RepoInAppTarget.Tab(RepoTabId.RELEASES)
+            }
         }
         "actions" -> RepoInAppTarget.Tab(RepoTabId.ACTIONS)
-        "issues" -> RepoInAppTarget.Tab(RepoTabId.ISSUES)
-        "pulls", "pull" -> RepoInAppTarget.Tab(RepoTabId.PULL_REQUESTS)
+        "issues" -> {
+            val num = rest.getOrNull(1)?.toIntOrNull()
+            if (num != null) RepoInAppTarget.IssueDetail(num) else RepoInAppTarget.Tab(RepoTabId.ISSUES)
+        }
+        "pulls", "pull" -> {
+            val num = rest.getOrNull(1)?.toIntOrNull()
+            if (num != null) RepoInAppTarget.PullRequestDetail(num) else RepoInAppTarget.Tab(RepoTabId.PULL_REQUESTS)
+        }
         "commits" -> RepoInAppTarget.Tab(RepoTabId.COMMITS)
         "commit" -> {
             val sha = rest.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return RepoInAppTarget.Tab(RepoTabId.COMMITS)

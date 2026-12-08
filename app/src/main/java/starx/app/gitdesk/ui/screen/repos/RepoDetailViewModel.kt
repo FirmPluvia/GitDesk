@@ -41,6 +41,118 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+data class WorkflowDispatchInput(
+    val name: String,
+    val description: String = "",
+    val required: Boolean = false,
+    val defaultValue: String = "",
+    val type: String = "string",
+    val options: List<String> = emptyList()
+)
+
+internal fun parseWorkflowDispatchInputs(yaml: String): List<WorkflowDispatchInput> {
+    val lines = yaml.lines()
+    var dispatchIndent = -1
+    var inputsIndent = -1
+    var currentInputName: String? = null
+    var currentInputIndent = -1
+    var inOptions = false
+    var optionsIndent = -1
+
+    var desc = ""
+    var required = false
+    var defaultVal = ""
+    var type = "string"
+    val options = mutableListOf<String>()
+    val result = mutableListOf<WorkflowDispatchInput>()
+
+    fun flushCurrent() {
+        val name = currentInputName ?: return
+        result.add(
+            WorkflowDispatchInput(
+                name = name,
+                description = desc,
+                required = required,
+                defaultValue = defaultVal,
+                type = type,
+                options = options.toList()
+            )
+        )
+        currentInputName = null
+        desc = ""
+        required = false
+        defaultVal = ""
+        type = "string"
+        options.clear()
+        inOptions = false
+        optionsIndent = -1
+    }
+
+    for (raw in lines) {
+        val noComment = raw.substringBefore('#').trimEnd()
+        if (noComment.isBlank()) continue
+        val indent = noComment.takeWhile { it == ' ' }.length
+        val trimmed = noComment.trim()
+
+        if (dispatchIndent < 0) {
+            if (trimmed.startsWith("workflow_dispatch:")) {
+                dispatchIndent = indent
+            }
+            continue
+        }
+        if (indent <= dispatchIndent) break
+
+        if (inputsIndent < 0) {
+            if (trimmed == "inputs:" && indent > dispatchIndent) {
+                inputsIndent = indent
+            }
+            continue
+        }
+        if (indent <= inputsIndent) break
+
+        if (currentInputName == null || indent <= currentInputIndent) {
+            flushCurrent()
+            if (trimmed.endsWith(":") && !trimmed.startsWith("-")) {
+                currentInputName = trimmed.removeSuffix(":").trim().trim('"', ''')
+                currentInputIndent = indent
+            }
+            continue
+        }
+
+        if (inOptions) {
+            if (indent > optionsIndent && trimmed.startsWith("-")) {
+                val opt = trimmed.removePrefix("-").trim().trim('"', ''')
+                if (opt.isNotEmpty()) options.add(opt)
+                continue
+            } else {
+                inOptions = false
+            }
+        }
+
+        val key = trimmed.substringBefore(":").trim()
+        val value = trimmed.substringAfter(":", "").trim().trim('"', ''')
+        when (key) {
+            "description" -> desc = value
+            "required" -> required = value.equals("true", ignoreCase = true)
+            "default" -> defaultVal = value
+            "type" -> type = value.lowercase().ifBlank { "string" }
+            "options" -> {
+                inOptions = true
+                optionsIndent = indent
+                if (value.startsWith("[") && value.endsWith("]")) {
+                    value.removeSurrounding("[", "]").split(",")
+                        .map { it.trim().trim('"', ''') }
+                        .filter { it.isNotEmpty() }
+                        .forEach { options.add(it) }
+                    inOptions = false
+                }
+            }
+        }
+    }
+    flushCurrent()
+    return result
+}
+
 data class RepoDetailUiState(
     val repo: GitHubRepo? = null,
     val isOwner: Boolean = false,
@@ -112,9 +224,17 @@ data class RepoDetailUiState(
     val viewingJobFullLog: String? = null,
     val isLoadingJobFullLog: Boolean = false,
     val isDownloadingSourceZip: Boolean = false,
+    // Actions Dispatch
+    val dispatchingWorkflow: RepoWorkflow? = null,
+    val dispatchInputs: List<WorkflowDispatchInput> = emptyList(),
+    val isLoadingDispatchInputs: Boolean = false,
     // Releases
     val releases: List<RepoRelease> = emptyList(),
     val isLoadingReleases: Boolean = false,
+    val releasesPage: Int = 1,
+    val hasMoreReleases: Boolean = false,
+    val isLoadingMoreReleases: Boolean = false,
+    val highlightedReleaseTag: String? = null,
     val uploadingReleaseId: Long? = null,
     val downloadingAssetId: Long? = null,
     val activeDownloadLabel: String? = null,
@@ -154,9 +274,10 @@ class RepoDetailViewModel @Inject constructor(
             ?: RepoTabId.OVERVIEW
         val currentLogin = authRepository.activeAccount.value?.login
         val ownerMatch = !currentLogin.isNullOrBlank() && repo.ownerLogin.equals(currentLogin, ignoreCase = true)
+        val writeAccess = ownerMatch || repo.canPush || repo.canAdmin
         _uiState.value = RepoDetailUiState(
             repo = repo,
-            isOwner = ownerMatch,
+            isOwner = writeAccess,
             currentUserLogin = currentLogin.orEmpty(),
             selectedTab = firstVisibleTab,
             activeBranch = repo.defaultBranch,
@@ -269,12 +390,15 @@ class RepoDetailViewModel @Inject constructor(
             }
             val branches = gitHubRepository.listBranches(repo.ownerLogin, repo.name).getOrDefault(emptyList())
             val starred = gitHubRepository.isStarred(repo.ownerLogin, repo.name)
+            val detail = gitHubRepository.getRepositoryDetail(repo.ownerLogin, repo.name).getOrNull()
             val readme = gitHubRepository.getReadmeText(repo.ownerLogin, repo.name, branch).getOrNull()
             if (!readme.isNullOrBlank()) {
                 offlineCacheStorage.saveReadme(repo.ownerLogin, repo.name, branch, readme)
             }
-            _uiState.update {
-                it.copy(
+            _uiState.update { st ->
+                val hasWrite = st.isOwner || (detail?.canPush == true) || (detail?.canAdmin == true)
+                st.copy(
+                    isOwner = hasWrite,
                     branches = branches,
                     isStarred = starred,
                     readmeText = readme ?: cachedReadme,
@@ -665,11 +789,42 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
-    fun dispatchWorkflow(workflow: RepoWorkflow) {
-        val repo = _uiState.value.repo ?: return
-        val ref = _uiState.value.activeBranch
+    fun requestDispatchWorkflow(workflow: RepoWorkflow) {
+        val st = _uiState.value
+        val repo = st.repo ?: return
+        val ref = st.activeBranch
         viewModelScope.launch {
-            gitHubRepository.dispatchWorkflow(repo.ownerLogin, repo.name, workflow.id, ref).fold(
+            _uiState.update { it.copy(isLoadingDispatchInputs = true, errorMessage = null) }
+            val file = gitHubRepository.getFileContent(repo.ownerLogin, repo.name, workflow.path, ref).getOrNull()
+            val inputs = file?.textContent?.let(::parseWorkflowDispatchInputs).orEmpty()
+            if (inputs.isEmpty()) {
+                _uiState.update { it.copy(isLoadingDispatchInputs = false) }
+                dispatchWorkflow(workflow, ref, emptyMap())
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoadingDispatchInputs = false,
+                        dispatchingWorkflow = workflow,
+                        dispatchInputs = inputs
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissDispatchDialog() {
+        _uiState.update { it.copy(dispatchingWorkflow = null, dispatchInputs = emptyList()) }
+    }
+
+    fun dispatchWorkflow(
+        workflow: RepoWorkflow,
+        ref: String = _uiState.value.activeBranch,
+        inputs: Map<String, String> = emptyMap()
+    ) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(dispatchingWorkflow = null, dispatchInputs = emptyList()) }
+            gitHubRepository.dispatchWorkflow(repo.ownerLogin, repo.name, workflow.id, ref, inputs).fold(
                 onSuccess = {
                     _uiState.update { it.copy(actionMessage = "已触发工作流 ${workflow.name} ($ref)") }
                     loadActions()
@@ -682,11 +837,91 @@ class RepoDetailViewModel @Inject constructor(
     fun loadReleases() {
         val repo = _uiState.value.repo ?: return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingReleases = true, errorMessage = null) }
-            gitHubRepository.listReleases(repo.ownerLogin, repo.name).fold(
-                onSuccess = { list -> _uiState.update { it.copy(releases = list, isLoadingReleases = false, loadedTabs = it.loadedTabs + RepoTabId.RELEASES) } },
+            _uiState.update { it.copy(isLoadingReleases = true, releasesPage = 1, hasMoreReleases = false, errorMessage = null) }
+            gitHubRepository.listReleases(repo.ownerLogin, repo.name, page = 1).fold(
+                onSuccess = { list ->
+                    _uiState.update {
+                        it.copy(
+                            releases = list,
+                            releasesPage = 1,
+                            hasMoreReleases = list.size >= 20,
+                            isLoadingReleases = false,
+                            loadedTabs = it.loadedTabs + RepoTabId.RELEASES
+                        )
+                    }
+                },
                 onFailure = { e -> _uiState.update { it.copy(isLoadingReleases = false, errorMessage = e.message) } }
             )
+        }
+    }
+
+    fun loadMoreReleases() {
+        val st = _uiState.value
+        val repo = st.repo ?: return
+        if (st.isLoadingReleases || st.isLoadingMoreReleases || !st.hasMoreReleases) return
+        val nextPage = st.releasesPage + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMoreReleases = true) }
+            gitHubRepository.listReleases(repo.ownerLogin, repo.name, page = nextPage).fold(
+                onSuccess = { more ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            releases = (cur.releases + more).distinctBy { it.id },
+                            releasesPage = nextPage,
+                            hasMoreReleases = more.size >= 20,
+                            isLoadingMoreReleases = false
+                        )
+                    }
+                },
+                onFailure = { e -> _uiState.update { it.copy(isLoadingMoreReleases = false, errorMessage = e.message) } }
+            )
+        }
+    }
+
+    fun focusReleaseTag(tag: String) {
+        _uiState.update { it.copy(highlightedReleaseTag = tag) }
+        selectTab(RepoTabId.RELEASES)
+    }
+
+    fun openIssueByNumber(number: Int) {
+        val st = _uiState.value
+        val repo = st.repo ?: return
+        val existing = st.issues.firstOrNull { it.number == number }
+        if (existing != null) {
+            openIssueDetail(existing)
+            return
+        }
+        viewModelScope.launch {
+            val openList = gitHubRepository.listIssues(repo.ownerLogin, repo.name, "open", page = 1).getOrDefault(emptyList())
+            val found = openList.firstOrNull { it.number == number }
+                ?: gitHubRepository.listIssues(repo.ownerLogin, repo.name, "closed", page = 1).getOrDefault(emptyList())
+                    .firstOrNull { it.number == number }
+            if (found != null) {
+                openIssueDetail(found)
+            } else {
+                selectTab(RepoTabId.ISSUES)
+            }
+        }
+    }
+
+    fun openPrByNumber(number: Int) {
+        val st = _uiState.value
+        val repo = st.repo ?: return
+        val existing = st.pullRequests.firstOrNull { it.number == number }
+        if (existing != null) {
+            openPrDetail(existing)
+            return
+        }
+        viewModelScope.launch {
+            val openList = gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, "open", page = 1).getOrDefault(emptyList())
+            val found = openList.firstOrNull { it.number == number }
+                ?: gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, "closed", page = 1).getOrDefault(emptyList())
+                    .firstOrNull { it.number == number }
+            if (found != null) {
+                openPrDetail(found)
+            } else {
+                selectTab(RepoTabId.PULL_REQUESTS)
+            }
         }
     }
 

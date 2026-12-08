@@ -80,8 +80,8 @@ interface GitHubRepository {
     suspend fun listWorkflowJobs(owner: String, repo: String, runId: Long): Result<List<RepoWorkflowJob>>
     suspend fun rerunWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit>
     suspend fun cancelWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit>
-    suspend fun dispatchWorkflow(owner: String, repo: String, workflowId: Long, ref: String): Result<Unit>
-    suspend fun listReleases(owner: String, repo: String): Result<List<RepoRelease>>
+    suspend fun dispatchWorkflow(owner: String, repo: String, workflowId: Long, ref: String, inputs: Map<String, String> = emptyMap()): Result<Unit>
+    suspend fun listReleases(owner: String, repo: String, page: Int = 1): Result<List<RepoRelease>>
     suspend fun createRelease(owner: String, repo: String, tagName: String, name: String, body: String, isPrerelease: Boolean): Result<RepoRelease>
     suspend fun updateRelease(owner: String, repo: String, releaseId: Long, tagName: String, name: String, body: String, isPrerelease: Boolean): Result<RepoRelease>
     suspend fun deleteRelease(owner: String, repo: String, releaseId: Long): Result<Unit>

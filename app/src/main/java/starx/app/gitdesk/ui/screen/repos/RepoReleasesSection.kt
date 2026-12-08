@@ -163,7 +163,8 @@ internal fun ReleasesTabContent(
     onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit, (String) -> Unit) -> Unit,
     onReportError: (String) -> Unit,
     onLinkClick: (String) -> Boolean = { false },
-    onRefresh: () -> Unit = {}
+    onRefresh: () -> Unit = {},
+    onLoadMore: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var pendingUploadReleaseId by remember { mutableStateOf<Long?>(null) }
@@ -226,9 +227,28 @@ internal fun ReleasesTabContent(
         } else if (state.releases.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Release 发版") }
         } else {
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val listState = rememberLazyListState()
+            LaunchedEffect(state.highlightedReleaseTag, state.releases.size) {
+                val targetTag = state.highlightedReleaseTag
+                if (!targetTag.isNullOrBlank()) {
+                    val idx = state.releases.indexOfFirst { it.tagName.equals(targetTag, ignoreCase = true) }
+                    if (idx >= 0) {
+                        listState.animateScrollToItem(idx)
+                    }
+                }
+            }
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 items(state.releases, key = { it.id }) { rel ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    val isHighlighted = !state.highlightedReleaseTag.isNullOrBlank() &&
+                        rel.tagName.equals(state.highlightedReleaseTag, ignoreCase = true)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        border = if (isHighlighted) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+                    ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -446,6 +466,29 @@ internal fun ReleasesTabContent(
                                             )
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (state.hasMoreReleases) {
+                    item(key = "releases_load_more") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            OutlinedButton(
+                                onClick = onLoadMore,
+                                enabled = !state.isLoadingMoreReleases
+                            ) {
+                                if (state.isLoadingMoreReleases) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("加载中…")
+                                } else {
+                                    Text("加载更多 Release")
                                 }
                             }
                         }

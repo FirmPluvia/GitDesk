@@ -42,7 +42,17 @@ data class GitHubRepoDto(
     val language: String? = null,
     @SerialName("stargazers_count") val stargazersCount: Int = 0,
     @SerialName("updated_at") val updatedAt: String = "",
-    @SerialName("html_url") val htmlUrl: String = ""
+    @SerialName("html_url") val htmlUrl: String = "",
+    val permissions: RepoPermissionsDto? = null
+)
+
+@Serializable
+data class RepoPermissionsDto(
+    val admin: Boolean = false,
+    val maintain: Boolean = false,
+    val push: Boolean = false,
+    val triage: Boolean = false,
+    val pull: Boolean = true
 )
 
 @Serializable

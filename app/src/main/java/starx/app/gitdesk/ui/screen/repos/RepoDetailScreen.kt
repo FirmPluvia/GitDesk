@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Sync
@@ -204,6 +205,56 @@ fun RepoDetailScreen(
             }
         }
     )
+
+    val handleGitHubLink: (String) -> Boolean = { url ->
+        when (val target = parseGitHubInAppTarget(url, repo.ownerLogin, repo.name, state.activeBranch)) {
+            is RepoInAppTarget.Tab -> {
+                viewModel.selectTab(target.tab)
+                true
+            }
+            is RepoInAppTarget.ReleaseTag -> {
+                viewModel.focusReleaseTag(target.tag)
+                true
+            }
+            is RepoInAppTarget.IssueDetail -> {
+                viewModel.openIssueByNumber(target.number)
+                true
+            }
+            is RepoInAppTarget.PullRequestDetail -> {
+                viewModel.openPrByNumber(target.number)
+                true
+            }
+            RepoInAppTarget.Discussions -> {
+                discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
+                showDiscussionsSheet = true
+                true
+            }
+            is RepoInAppTarget.CodePath -> {
+                onOpenCodeBrowser(repo, target.branch, state.branches, target.path, target.isFile)
+                true
+            }
+            is RepoInAppTarget.Commit -> {
+                viewModel.openCommitDetail(target.sha)
+                true
+            }
+            is RepoInAppTarget.Compare -> {
+                viewModel.loadBranchesAndTags()
+                viewModel.compareRefs(target.base, target.head)
+                showCompareSheet = true
+                true
+            }
+            is RepoInAppTarget.ExternalRepo -> {
+                viewModel.openExternalRepo(target.owner, target.repo, target.tab)
+                true
+            }
+            is RepoInAppTarget.UserProfile -> {
+                userProfileViewModel.loadUser(target.username)
+                showUserProfileSheet = true
+                true
+            }
+            null -> false
+        }
+    }
 
     val blockOuterHorizontalSwipe = remember {
         object : NestedScrollConnection {
@@ -492,51 +543,6 @@ fun RepoDetailScreen(
                 )
             }
 
-            val selectTabInApp: (RepoTabId) -> Unit = { targetTab ->
-                val idx = visibleTabs.indexOf(targetTab)
-                if (idx >= 0) {
-                    pagerScope.launch { pagerState.animateScrollToPage(idx) }
-                }
-                viewModel.selectTab(targetTab)
-            }
-            val handleGitHubLink: (String) -> Boolean = { url ->
-                when (val target = parseGitHubInAppTarget(url, repo.ownerLogin, repo.name, state.activeBranch)) {
-                    is RepoInAppTarget.Tab -> {
-                        selectTabInApp(target.tab)
-                        true
-                    }
-                    RepoInAppTarget.Discussions -> {
-                        discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
-                        showDiscussionsSheet = true
-                        true
-                    }
-                    is RepoInAppTarget.CodePath -> {
-                        onOpenCodeBrowser(repo, target.branch, state.branches, target.path, target.isFile)
-                        true
-                    }
-                    is RepoInAppTarget.Commit -> {
-                        viewModel.openCommitDetail(target.sha)
-                        true
-                    }
-                    is RepoInAppTarget.Compare -> {
-                        viewModel.loadBranchesAndTags()
-                        viewModel.compareRefs(target.base, target.head)
-                        showCompareSheet = true
-                        true
-                    }
-                    is RepoInAppTarget.ExternalRepo -> {
-                        viewModel.openExternalRepo(target.owner, target.repo, target.tab)
-                        true
-                    }
-                    is RepoInAppTarget.UserProfile -> {
-                        userProfileViewModel.loadUser(target.username)
-                        showUserProfileSheet = true
-                        true
-                    }
-                    null -> false
-                }
-            }
-
             if (isActiveTabHiddenInTopBar) {
                 when (activeTab) {
                     RepoTabId.OVERVIEW -> OverviewTabContent(
@@ -604,7 +610,7 @@ fun RepoDetailScreen(
                     RepoTabId.ACTIONS -> ActionsTabContent(
                         state = state,
                         onRefresh = viewModel::loadActions,
-                        onDispatchWorkflow = viewModel::dispatchWorkflow,
+                        onDispatchWorkflow = viewModel::requestDispatchWorkflow,
                         onSelectRun = viewModel::openRunDetail,
                         onOpenSecrets = { onOpenSecrets(repo) },
                         onLoadMore = viewModel::loadMoreActions
@@ -622,7 +628,8 @@ fun RepoDetailScreen(
                         onDownloadAsset = viewModel::downloadReleaseAsset,
                         onReportError = viewModel::reportError,
                         onLinkClick = handleGitHubLink,
-                        onRefresh = viewModel::loadReleases
+                        onRefresh = viewModel::loadReleases,
+                        onLoadMore = viewModel::loadMoreReleases
                     )
                 }
             } else {
@@ -697,7 +704,7 @@ fun RepoDetailScreen(
                         RepoTabId.ACTIONS -> ActionsTabContent(
                             state = state,
                             onRefresh = viewModel::loadActions,
-                            onDispatchWorkflow = viewModel::dispatchWorkflow,
+                            onDispatchWorkflow = viewModel::requestDispatchWorkflow,
                             onSelectRun = viewModel::openRunDetail,
                             onOpenSecrets = { onOpenSecrets(repo) },
                             onLoadMore = viewModel::loadMoreActions
@@ -715,7 +722,8 @@ fun RepoDetailScreen(
                             onDownloadAsset = viewModel::downloadReleaseAsset,
                             onReportError = viewModel::reportError,
                             onLinkClick = handleGitHubLink,
-                            onRefresh = viewModel::loadReleases
+                            onRefresh = viewModel::loadReleases,
+                            onLoadMore = viewModel::loadMoreReleases
                         )
                     }
                 }
@@ -1019,6 +1027,17 @@ fun RepoDetailScreen(
         )
     }
 
+    state.dispatchingWorkflow?.let { wf ->
+        WorkflowDispatchDialog(
+            workflow = wf,
+            defaultBranch = state.activeBranch,
+            branches = state.branches,
+            inputs = state.dispatchInputs,
+            onConfirm = { ref, values -> viewModel.dispatchWorkflow(wf, ref, values) },
+            onDismiss = viewModel::dismissDispatchDialog
+        )
+    }
+
     if (state.isLoadingCommitDetail || state.selectedCommitDetail != null) {
         CommitDetailSheet(
             detail = state.selectedCommitDetail,
@@ -1032,6 +1051,8 @@ fun RepoDetailScreen(
     state.selectedIssue?.let { issue ->
         IssueDetailSheet(
             issue = issue,
+            repoWebBaseUrl = "https://github.com/${repo.ownerLogin}/${repo.name}/blob/${state.activeBranch}/",
+            onLinkClick = handleGitHubLink,
             currentUserLogin = state.currentUserLogin,
             comments = state.issueComments,
             availableLabels = state.repoLabels,
@@ -1052,6 +1073,8 @@ fun RepoDetailScreen(
     state.selectedPr?.let { pr ->
         PullRequestDetailSheet(
             pr = pr,
+            repoWebBaseUrl = "https://github.com/${repo.ownerLogin}/${repo.name}/blob/${state.activeBranch}/",
+            onLinkClick = handleGitHubLink,
             currentUserLogin = state.currentUserLogin,
             files = state.prFiles,
             comments = state.prComments,
@@ -1148,6 +1171,22 @@ fun RepoDetailScreen(
                             enabled = !state.isLoadingJobFullLog && !state.viewingJobFullLog.isNullOrBlank()
                         ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = "AI 诊断日志", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        IconButton(
+                            onClick = {
+                                val text = logLines.joinToString("\n")
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, state.viewingJobLogTitle ?: "Actions Log")
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(sendIntent, "分享/导出日志").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                }
+                            },
+                            enabled = !state.isLoadingJobFullLog && logLines.isNotEmpty()
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = "分享/导出日志")
                         }
                         IconButton(
                             onClick = { clipboard.setText(AnnotatedString(logLines.joinToString("\n"))) },
@@ -1779,9 +1818,37 @@ private fun PullRequestsTabContent(
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.pullRequests, key = { it.id }) { pr ->
                     Card(onClick = { onSelectPr(pr) }, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Spacer(modifier = Modifier.height(4.dp))
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "#${pr.number} ${pr.title}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                val (badgeLabel, badgeColor) = when {
+                                    pr.isMerged -> "Merged" to Color(0xFF8B5CF6)
+                                    pr.state == "closed" -> "Closed" to Color(0xFFEF4444)
+                                    pr.isDraft -> "Draft" to Color(0xFF64748B)
+                                    else -> "Open" to Color(0xFF16A34A)
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = badgeColor.copy(alpha = 0.14f)
+                                ) {
+                                    Text(
+                                        text = badgeLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = badgeColor,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                             Text("${pr.headBranch} → ${pr.baseBranch} • ${pr.authorLogin} • ${pr.createdAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -1808,6 +1875,8 @@ private fun PullRequestsTabContent(
 @Composable
 private fun IssueDetailSheet(
     issue: RepoIssue,
+    repoWebBaseUrl: String? = null,
+    onLinkClick: ((String) -> Boolean)? = null,
     currentUserLogin: String,
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
     availableLabels: List<String>,
@@ -1844,7 +1913,7 @@ private fun IssueDetailSheet(
         ) {
             Text("#${issue.number} ${issue.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("状态: ${issue.state} • 作者: ${issue.authorLogin}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (issue.body.isNotBlank()) MarkdownText(markdown = issue.body, modifier = Modifier.fillMaxWidth())
+            if (issue.body.isNotBlank()) MarkdownText(markdown = issue.body, repoWebBaseUrl = repoWebBaseUrl, onLinkClick = onLinkClick, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onToggleState) {
                     Text(if (issue.state == "open") "关闭 Issue" else "重新打开 Issue")
@@ -1947,6 +2016,8 @@ private fun IssueDetailSheet(
 @Composable
 private fun PullRequestDetailSheet(
     pr: RepoPullRequest,
+    repoWebBaseUrl: String? = null,
+    onLinkClick: ((String) -> Boolean)? = null,
     currentUserLogin: String,
     files: List<RepoChangedFile>,
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
@@ -1988,7 +2059,7 @@ private fun PullRequestDetailSheet(
         ) {
             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} 文件)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            if (pr.body.isNotBlank()) MarkdownText(markdown = pr.body, modifier = Modifier.fillMaxWidth())
+            if (pr.body.isNotBlank()) MarkdownText(markdown = pr.body, repoWebBaseUrl = repoWebBaseUrl, onLinkClick = onLinkClick, modifier = Modifier.fillMaxWidth())
 
             if (pr.state == "open" && !pr.isMerged) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2307,7 +2378,7 @@ private fun EnhancedCommentCard(
                     }
                 }
             }
-            MarkdownText(markdown = comment.body, modifier = Modifier.fillMaxWidth())
+            MarkdownText(markdown = comment.body, repoWebBaseUrl = repoWebBaseUrl, onLinkClick = onLinkClick, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("+1" to "👍", "heart" to "❤️", "hooray" to "🎉", "rocket" to "🚀").forEach { (key, emoji) ->
                     AssistChip(
