@@ -122,7 +122,8 @@ class ReleaseWizardViewModel @Inject constructor(
         versionName: String,
         versionCode: Int?,
         shouldBumpFile: Boolean,
-        trackActionsAndApk: Boolean
+        trackActionsAndApk: Boolean,
+        isPrerelease: Boolean = false
     ) {
         val cleanVer = versionName.trim().removePrefix("v").removePrefix("V")
         if (cleanVer.isBlank()) return
@@ -204,6 +205,20 @@ class ReleaseWizardViewModel @Inject constructor(
             appendLog("✓ 标签 $tagName 已推送，正在触发 GitHub Actions")
 
             if (!trackActionsAndApk) {
+                if (isPrerelease) {
+                    gitHubRepository.createRelease(
+                        owner = owner,
+                        repo = repo,
+                        tagName = tagName,
+                        name = tagName,
+                        body = _uiState.value.generatedReleaseNotes,
+                        isPrerelease = true
+                    ).onSuccess {
+                        appendLog("✓ 已创建预览发布 Release $tagName")
+                    }.onFailure { err ->
+                        appendLog("⚠ 创建预览发布失败：${err.message}")
+                    }
+                }
                 _uiState.update { it.copy(isRunning = false, currentStage = "标签 $tagName 已发布", finished = true) }
                 return@launch
             }
@@ -247,6 +262,38 @@ class ReleaseWizardViewModel @Inject constructor(
             delay(3_000)
             val releases = gitHubRepository.listReleases(owner, repo).getOrNull().orEmpty()
             val targetRel = releases.firstOrNull { it.tagName == tagName }
+            if (isPrerelease) {
+                if (targetRel != null) {
+                    if (!targetRel.isPrerelease) {
+                        gitHubRepository.updateRelease(
+                            owner = owner,
+                            repo = repo,
+                            releaseId = targetRel.id,
+                            tagName = tagName,
+                            name = targetRel.name.ifBlank { tagName },
+                            body = targetRel.body,
+                            isPrerelease = true
+                        ).onSuccess {
+                            appendLog("✓ 已将 Release $tagName 设为预览发布 (Pre-release)")
+                        }.onFailure { err ->
+                            appendLog("⚠ 设置预览发布失败：${err.message}")
+                        }
+                    }
+                } else {
+                    gitHubRepository.createRelease(
+                        owner = owner,
+                        repo = repo,
+                        tagName = tagName,
+                        name = tagName,
+                        body = _uiState.value.generatedReleaseNotes,
+                        isPrerelease = true
+                    ).onSuccess {
+                        appendLog("✓ 已创建预览发布 Release $tagName")
+                    }.onFailure { err ->
+                        appendLog("⚠ 创建预览发布失败：${err.message}")
+                    }
+                }
+            }
             val apkAsset = targetRel?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
             if (apkAsset != null) {
                 appendLog("✓ 已就绪：${apkAsset.name}，点击下方按钮一键下载安装")
@@ -363,6 +410,7 @@ fun ReleaseWizardSheet(
     }
     var bumpVersionFile by remember(state.detected) { mutableStateOf(state.detected != null) }
     var trackActions by remember { mutableStateOf(true) }
+    var isPrerelease by remember { mutableStateOf(false) }
 
     AppModalBottomSheet(onDismissRequest = {
         viewModel.cancelAndReset()
@@ -452,6 +500,11 @@ fun ReleaseWizardSheet(
                         Text("打标签后自动追踪 Actions 构建并准备 APK 直装", style = MaterialTheme.typography.bodySmall)
                     }
 
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = isPrerelease, onCheckedChange = { isPrerelease = it }, enabled = !state.isRunning)
+                        Text("设为预览发布 (Pre-release)", style = MaterialTheme.typography.bodySmall)
+                    }
+
                     OutlinedButton(
                         onClick = { viewModel.generateAiReleaseNotes(owner, repoName, branch, versionName) },
                         enabled = !state.isGeneratingNotes && versionName.isNotBlank(),
@@ -502,7 +555,8 @@ fun ReleaseWizardSheet(
                                 versionName = versionName,
                                 versionCode = versionCodeText.toIntOrNull(),
                                 shouldBumpFile = bumpVersionFile,
-                                trackActionsAndApk = trackActions
+                                trackActionsAndApk = trackActions,
+                                isPrerelease = isPrerelease
                             )
                         },
                         enabled = !state.isRunning && versionName.isNotBlank(),
