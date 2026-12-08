@@ -119,7 +119,9 @@ import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.ui.components.AiResultSheet
 import starx.app.gitdesk.ui.components.AiTaskViewModel
 import starx.app.gitdesk.ui.components.MdBlock
+import starx.app.gitdesk.ui.components.RepoInAppTarget
 import starx.app.gitdesk.ui.components.markdownReadmeItems
+import starx.app.gitdesk.ui.components.parseRepoInAppTarget
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.push.formatBytes
@@ -144,7 +146,7 @@ fun CodeBrowserSheet(
 
     var branchMenuExpanded by remember { mutableStateOf(false) }
     var fileMoreMenuExpanded by remember { mutableStateOf(false) }
-    var isMarkdownPreview by remember(state.openFile?.path) { mutableStateOf(false) }
+    var isMarkdownPreview by remember(state.openFile?.path) { mutableStateOf(state.preferMarkdownPreview) }
     var showGoToLineDialog by remember { mutableStateOf(false) }
     var highlightedLine by remember(state.openFile?.path) { mutableStateOf<Int?>(null) }
     val codeListState = rememberLazyListState()
@@ -810,6 +812,29 @@ fun CodeBrowserSheet(
                                         }
                                         if (targetIdx >= 0) {
                                             codeScope.launch { mdListState.animateScrollToItem(targetIdx) }
+                                        }
+                                    },
+                                    onLinkClick = { url ->
+                                        val target = parseRepoInAppTarget(url, state.owner, state.repoName, state.branch)
+                                        if (target is RepoInAppTarget.CodePath) {
+                                            if (target.branch != state.branch) {
+                                                viewModel.openRepository(
+                                                    owner = state.owner,
+                                                    repoName = state.repoName,
+                                                    branch = target.branch,
+                                                    branches = state.branches,
+                                                    initialPath = target.path,
+                                                    openAsFile = target.isFile
+                                                )
+                                            } else if (target.isFile) {
+                                                viewModel.openFilePath(target.path)
+                                            } else {
+                                                viewModel.closeOpenFile()
+                                                viewModel.loadDirectory(target.path)
+                                            }
+                                            true
+                                        } else {
+                                            false
                                         }
                                     }
                                 )

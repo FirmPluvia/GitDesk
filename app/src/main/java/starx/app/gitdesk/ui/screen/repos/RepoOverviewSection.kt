@@ -141,6 +141,8 @@ import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.ui.components.MarkdownEditorField
 import starx.app.gitdesk.ui.components.MarkdownText
 import starx.app.gitdesk.ui.components.MdBlock
+import starx.app.gitdesk.ui.components.RepoInAppTarget
+import starx.app.gitdesk.ui.components.parseRepoInAppTarget
 import starx.app.gitdesk.ui.components.markdownReadmeItems
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
 import starx.app.gitdesk.ui.i18n.LocalStrings
@@ -158,6 +160,7 @@ internal fun OverviewTabContent(
     readmeText: String?,
     isLoading: Boolean,
     onOpenCode: () -> Unit,
+    onOpenCodePath: (branch: String, path: String, openAsFile: Boolean) -> Unit = { _, _, _ -> },
     onSelectTab: (RepoTabId) -> Unit,
     onOpenCommunity: (Int) -> Unit,
     isDownloadingSourceZip: Boolean,
@@ -333,6 +336,23 @@ internal fun OverviewTabContent(
                                 scrollScope.launch {
                                     listState.animateScrollToItem(readmePrefixItems + targetIdx)
                                 }
+                            }
+                        },
+                        onLinkClick = { url ->
+                            when (val target = parseRepoInAppTarget(url, repo.ownerLogin, repo.name, activeBranch)) {
+                                is RepoInAppTarget.Tab -> {
+                                    onSelectTab(target.tab)
+                                    true
+                                }
+                                RepoInAppTarget.Discussions -> {
+                                    onOpenDiscussions()
+                                    true
+                                }
+                                is RepoInAppTarget.CodePath -> {
+                                    onOpenCodePath(target.branch, target.path, target.isFile)
+                                    true
+                                }
+                                null -> false
                             }
                         }
                     )

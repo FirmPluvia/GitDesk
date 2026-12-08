@@ -158,7 +158,7 @@ import starx.app.gitdesk.ui.screen.settings.CustomizationSheet
 @Composable
 fun RepoDetailScreen(
     onBack: () -> Unit,
-    onOpenCodeBrowser: (repo: GitHubRepo, branch: String, branches: List<RepoBranch>) -> Unit,
+    onOpenCodeBrowser: (repo: GitHubRepo, branch: String, branches: List<RepoBranch>, initialPath: String, openAsFile: Boolean) -> Unit,
     onOpenSettings: (repo: GitHubRepo) -> Unit,
     onOpenSecrets: (repo: GitHubRepo) -> Unit = {},
     viewModel: RepoDetailViewModel = hiltViewModel(),
@@ -498,7 +498,8 @@ fun RepoDetailScreen(
                         uiConfig = uiConfig,
                         readmeText = state.readmeText,
                         isLoading = state.isLoadingOverview,
-                        onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
+                        onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches, "", false) },
+                        onOpenCodePath = { targetBranch, path, openAsFile -> onOpenCodeBrowser(repo, targetBranch, state.branches, path, openAsFile) },
                         onSelectTab = { targetTab ->
                             val idx = visibleTabs.indexOf(targetTab)
                             if (idx >= 0) {
@@ -562,7 +563,7 @@ fun RepoDetailScreen(
                         onOpenCreate = { showCreateReleaseDialog = true },
                         onOpenWizard = { showReleaseWizard = true },
                         onEditRelease = { editingRelease = it },
-                        onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches) },
+                        onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches, "", false) },
                         onUploadAsset = viewModel::uploadReleaseAsset,
                         onDeleteAsset = viewModel::deleteReleaseAsset,
                         onDownloadAsset = viewModel::downloadReleaseAsset,
@@ -582,7 +583,8 @@ fun RepoDetailScreen(
                             uiConfig = uiConfig,
                             readmeText = state.readmeText,
                             isLoading = state.isLoadingOverview,
-                            onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches) },
+                            onOpenCode = { onOpenCodeBrowser(repo, state.activeBranch, state.branches, "", false) },
+                        onOpenCodePath = { targetBranch, path, openAsFile -> onOpenCodeBrowser(repo, targetBranch, state.branches, path, openAsFile) },
                             onSelectTab = { targetTab ->
                             val idx = visibleTabs.indexOf(targetTab)
                             if (idx >= 0) {
@@ -646,7 +648,7 @@ fun RepoDetailScreen(
                             onOpenCreate = { showCreateReleaseDialog = true },
                             onOpenWizard = { showReleaseWizard = true },
                             onEditRelease = { editingRelease = it },
-                            onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches) },
+                            onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches, "", false) },
                             onUploadAsset = viewModel::uploadReleaseAsset,
                             onDeleteAsset = viewModel::deleteReleaseAsset,
                             onDownloadAsset = viewModel::downloadReleaseAsset,

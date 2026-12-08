@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.repos.CodeHighlighter
 import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
@@ -131,7 +132,8 @@ fun MarkdownText(
     modifier: Modifier = Modifier,
     rawBaseUrl: String? = null,
     repoWebBaseUrl: String? = null,
-    onAnchorClick: ((String) -> Unit)? = null
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null
 ) {
     val (blocks, isParsing) = rememberParsedMarkdown(markdown, rawBaseUrl, repoWebBaseUrl)
     if (isParsing) {
@@ -146,8 +148,19 @@ fun MarkdownText(
     ) {
         blocks.forEach { block ->
             when (block) {
-                is MdBlock.Table -> MarkdownTable(block = block, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
-                else -> MarkdownSimpleBlock(block = block, rawBaseUrl = rawBaseUrl, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
+                is MdBlock.Table -> MarkdownTable(
+                    block = block,
+                    repoWebBaseUrl = repoWebBaseUrl,
+                    onAnchorClick = onAnchorClick,
+                    onLinkClick = onLinkClick
+                )
+                else -> MarkdownSimpleBlock(
+                    block = block,
+                    rawBaseUrl = rawBaseUrl,
+                    repoWebBaseUrl = repoWebBaseUrl,
+                    onAnchorClick = onAnchorClick,
+                    onLinkClick = onLinkClick
+                )
             }
         }
     }
@@ -157,18 +170,32 @@ fun LazyListScope.markdownReadmeItems(
     blocks: List<MdBlock>,
     rawBaseUrl: String? = null,
     repoWebBaseUrl: String? = null,
-    onAnchorClick: ((String) -> Unit)? = null
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null
 ) {
     blocks.forEachIndexed { blockIdx, block ->
         when (block) {
             is MdBlock.Table -> {
                 item(key = "tbl_$blockIdx") {
-                    MarkdownTable(block = block, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
+                    MarkdownTable(
+                        block = block,
+                        repoWebBaseUrl = repoWebBaseUrl,
+                        onAnchorClick = onAnchorClick,
+                        onLinkClick = onLinkClick,
+                        onLinkClick = onLinkClick
+                    )
                 }
             }
             else -> {
                 item(key = "blk_$blockIdx") {
-                    MarkdownSimpleBlock(block = block, rawBaseUrl = rawBaseUrl, repoWebBaseUrl = repoWebBaseUrl, onAnchorClick = onAnchorClick)
+                    MarkdownSimpleBlock(
+                        block = block,
+                        rawBaseUrl = rawBaseUrl,
+                        repoWebBaseUrl = repoWebBaseUrl,
+                        onAnchorClick = onAnchorClick,
+                        onLinkClick = onLinkClick,
+                        onLinkClick = onLinkClick
+                    )
                 }
             }
         }
@@ -181,9 +208,22 @@ private fun rememberInlineAnnotated(
     primaryColor: Color,
     codeBg: Color,
     repoWebBaseUrl: String?,
-    onAnchorClick: ((String) -> Unit)? = null
-): AnnotatedString = remember(text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick) {
-    parseInline(text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick)
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null
+): AnnotatedString {
+    val context = LocalContext.current
+    return remember(text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick, context) {
+        parseInline(
+            text = text,
+            linkColor = primaryColor,
+            codeBg = codeBg,
+            repoWebBaseUrl = repoWebBaseUrl,
+            onAnchorClick = onAnchorClick,
+            onLinkClick = onLinkClick,
+            onLinkClick = onLinkClick,
+            onExternalFallback = { url -> openExternalUrl(context, url) }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -192,7 +232,8 @@ private fun MarkdownSimpleBlock(
     block: MdBlock,
     rawBaseUrl: String?,
     repoWebBaseUrl: String?,
-    onAnchorClick: ((String) -> Unit)? = null
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -212,7 +253,7 @@ private fun MarkdownSimpleBlock(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                     style = style,
                     fontWeight = FontWeight.Bold,
                     textAlign = if (block.centered) TextAlign.Center else TextAlign.Start,
@@ -234,7 +275,11 @@ private fun MarkdownSimpleBlock(
             ) {
                 block.items.forEach { badge ->
                     val clickMod = if (!badge.linkUrl.isNullOrBlank()) {
-                        Modifier.clickable { openExternalUrl(context, badge.linkUrl) }
+                        Modifier.clickable {
+                            if (onLinkClick?.invoke(badge.linkUrl) != true) {
+                                openExternalUrl(context, badge.linkUrl)
+                            }
+                        }
                     } else Modifier
                     val isLikelySvg = remember(badge.url) {
                         val u = badge.url.lowercase()
@@ -264,7 +309,11 @@ private fun MarkdownSimpleBlock(
         is MdBlock.Image -> {
             var showFullPreview by remember(block.url) { mutableStateOf(false) }
             val clickableMod = if (!block.linkUrl.isNullOrBlank()) {
-                Modifier.clickable { openExternalUrl(context, block.linkUrl) }
+                Modifier.clickable {
+                    if (onLinkClick?.invoke(block.linkUrl) != true) {
+                        openExternalUrl(context, block.linkUrl)
+                    }
+                }
             } else {
                 Modifier.clickable { showFullPreview = true }
             }
@@ -377,7 +426,7 @@ private fun MarkdownSimpleBlock(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = rememberInlineAnnotated(block.summary.ifBlank { "详情" }, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                        text = rememberInlineAnnotated(block.summary.ifBlank { "详情" }, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
@@ -396,6 +445,8 @@ private fun MarkdownSimpleBlock(
                         rawBaseUrl = rawBaseUrl,
                         repoWebBaseUrl = repoWebBaseUrl,
                         onAnchorClick = onAnchorClick,
+                        onLinkClick = onLinkClick,
+                        onLinkClick = onLinkClick,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(12.dp)
@@ -420,7 +471,7 @@ private fun MarkdownSimpleBlock(
                         .size(16.dp)
                 )
                 Text(
-                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = if (block.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         textDecoration = if (block.checked) TextDecoration.LineThrough else TextDecoration.None,
@@ -448,7 +499,7 @@ private fun MarkdownSimpleBlock(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 19.sp
@@ -471,7 +522,7 @@ private fun MarkdownSimpleBlock(
                     color = primaryColor
                 )
                 Text(
-                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                    text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 20.sp
@@ -482,7 +533,7 @@ private fun MarkdownSimpleBlock(
         }
         is MdBlock.Paragraph -> {
             Text(
-                text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     lineHeight = 21.sp
@@ -579,7 +630,8 @@ private fun FullScreenImagePreviewSheet(
 private fun MarkdownTable(
     block: MdBlock.Table,
     repoWebBaseUrl: String?,
-    onAnchorClick: ((String) -> Unit)? = null
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null
 ) {
     val totalRows = block.rows.size
     var visibleCount by remember(block.tableId, totalRows) {
@@ -633,7 +685,8 @@ private fun MarkdownTable(
                         primaryColor = primaryColor,
                         codeBg = codeBg,
                         repoWebBaseUrl = repoWebBaseUrl,
-                        onAnchorClick = onAnchorClick
+                        onAnchorClick = onAnchorClick,
+                        onLinkClick = onLinkClick
                     )
 
                     val limit = visibleCount.coerceAtMost(totalRows)
@@ -720,6 +773,7 @@ private fun MarkdownTable(
             block = block,
             repoWebBaseUrl = repoWebBaseUrl,
             onAnchorClick = onAnchorClick,
+            onLinkClick = onLinkClick,
             onDismiss = { showFullScreen = false }
         )
     }
@@ -734,7 +788,8 @@ private fun MarkdownTableHeaderRow(
     primaryColor: Color,
     codeBg: Color,
     repoWebBaseUrl: String?,
-    onAnchorClick: ((String) -> Unit)? = null
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null
 ) {
     Row(
         modifier = Modifier
@@ -758,7 +813,7 @@ private fun MarkdownTableHeaderRow(
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = rememberInlineAnnotated(headerText, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                    text = rememberInlineAnnotated(headerText, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -777,7 +832,8 @@ private fun MarkdownTableDataRow(
     primaryColor: Color,
     codeBg: Color,
     repoWebBaseUrl: String?,
-    onAnchorClick: ((String) -> Unit)? = null
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null
 ) {
     Row(
         modifier = Modifier
@@ -801,7 +857,7 @@ private fun MarkdownTableDataRow(
                     .padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = rememberInlineAnnotated(cellText, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                    text = rememberInlineAnnotated(cellText, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                     style = MaterialTheme.typography.bodySmall,
                     lineHeight = 18.sp
                 )
@@ -816,6 +872,7 @@ private fun FullScreenTableSheet(
     block: MdBlock.Table,
     repoWebBaseUrl: String?,
     onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null,
     onDismiss: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -932,7 +989,7 @@ private fun FullScreenTableSheet(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.weight(1f)
@@ -955,7 +1012,7 @@ private fun FullScreenTableSheet(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
+                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 lineHeight = 18.sp,
                                                 modifier = Modifier.weight(1f)
@@ -990,7 +1047,8 @@ private fun FullScreenTableSheet(
                                     primaryColor = primaryColor,
                                     codeBg = codeBg,
                                     repoWebBaseUrl = repoWebBaseUrl,
-                                    onAnchorClick = onAnchorClick
+                                    onAnchorClick = onAnchorClick,
+                                    onLinkClick = onLinkClick
                                 )
                                 for (rowIdx in 0 until displayLimit) {
                                     HorizontalDivider(
@@ -1006,7 +1064,8 @@ private fun FullScreenTableSheet(
                                         primaryColor = primaryColor,
                                         codeBg = codeBg,
                                         repoWebBaseUrl = repoWebBaseUrl,
-                                        onAnchorClick = onAnchorClick
+                                        onAnchorClick = onAnchorClick,
+                                        onLinkClick = onLinkClick
                                     )
                                 }
                             }
@@ -1760,12 +1819,33 @@ private val inlineRegex = Regex(
     """(\[!\[[^\]]*\]\($BALANCED_URL_PATTERN\)\]\($BALANCED_URL_PATTERN\)|!?\[[^\]]*\]\($BALANCED_URL_PATTERN(?:\s+"[^"]*")?\)|`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*|https?://[^\s<>]+)"""
 )
 
+private fun AnnotatedString.Builder.pushResolvedLink(
+    url: String,
+    linkStyles: TextLinkStyles,
+    onLinkClick: ((String) -> Boolean)?,
+    onExternalFallback: ((String) -> Unit)?
+) {
+    if (onLinkClick != null) {
+        pushLink(
+            LinkAnnotation.Clickable(tag = url, styles = linkStyles) {
+                if (!onLinkClick(url)) {
+                    onExternalFallback?.invoke(url)
+                }
+            }
+        )
+    } else {
+        pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
+    }
+}
+
 private fun AnnotatedString.Builder.appendInlineMarkdown(
     text: String,
     linkStyles: TextLinkStyles,
     codeBg: Color,
     repoWebBaseUrl: String?,
-    onAnchorClick: ((String) -> Unit)?
+    onAnchorClick: ((String) -> Unit)?,
+    onLinkClick: ((String) -> Boolean)?,
+    onExternalFallback: ((String) -> Unit)?
 ) {
     var cursor = 0
     for (match in inlineRegex.findAll(text)) {
@@ -1778,7 +1858,7 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(
                 val alt = token.substringAfter("[![").substringBefore("]").ifBlank { "Badge" }
                 val rawLink = token.substringAfterLast("](").substringBeforeLast(")")
                 val url = resolveLinkUrl(rawLink, repoWebBaseUrl)
-                pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
+                pushResolvedLink(url, linkStyles, onLinkClick, onExternalFallback)
                 append(alt)
                 pop()
             }
@@ -1799,17 +1879,17 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(
                             onAnchorClick(decodedSlug)
                         }
                     )
-                    appendInlineMarkdown(label, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                    appendInlineMarkdown(label, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick, onExternalFallback)
                     pop()
                 } else {
                     val url = resolveLinkUrl(rawUrl, repoWebBaseUrl)
-                    pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
-                    appendInlineMarkdown(label, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                    pushResolvedLink(url, linkStyles, onLinkClick, onExternalFallback)
+                    appendInlineMarkdown(label, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick, onExternalFallback)
                     pop()
                 }
             }
             token.startsWith("http://") || token.startsWith("https://") -> {
-                pushLink(LinkAnnotation.Url(url = token, styles = linkStyles))
+                pushResolvedLink(token, linkStyles, onLinkClick, onExternalFallback)
                 append(token)
                 pop()
             }
@@ -1826,19 +1906,19 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(
             token.startsWith("**") -> {
                 val inner = token.removeSurrounding("**")
                 pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick, onExternalFallback)
                 pop()
             }
             token.startsWith("~~") -> {
                 val inner = token.removeSurrounding("~~")
                 pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
-                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick, onExternalFallback)
                 pop()
             }
             token.startsWith("*") -> {
                 val inner = token.removeSurrounding("*")
                 pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
-                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick, onExternalFallback)
                 pop()
             }
         }
@@ -1854,7 +1934,9 @@ private fun parseInline(
     linkColor: Color,
     codeBg: Color,
     repoWebBaseUrl: String?,
-    onAnchorClick: ((String) -> Unit)? = null
+    onAnchorClick: ((String) -> Unit)? = null,
+    onLinkClick: ((String) -> Boolean)? = null,
+    onExternalFallback: ((String) -> Unit)? = null
 ): AnnotatedString {
     val normalized = htmlAnchorRegex.replace(text) { m ->
         val href = m.groupValues[1]
@@ -1867,6 +1949,52 @@ private fun parseInline(
     )
 
     return buildAnnotatedString {
-        appendInlineMarkdown(cleanText, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+        appendInlineMarkdown(cleanText, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick, onLinkClick, onExternalFallback)
+    }
+}
+
+sealed interface RepoInAppTarget {
+    data class Tab(val tab: RepoTabId) : RepoInAppTarget
+    data object Discussions : RepoInAppTarget
+    data class CodePath(val branch: String, val path: String, val isFile: Boolean) : RepoInAppTarget
+}
+
+fun parseRepoInAppTarget(
+    url: String,
+    owner: String,
+    repoName: String,
+    activeBranch: String
+): RepoInAppTarget? {
+    val parsed = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return null
+    val host = parsed.host?.lowercase() ?: return null
+    if (host != "github.com" && host != "www.github.com") return null
+    val rawPath = parsed.path?.trimStart('/') ?: return null
+    val segments = rawPath.split('/').filter { it.isNotEmpty() }
+    if (segments.size < 2) return null
+    if (!segments[0].equals(owner, ignoreCase = true) || !segments[1].equals(repoName, ignoreCase = true)) {
+        return null
+    }
+    val rest = segments.drop(2)
+    if (rest.isEmpty()) return RepoInAppTarget.Tab(RepoTabId.OVERVIEW)
+    return when (rest[0].lowercase()) {
+        "releases" -> RepoInAppTarget.Tab(RepoTabId.RELEASES)
+        "actions" -> RepoInAppTarget.Tab(RepoTabId.ACTIONS)
+        "issues" -> RepoInAppTarget.Tab(RepoTabId.ISSUES)
+        "pulls" -> RepoInAppTarget.Tab(RepoTabId.PULL_REQUESTS)
+        "commits" -> RepoInAppTarget.Tab(RepoTabId.COMMITS)
+        "discussions" -> RepoInAppTarget.Discussions
+        "blob", "tree" -> {
+            val isFile = rest[0].equals("blob", ignoreCase = true)
+            if (rest.size < 2) return RepoInAppTarget.CodePath(activeBranch, "", false)
+            val afterRefType = rest.drop(1).joinToString("/")
+            val (branch, path) = if (afterRefType == activeBranch || afterRefType.startsWith("$activeBranch/")) {
+                activeBranch to afterRefType.removePrefix(activeBranch).removePrefix("/")
+            } else {
+                rest[1] to rest.drop(2).joinToString("/")
+            }
+            val decodedPath = runCatching { java.net.URLDecoder.decode(path, "UTF-8") }.getOrDefault(path)
+            RepoInAppTarget.CodePath(branch = branch, path = decodedPath, isFile = isFile && decodedPath.isNotEmpty())
+        }
+        else -> null
     }
 }

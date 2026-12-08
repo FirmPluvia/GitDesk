@@ -36,6 +36,7 @@ data class CodeBrowserUiState(
     val isLoadingTree: Boolean = false,
     // File viewer & editor
     val openFile: RepoFileContent? = null,
+    val preferMarkdownPreview: Boolean = false,
     val editedContent: String = "",
     val undoStack: List<String> = emptyList(),
     val redoStack: List<String> = emptyList(),
@@ -94,12 +95,17 @@ class CodeBrowserViewModel @Inject constructor(
         openAsFile: Boolean = false
     ) {
         val dirPath = if (openAsFile) initialPath.substringBeforeLast('/', "") else initialPath
+        val isMdTarget = openAsFile && (
+            initialPath.endsWith(".md", ignoreCase = true) ||
+                initialPath.endsWith(".markdown", ignoreCase = true)
+            )
         _uiState.value = CodeBrowserUiState(
             owner = owner,
             repoName = repoName,
             branch = branch,
             branches = branches,
-            currentPath = dirPath
+            currentPath = dirPath,
+            preferMarkdownPreview = isMdTarget
         )
         loadDirectory(dirPath)
         if (openAsFile && initialPath.isNotBlank()) {

@@ -320,12 +320,14 @@ fun ReposScreen(
                 if (activeRepoDetail != null) {
                     RepoDetailScreen(
                         onBack = { activeRepoDetail = null },
-                        onOpenCodeBrowser = { repo, branch, branches ->
+                        onOpenCodeBrowser = { repo, branch, branches, initialPath, openAsFile ->
                             codeBrowserViewModel.openRepository(
                                 owner = repo.ownerLogin,
                                 repoName = repo.name,
                                 branch = branch,
-                                branches = branches
+                                branches = branches,
+                                initialPath = initialPath,
+                                openAsFile = openAsFile
                             )
                             showCodeBrowser = true
                         },
@@ -355,12 +357,14 @@ fun ReposScreen(
             if (activeRepoDetail != null) {
                 RepoDetailScreen(
                     onBack = { activeRepoDetail = null },
-                    onOpenCodeBrowser = { repo, branch, branches ->
+                    onOpenCodeBrowser = { repo, branch, branches, initialPath, openAsFile ->
                         codeBrowserViewModel.openRepository(
                             owner = repo.ownerLogin,
                             repoName = repo.name,
                             branch = branch,
-                            branches = branches
+                            branches = branches,
+                            initialPath = initialPath,
+                            openAsFile = openAsFile
                         )
                         showCodeBrowser = true
                     },

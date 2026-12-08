@@ -488,8 +488,8 @@ fun GitDeskRoot(
                 deepLinkOverlays.clear()
                 rootViewModel.closeDeepLinkRepo()
             },
-            onOpenCodeBrowser = { repo, branch, branches ->
-                deepLinkCodeVm.openRepository(repo.ownerLogin, repo.name, branch, branches)
+            onOpenCodeBrowser = { repo, branch, branches, initialPath, openAsFile ->
+                deepLinkCodeVm.openRepository(repo.ownerLogin, repo.name, branch, branches, initialPath, openAsFile)
                 deepLinkOverlays.push(DeepLinkOverlay.CODE)
             },
             onOpenSettings = { repo ->

@@ -4,7 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
+import starx.app.gitdesk.domain.model.RepoTabId
 
 class MarkdownParserTest {
 
@@ -135,5 +137,35 @@ class MarkdownParserTest {
         assertEquals(5, graph!!.layers.size)
         assertEquals(3, graph.layers[4].size)
         assertEquals("GitHub REST & GraphQL API", graph.layers[4][0].first)
+    }
+
+    @Test
+    fun `parseRepoInAppTarget resolves in-repo links and ignores external urls`() {
+        assertEquals(
+            RepoInAppTarget.CodePath("main", "CHANGELOG.md", isFile = true),
+            parseRepoInAppTarget("https://github.com/FirmPluvia/GitDesk/blob/main/CHANGELOG.md", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.CodePath("main", "app/src", isFile = false),
+            parseRepoInAppTarget("https://github.com/firmpluvia/gitdesk/tree/main/app/src", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.Tab(RepoTabId.RELEASES),
+            parseRepoInAppTarget("https://github.com/FirmPluvia/GitDesk/releases/latest", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.Tab(RepoTabId.ACTIONS),
+            parseRepoInAppTarget("https://github.com/FirmPluvia/GitDesk/actions/workflows/build-apk.yml", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.Tab(RepoTabId.ISSUES),
+            parseRepoInAppTarget("https://github.com/FirmPluvia/GitDesk/issues", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.Discussions,
+            parseRepoInAppTarget("https://github.com/FirmPluvia/GitDesk/discussions", "FirmPluvia", "GitDesk", "main")
+        )
+        assertNull(parseRepoInAppTarget("https://kotlinlang.org/", "FirmPluvia", "GitDesk", "main"))
+        assertNull(parseRepoInAppTarget("https://github.com/other/repo/releases", "FirmPluvia", "GitDesk", "main"))
     }
 }

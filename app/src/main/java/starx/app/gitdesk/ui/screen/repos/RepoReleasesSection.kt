@@ -192,22 +192,24 @@ internal fun ReleasesTabContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
-                    onClick = onOpenWizard,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("一键发版", style = MaterialTheme.typography.labelMedium)
-                }
-                OutlinedButton(
-                    onClick = onOpenCreate,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(LocalStrings.current["repo.new_release"], style = MaterialTheme.typography.labelMedium)
+            if (state.isOwner) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = onOpenWizard,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("一键发版", style = MaterialTheme.typography.labelMedium)
+                    }
+                    OutlinedButton(
+                        onClick = onOpenCreate,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(LocalStrings.current["repo.new_release"], style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -233,25 +235,27 @@ internal fun ReleasesTabContent(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(
-                                    onClick = {
-                                        pendingUploadReleaseId = rel.id
-                                        assetPicker.launch(arrayOf("*/*"))
-                                    },
-                                    enabled = state.uploadingReleaseId == null,
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    if (state.uploadingReleaseId == rel.id) {
-                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    } else {
-                                        Icon(Icons.Default.Upload, contentDescription = "上传附件", modifier = Modifier.size(18.dp))
+                                if (state.isOwner) {
+                                    IconButton(
+                                        onClick = {
+                                            pendingUploadReleaseId = rel.id
+                                            assetPicker.launch(arrayOf("*/*"))
+                                        },
+                                        enabled = state.uploadingReleaseId == null,
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        if (state.uploadingReleaseId == rel.id) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(Icons.Default.Upload, contentDescription = "上传附件", modifier = Modifier.size(18.dp))
+                                        }
                                     }
-                                }
-                                IconButton(
-                                    onClick = { onEditRelease(rel) },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(Icons.Default.Edit, contentDescription = "编辑 Release", modifier = Modifier.size(18.dp))
+                                    IconButton(
+                                        onClick = { onEditRelease(rel) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = "编辑 Release", modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                             Row(
@@ -312,12 +316,19 @@ internal fun ReleasesTabContent(
                             rel.assets.forEach { asset ->
                                 val isApk = asset.name.endsWith(".apk", ignoreCase = true)
                                 val isDownloading = state.downloadingAssetId == asset.id
+                                val actionLabel = when {
+                                    isDownloading -> "下载中…"
+                                    !isApk -> "下载附件"
+                                    uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL -> "下载并安装 APK"
+                                    uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_ONLY -> "下载 APK"
+                                    else -> "浏览器下载"
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    OutlinedButton(
+                                    Surface(
                                         onClick = {
                                             onDownloadAsset(
                                                 asset,
@@ -340,36 +351,62 @@ internal fun ReleasesTabContent(
                                             )
                                         },
                                         enabled = state.downloadingAssetId == null,
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        if (isDownloading) {
-                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                        } else {
-                                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            if (isDownloading) {
+                                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.Download,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = asset.name,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "$actionLabel · ${formatBytes(asset.sizeBytes)}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (isDownloading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        val actionPrefix = when {
-                                            !isApk -> "下载 "
-                                            uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL -> "安装 "
-                                            uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_ONLY -> "下载 "
-                                            else -> "浏览器下载 "
-                                        }
-                                        Text(
-                                            text = if (isDownloading) "下载中…" else "$actionPrefix${asset.name} (${formatBytes(asset.sizeBytes)})",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
                                     }
-                                    IconButton(
-                                        onClick = { deletingAsset = asset },
-                                        modifier = Modifier.size(34.dp)
-                                    ) {
-                                        Icon(
-                                            Icons.Default.DeleteOutline,
-                                            contentDescription = "删除附件",
-                                            tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(18.dp)
-                                        )
+                                    if (state.isOwner) {
+                                        IconButton(
+                                            onClick = { deletingAsset = asset },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.DeleteOutline,
+                                                contentDescription = "删除附件",
+                                                tint = MaterialTheme.colorScheme.error,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
