@@ -1,9 +1,9 @@
-# GitDesk 更新日志 (v1.0.0 – v2.9.0)
+# GitDesk 更新日志 (v1.0.0 – v2.9.4)
 
 - **项目仓库**：[FirmPluvia/GitDesk](https://github.com/FirmPluvia/GitDesk)
 - **应用定位**：原生 Android GitHub 全量移动工作台（Kotlin + Jetpack Compose + Material 3 / Miuix）
 - **应用包名**：`starx.app.gitdesk`
-- **更新跨度**：v1.0.0（GitDrop 初期）至 v2.9.0（截至 2026-12-06）
+- **更新跨度**：v1.0.0（GitDrop 初期）至 v2.9.4（截至 2026-12-08）
 
 ---
 
@@ -11,7 +11,11 @@
 
 | 版本 | versionCode | 关键提交 | 核心里程碑 |
 | --- | --- | --- | --- |
-| [v2.9.0](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.9.0) | 27 | 待发布 | 首页仓库顶栏图标与标题视觉对齐、重写中英双语 `README.md`、完整 `CHANGELOG.md` 归档入库（汇总 v2.8.1–v2.9.0 全部里程碑） |
+| [v2.9.4](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.9.4) | 29+ | `a9b7197` | 组织/协作者权限精细化、Actions `workflow_dispatch` 动态表单与日志分享、Releases 分页/Tag 定位、PR 状态徽章、全分页顶栏视觉对齐、仓库选择器全量分页、ARM ABI 瘦身、一键发版自动打 Tag 开关与 `#12` 短引用跳转 |
+| [v2.9.3](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.9.3) | 30 | `5c3a28b` | 一键发版支持「设为预览发布 (Pre-release)」复选框、删除仓库仅需输入不区分大小写仓库名 |
+| [v2.9.2](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.9.2) | 29 | `77df8af` | 讨论区完整工作流（新建/分类/搜索/分页/楼中楼/采纳答案/开关）、Release 卡片删除与同步删 Tag、Actions 运行记录分页/分类与全部工作流二级页、各分页独立最右侧刷新且切换不重刷 |
+| [v2.9.1](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.9.1) | 28 | `c90d5e0` | README 居中区块/徽章/嵌套链接/表格/Mermaid 全面渲染优化、README/Release 应用内跳转、Release 权限隔离与长文件名双行下载按钮 |
+| [v2.9.0](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.9.0) | 27 | `cd8fcb8` | 首页仓库顶栏图标与标题视觉对齐、重写中英双语 `README.md`、完整 `CHANGELOG.md` 归档入库（汇总 v2.8.1–v2.9.0 全部里程碑） |
 | [v2.8.9](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.8.9) | 26 | `29502a5` | 修复 Android 15–17 全屏 Dialog 底部输入框截断、个人工作台聚合与动态流、Markdown 工具栏升级、分支合并、AI 多模型预设与一键起草 Issue/PR |
 | [v2.8.8](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.8.8) | 25 | `046a5b3` | 问 AI 页面重构为标准 `Scaffold` 底栏布局并补齐 `ModalBottomSheet` 导航栏安全区适配 |
 | [v2.8.7](https://github.com/FirmPluvia/GitDesk/releases/tag/v2.8.7) | 24 | `f7610a8` | Android 14–17 全栈应用内预测性返回动画、Ask Repo 多文件源码上下文、代码阅读器 AI 解读、GitHub 热门趋势、草稿自动保存、App Shortcuts 与原生 Keystore AES-256-GCM 零警告存储 |
@@ -34,7 +38,38 @@
 
 ---
 
-## v2.9.0（`versionCode = 27`）
+## v2.9.4（提交 `d586b07` – `a9b7197`）
+
+- **权限判定精细化**：解析仓库与详情接口返回的 `permissions`（`admin` / `maintain` / `push`），支持拥有写权限的组织或协作仓库正常管理 Release 与 Secrets。
+- **Actions 与 Releases 增强**：支持 `workflow_dispatch` 动态 `inputs` 参数表单（`string` / `boolean` / `choice` + 分支选择）、Actions 全文日志分享导出、4 等宽状态分类同屏展示、Releases 分页加载更多与 `/releases/tag/v*` 跳转定位高亮。
+- **PR、Markdown 与代码浏览器补全**：PR 列表卡片新增 `Merged` / `Closed` / `Draft` / `Open` 状态徽章；Issue/PR 正文与评论支持 `#12` 短引用与跨仓库/Commit/Compare 应用内跳转；代码浏览器目录支持新建文件夹（自动创建 `.gitkeep`）。
+- **一键发版向导与包体积优化**：新增默认开启的「自动创建并推送 Tag」首项复选框、复选框左对齐优化与 AI Release Notes 自动回写；推送及批量 Secrets 仓库选择器支持全量分页；`app/build.gradle.kts` 过滤冗余 `x86` / `x86_64` ABI 减小安装包体积。
+
+---
+
+## v2.9.3（`versionCode = 30`，提交 `5c3a28b`）
+
+- **一键发版向导增强**：新增「设为预览发布 (Pre-release)」复选框，自动将新建或 CI 生成的 Release 标记为预览版。
+- **删除仓库体验优化**：确认删除仓库时仅需输入仓库名（无需 `用户名/` 前缀）且不区分大小写。
+
+---
+
+## v2.9.2（`versionCode = 29`，提交 `77df8af`）
+
+- **讨论区（Discussions）完整闭环**：支持发起新讨论、分类筛选栏与搜索、分页加载、楼中楼回复、采纳/取消采纳最佳答案以及关闭/重开讨论。
+- **Release 与 Actions 管理体验**：Release 卡片编辑右侧新增删除按钮并支持「同时删除 Tag」复选框；Actions 运行记录支持分页「加载更多」、状态分类筛选，工作流默认展示最多 3 个并提供「查看全部工作流」二级面板。
+- **分页刷新策略优化**：`Commits`、`Issues`、`Pull Requests`、`Actions`、`Releases` 顶栏最右侧统一提供刷新按钮，默认切换分页保留缓存不再自动重复请求。
+
+---
+
+## v2.9.1（`versionCode = 28`，提交 `c90d5e0`）
+
+- **Markdown / README 渲染升级**：支持 `<div align="center">` 居中区块、含括号与 `flat-square` 样式的 Shields.io 徽章对比度自适应、加粗与链接嵌套、多级列表缩进、2 列表格自适应铺满容器以及 Mermaid 多分支 `FlowRow` 排版。
+- **应用内跳转与 Release 权限/下载优化**：支持从 README 与 Release 正文直接跳转仓库内分支/文件、标签页与讨论区；非仓库所有者隐藏 Release 管理与删除按钮；Release 附件下载按钮重构为双行卡片避免长文件名截断。
+
+---
+
+## v2.9.0（`versionCode = 27`，提交 `cd8fcb8`）
 
 - **首页仓库顶栏视觉对齐优化**：`ReposScreen` 顶栏左侧标题固定单行省略（`titleLarge`），右侧 5 个操作按钮（工作台、通知角标、组织、新建、刷新）统一为 `40.dp` 触控区与 `22.dp` 图标尺寸并垂直居中对齐。
 - **文档体系全面升级**：
