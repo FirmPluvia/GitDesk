@@ -113,7 +113,7 @@ internal fun parseWorkflowDispatchInputs(yaml: String): List<WorkflowDispatchInp
         if (currentInputName == null || indent <= currentInputIndent) {
             flushCurrent()
             if (trimmed.endsWith(":") && !trimmed.startsWith("-")) {
-                currentInputName = trimmed.removeSuffix(":").trim().trim('"', ''')
+                currentInputName = trimmed.removeSuffix(":").trim().trim('\"', '\'')
                 currentInputIndent = indent
             }
             continue
@@ -121,7 +121,7 @@ internal fun parseWorkflowDispatchInputs(yaml: String): List<WorkflowDispatchInp
 
         if (inOptions) {
             if (indent > optionsIndent && trimmed.startsWith("-")) {
-                val opt = trimmed.removePrefix("-").trim().trim('"', ''')
+                val opt = trimmed.removePrefix("-").trim().trim('\"', '\'')
                 if (opt.isNotEmpty()) options.add(opt)
                 continue
             } else {
@@ -130,7 +130,7 @@ internal fun parseWorkflowDispatchInputs(yaml: String): List<WorkflowDispatchInp
         }
 
         val key = trimmed.substringBefore(":").trim()
-        val value = trimmed.substringAfter(":", "").trim().trim('"', ''')
+        val value = trimmed.substringAfter(":", "").trim().trim('\"', '\'')
         when (key) {
             "description" -> desc = value
             "required" -> required = value.equals("true", ignoreCase = true)
@@ -141,7 +141,7 @@ internal fun parseWorkflowDispatchInputs(yaml: String): List<WorkflowDispatchInp
                 optionsIndent = indent
                 if (value.startsWith("[") && value.endsWith("]")) {
                     value.removeSurrounding("[", "]").split(",")
-                        .map { it.trim().trim('"', ''') }
+                        .map { it.trim().trim('\"', '\'') }
                         .filter { it.isNotEmpty() }
                         .forEach { options.add(it) }
                     inOptions = false
