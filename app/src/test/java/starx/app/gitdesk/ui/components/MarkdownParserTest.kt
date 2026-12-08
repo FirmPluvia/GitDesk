@@ -2,6 +2,7 @@ package starx.app.gitdesk.ui.components
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,9 +16,10 @@ class MarkdownParserTest {
     }
 
     @Test
-    fun `parseBlocks merges consecutive badges into BadgeRow`() {
+    fun `parseBlocks merges consecutive badges including urls with parentheses into BadgeRow`() {
         val md = """
             [![Build](https://img.shields.io/badge/build-passing-green)](https://example.com/1)
+            [![Android](https://img.shields.io/badge/Android-8.0%2B%20(API%2026–35%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/FirmPluvia/GitDesk/releases)
             [![License](https://img.shields.io/badge/license-MIT-blue)](https://example.com/2)
             
             Normal paragraph
@@ -26,10 +28,48 @@ class MarkdownParserTest {
         val blocks = parseBlocks(md, null, "https://github.com/a/b/blob/main/")
         assertEquals(2, blocks.size)
         val badgeRow = blocks[0] as MdBlock.BadgeRow
-        assertEquals(2, badgeRow.items.size)
+        assertEquals(3, badgeRow.items.size)
         assertEquals("Build", badgeRow.items[0].alt)
-        assertEquals("License", badgeRow.items[1].alt)
+        assertEquals("Android", badgeRow.items[1].alt)
+        assertTrue(badgeRow.items[1].url.contains("(API%2026–35%2B)"))
+        assertEquals("License", badgeRow.items[2].alt)
         assertTrue(blocks[1] is MdBlock.Paragraph)
+    }
+
+    @Test
+    fun `parseBlocks respects div align center and nested lists`() {
+        val md = """
+            <div align="center">
+
+            # GitDesk
+
+            **更好的 GitHub 安卓客户端**
+
+            [![Release](https://img.shields.io/github/v/release/FirmPluvia/GitDesk)](https://github.com/FirmPluvia/GitDesk/releases/latest)
+
+            </div>
+
+            - Top item
+              - Nested item
+                - Deep item
+        """.trimIndent()
+
+        val blocks = parseBlocks(md, null, "https://github.com/FirmPluvia/GitDesk/blob/main/")
+        val heading = blocks[0] as MdBlock.Heading
+        assertTrue(heading.centered)
+        val para = blocks[1] as MdBlock.Paragraph
+        assertTrue(para.centered)
+        val badgeRow = blocks[2] as MdBlock.BadgeRow
+        assertTrue(badgeRow.centered)
+
+        val listItems = blocks.filterIsInstance<MdBlock.ListItem>()
+        assertEquals(3, listItems.size)
+        assertEquals(0, listItems[0].indentLevel)
+        assertEquals("•", listItems[0].bullet)
+        assertEquals(1, listItems[1].indentLevel)
+        assertEquals("◦", listItems[1].bullet)
+        assertEquals(2, listItems[2].indentLevel)
+        assertEquals("▪", listItems[2].bullet)
     }
 
     @Test
@@ -58,6 +98,7 @@ class MarkdownParserTest {
         val blocks = parseBlocks(md, null, null)
         val heading = blocks.filterIsInstance<MdBlock.Heading>().single()
         assertEquals("title", heading.anchorSlug)
+        assertFalse(heading.centered)
 
         val tasks = blocks.filterIsInstance<MdBlock.TaskItem>()
         assertEquals(2, tasks.size)
@@ -75,5 +116,24 @@ class MarkdownParserTest {
         val table = blocks.filterIsInstance<MdBlock.Table>().single()
         assertEquals(listOf("Name", "Value"), table.headers)
         assertEquals(2, table.rows.size)
+    }
+
+    @Test
+    fun `parseMermaidFlowchart parses fan-out architecture diagram`() {
+        val code = """
+            flowchart TD
+                UI["UI 表现层<br/>Jetpack Compose"] --> VM["状态管理层<br/>ViewModels"]
+                VM --> Domain["领域层<br/>Domain Models"]
+                Domain --> Data["数据与本地引擎<br/>Retrofit / OkHttp"]
+                Data --> GH["GitHub REST & GraphQL API<br/>可选 API / 下载加速代理"]
+                Data --> AI["OpenAI 兼容 AI 接口<br/>本机直连 · SSE 流式输出"]
+                Data --> Sec["安全与加密层<br/>Android Keystore AES-256-GCM"]
+        """.trimIndent()
+
+        val graph = parseMermaidFlowchart(code)
+        assertNotNull(graph)
+        assertEquals(5, graph!!.layers.size)
+        assertEquals(3, graph.layers[4].size)
+        assertEquals("GitHub REST & GraphQL API", graph.layers[4][0].first)
     }
 }

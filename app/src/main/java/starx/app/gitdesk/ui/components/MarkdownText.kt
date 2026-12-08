@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -83,6 +85,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -203,11 +206,17 @@ private fun MarkdownSimpleBlock(
                 2 -> MaterialTheme.typography.titleMedium
                 else -> MaterialTheme.typography.titleSmall
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = if (block.centered) Alignment.CenterHorizontally else Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
                     text = rememberInlineAnnotated(block.text, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                     style = style,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    textAlign = if (block.centered) TextAlign.Center else TextAlign.Start,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (block.level <= 2) {
                     HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -217,7 +226,10 @@ private fun MarkdownSimpleBlock(
         is MdBlock.BadgeRow -> {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(
+                    6.dp,
+                    if (block.centered) Alignment.CenterHorizontally else Alignment.Start
+                ),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 block.items.forEach { badge ->
@@ -256,16 +268,21 @@ private fun MarkdownSimpleBlock(
             } else {
                 Modifier.clickable { showFullPreview = true }
             }
-            AsyncImage(
-                model = block.url,
-                contentDescription = block.alt.ifBlank { null },
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 260.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .then(clickableMod)
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = if (block.centered) Alignment.Center else Alignment.CenterStart
+            ) {
+                AsyncImage(
+                    model = block.url,
+                    contentDescription = block.alt.ifBlank { null },
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(clickableMod)
+                )
+            }
             if (showFullPreview) {
                 FullScreenImagePreviewSheet(
                     imageUrl = block.url,
@@ -388,7 +405,9 @@ private fun MarkdownSimpleBlock(
         }
         is MdBlock.TaskItem -> {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = (block.indentLevel * 16).dp),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -415,6 +434,7 @@ private fun MarkdownSimpleBlock(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
                     .clip(RoundedCornerShape(6.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                     .padding(horizontal = 10.dp, vertical = 8.dp)
@@ -422,6 +442,7 @@ private fun MarkdownSimpleBlock(
                 Box(
                     modifier = Modifier
                         .width(3.dp)
+                        .fillMaxHeight()
                         .heightIn(min = 18.dp)
                         .background(primaryColor)
                 )
@@ -438,7 +459,11 @@ private fun MarkdownSimpleBlock(
             HorizontalDivider(thickness = 1.dp)
         }
         is MdBlock.ListItem -> {
-            Row(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = (block.indentLevel * 16).dp)
+            ) {
                 Text(
                     text = "${block.bullet} ",
                     style = MaterialTheme.typography.bodySmall,
@@ -461,7 +486,9 @@ private fun MarkdownSimpleBlock(
                 style = MaterialTheme.typography.bodySmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     lineHeight = 21.sp
-                )
+                ),
+                textAlign = if (block.centered) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         is MdBlock.Table -> Unit
@@ -574,37 +601,60 @@ private fun MarkdownTable(
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, borderColor, RoundedCornerShape(8.dp))
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.width(block.totalWidthDp.dp)) {
-                MarkdownTableHeaderRow(
-                    block = block,
-                    borderColor = borderColor,
-                    headerBg = headerBg,
-                    primaryColor = primaryColor,
-                    codeBg = codeBg,
-                    repoWebBaseUrl = repoWebBaseUrl
-                )
+            val containerWidthDp = maxWidth.value
+            val effectiveColWidths = remember(block.colWidthsDp, block.totalWidthDp, containerWidthDp) {
+                val baseTotal = block.totalWidthDp
+                val dividersWidth = (block.colCount - 1).coerceAtLeast(0).toFloat()
+                val availableContentWidth = (containerWidthDp - dividersWidth).coerceAtLeast(0f)
+                val baseContentSum = block.colWidthsDp.sum().coerceAtLeast(1f)
+                if (baseTotal < containerWidthDp && availableContentWidth > baseContentSum) {
+                    val extra = availableContentWidth - baseContentSum
+                    block.colWidthsDp.map { w -> w + extra * (w / baseContentSum) }
+                } else {
+                    block.colWidthsDp
+                }
+            }
+            val effectiveTotalWidthDp = (effectiveColWidths.sum() + (block.colCount - 1).coerceAtLeast(0)).coerceAtLeast(containerWidthDp)
 
-                val limit = visibleCount.coerceAtMost(totalRows)
-                for (rowIdx in 0 until limit) {
-                    HorizontalDivider(
-                        modifier = Modifier.fillMaxWidth(),
-                        thickness = 1.dp,
-                        color = borderColor
-                    )
-                    MarkdownTableDataRow(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                Column(modifier = Modifier.width(effectiveTotalWidthDp.dp)) {
+                    MarkdownTableHeaderRow(
                         block = block,
-                        row = block.rows[rowIdx],
-                        rowBg = if (rowIdx % 2 == 1) zebraBg else Color.Transparent,
+                        colWidthsDp = effectiveColWidths,
                         borderColor = borderColor,
+                        headerBg = headerBg,
                         primaryColor = primaryColor,
                         codeBg = codeBg,
-                        repoWebBaseUrl = repoWebBaseUrl
+                        repoWebBaseUrl = repoWebBaseUrl,
+                        onAnchorClick = onAnchorClick
                     )
+
+                    val limit = visibleCount.coerceAtMost(totalRows)
+                    for (rowIdx in 0 until limit) {
+                        HorizontalDivider(
+                            modifier = Modifier.fillMaxWidth(),
+                            thickness = 1.dp,
+                            color = borderColor
+                        )
+                        MarkdownTableDataRow(
+                            block = block,
+                            colWidthsDp = effectiveColWidths,
+                            row = block.rows[rowIdx],
+                            rowBg = if (rowIdx % 2 == 1) zebraBg else Color.Transparent,
+                            borderColor = borderColor,
+                            primaryColor = primaryColor,
+                            codeBg = codeBg,
+                            repoWebBaseUrl = repoWebBaseUrl,
+                            onAnchorClick = onAnchorClick
+                        )
+                    }
                 }
             }
         }
@@ -669,6 +719,7 @@ private fun MarkdownTable(
         FullScreenTableSheet(
             block = block,
             repoWebBaseUrl = repoWebBaseUrl,
+            onAnchorClick = onAnchorClick,
             onDismiss = { showFullScreen = false }
         )
     }
@@ -677,11 +728,13 @@ private fun MarkdownTable(
 @Composable
 private fun MarkdownTableHeaderRow(
     block: MdBlock.Table,
+    colWidthsDp: List<Float> = block.colWidthsDp,
     borderColor: Color,
     headerBg: Color,
     primaryColor: Color,
     codeBg: Color,
-    repoWebBaseUrl: String?
+    repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -701,11 +754,11 @@ private fun MarkdownTableHeaderRow(
             val headerText = block.headers.getOrElse(colIdx) { "" }
             Box(
                 modifier = Modifier
-                    .width(block.colWidthsDp[colIdx].dp)
+                    .width(colWidthsDp.getOrElse(colIdx) { 120f }.dp)
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 Text(
-                    text = rememberInlineAnnotated(headerText, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(headerText, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -717,12 +770,14 @@ private fun MarkdownTableHeaderRow(
 @Composable
 private fun MarkdownTableDataRow(
     block: MdBlock.Table,
+    colWidthsDp: List<Float> = block.colWidthsDp,
     row: List<String>,
     rowBg: Color,
     borderColor: Color,
     primaryColor: Color,
     codeBg: Color,
-    repoWebBaseUrl: String?
+    repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -742,11 +797,11 @@ private fun MarkdownTableDataRow(
             val cellText = row.getOrElse(colIdx) { "" }
             Box(
                 modifier = Modifier
-                    .width(block.colWidthsDp[colIdx].dp)
+                    .width(colWidthsDp.getOrElse(colIdx) { 120f }.dp)
                     .padding(horizontal = 10.dp, vertical = 7.dp)
             ) {
                 Text(
-                    text = rememberInlineAnnotated(cellText, primaryColor, codeBg, repoWebBaseUrl),
+                    text = rememberInlineAnnotated(cellText, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                     style = MaterialTheme.typography.bodySmall,
                     lineHeight = 18.sp
                 )
@@ -760,6 +815,7 @@ private fun MarkdownTableDataRow(
 private fun FullScreenTableSheet(
     block: MdBlock.Table,
     repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
@@ -876,7 +932,7 @@ private fun FullScreenTableSheet(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl),
+                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.weight(1f)
@@ -899,7 +955,7 @@ private fun FullScreenTableSheet(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl),
+                                                text = rememberInlineAnnotated(cell, primaryColor, codeBg, repoWebBaseUrl, onAnchorClick),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 lineHeight = 18.sp,
                                                 modifier = Modifier.weight(1f)
@@ -933,7 +989,8 @@ private fun FullScreenTableSheet(
                                     headerBg = headerBg,
                                     primaryColor = primaryColor,
                                     codeBg = codeBg,
-                                    repoWebBaseUrl = repoWebBaseUrl
+                                    repoWebBaseUrl = repoWebBaseUrl,
+                                    onAnchorClick = onAnchorClick
                                 )
                                 for (rowIdx in 0 until displayLimit) {
                                     HorizontalDivider(
@@ -948,7 +1005,8 @@ private fun FullScreenTableSheet(
                                         borderColor = borderColor,
                                         primaryColor = primaryColor,
                                         codeBg = codeBg,
-                                        repoWebBaseUrl = repoWebBaseUrl
+                                        repoWebBaseUrl = repoWebBaseUrl,
+                                        onAnchorClick = onAnchorClick
                                     )
                                 }
                             }
@@ -975,7 +1033,8 @@ private fun FullScreenTableSheet(
 private data class ParsedShieldBadge(
     val left: String,
     val right: String?,
-    val accentColor: Color?
+    val accentColor: Color?,
+    val flatSquare: Boolean = false
 )
 
 private fun parseHexColorOrNull(raw: String?): Color? {
@@ -1001,7 +1060,8 @@ private fun parseShieldBadge(badge: MdBlock.Image): ParsedShieldBadge {
     val url = badge.url
     val uri = runCatching { Uri.parse(url) }.getOrNull()
     val queryColor = parseHexColorOrNull(uri?.getQueryParameter("color"))
-    val queryLabel = uri?.getQueryParameter("label")?.takeIf { it.isNotBlank() }
+    val queryLabel = uri?.getQueryParameter("label")?.takeIf { it.isNotBlank() }?.let { decodeBadgeSegment(it) }
+    val flatSquare = uri?.getQueryParameter("style")?.equals("flat-square", ignoreCase = true) == true
 
     val badgeMarker = "/badge/"
     val markerIdx = url.indexOf(badgeMarker, ignoreCase = true)
@@ -1015,9 +1075,9 @@ private fun parseShieldBadge(badge: MdBlock.Image): ParsedShieldBadge {
             val color = parseHexColorOrNull(parts.last()) ?: queryColor
             val left = queryLabel ?: parts.first()
             val right = parts.subList(1, parts.lastIndex).joinToString("-")
-            return ParsedShieldBadge(left = left, right = right, accentColor = color)
+            return ParsedShieldBadge(left = left, right = right, accentColor = color, flatSquare = flatSquare)
         } else if (parts.size == 2) {
-            return ParsedShieldBadge(left = queryLabel ?: parts[0], right = parts[1], accentColor = queryColor)
+            return ParsedShieldBadge(left = queryLabel ?: parts[0], right = parts[1], accentColor = queryColor, flatSquare = flatSquare)
         }
     }
 
@@ -1028,7 +1088,12 @@ private fun parseShieldBadge(badge: MdBlock.Image): ParsedShieldBadge {
         url.contains("/downloads/", ignoreCase = true) -> "GitHub"
         else -> null
     }
-    return ParsedShieldBadge(left = label, right = rightHint, accentColor = queryColor)
+    val defaultAccent = when {
+        queryColor != null -> queryColor
+        url.contains("/actions/workflow/status", ignoreCase = true) -> Color(0xFF16A34A)
+        else -> null
+    }
+    return ParsedShieldBadge(left = label, right = rightHint, accentColor = defaultAccent, flatSquare = flatSquare)
 }
 
 @Composable
@@ -1038,10 +1103,13 @@ private fun NativeShieldBadge(
 ) {
     val parsed = remember(badge.url, badge.alt) { parseShieldBadge(badge) }
     val accent = parsed.accentColor ?: MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(if (parsed.flatSquare) 3.dp else 5.dp)
+    val luminance = 0.299f * accent.red + 0.587f * accent.green + 0.114f * accent.blue
+    val rightTextColor = if (luminance > 0.65f) Color(0xFF0F172A) else Color.White
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(5.dp))
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(5.dp)),
+            .clip(shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -1056,7 +1124,7 @@ private fun NativeShieldBadge(
             Text(
                 text = parsed.right,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
-                color = Color.White,
+                color = rightTextColor,
                 modifier = Modifier
                     .background(accent)
                     .padding(horizontal = 7.dp, vertical = 3.dp)
@@ -1065,13 +1133,13 @@ private fun NativeShieldBadge(
     }
 }
 
-private data class MermaidFlowGraph(
+internal data class MermaidFlowGraph(
     val layers: List<List<Pair<String, String>>>
 )
 
-private val mermaidEdgeRegex = Regex("""^\s*([A-Za-z0-9_]+)(?:\["([^"]+)"\]|\[([^\]]+)\])?\s*--+>?\s*([A-Za-z0-9_]+)(?:\["([^"]+)"\]|\[([^\]]+)\])?""")
+private val mermaidEdgeRegex = Regex("""^\s*([A-Za-z0-9_]+)(?:\["([^"]+)"\]|\[([^\]]+)\]|\("([^"]+)"\)|\(([^)]+)\)|\{"([^"]+)"\}|\{([^}]+)\})?\s*(?:--+>?|-.+?>|==+>?)(?:\|[^|]*\|)?\s*([A-Za-z0-9_]+)(?:\["([^"]+)"\]|\[([^\]]+)\]|\("([^"]+)"\)|\(([^)]+)\)|\{"([^"]+)"\}|\{([^}]+)\})?""")
 
-private fun parseMermaidFlowchart(code: String): MermaidFlowGraph? {
+internal fun parseMermaidFlowchart(code: String): MermaidFlowGraph? {
     val labels = linkedMapOf<String, String>()
     val adj = linkedMapOf<String, MutableList<String>>()
     val inDegree = linkedMapOf<String, Int>()
@@ -1079,9 +1147,9 @@ private fun parseMermaidFlowchart(code: String): MermaidFlowGraph? {
     code.lines().forEach { line ->
         val m = mermaidEdgeRegex.find(line) ?: return@forEach
         val fromId = m.groupValues[1]
-        val fromLabel = (m.groupValues[2].ifBlank { m.groupValues[3] }).trim()
-        val toId = m.groupValues[4]
-        val toLabel = (m.groupValues[5].ifBlank { m.groupValues[6] }).trim()
+        val fromLabel = (2..7).firstNotNullOfOrNull { idx -> m.groupValues[idx].takeIf { it.isNotBlank() } }.orEmpty().trim()
+        val toId = m.groupValues[8]
+        val toLabel = (9..14).firstNotNullOfOrNull { idx -> m.groupValues[idx].takeIf { it.isNotBlank() } }.orEmpty().trim()
         if (fromLabel.isNotBlank()) labels[fromId] = fromLabel else labels.putIfAbsent(fromId, fromId)
         if (toLabel.isNotBlank()) labels[toId] = toLabel else labels.putIfAbsent(toId, toId)
         adj.getOrPut(fromId) { mutableListOf() }.add(toId)
@@ -1120,6 +1188,41 @@ private fun parseMermaidFlowchart(code: String): MermaidFlowGraph? {
     return if (layers.isEmpty()) null else MermaidFlowGraph(layers)
 }
 
+@Composable
+private fun MermaidNodeCard(
+    title: String,
+    subtitle: String,
+    primaryColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, primaryColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = primaryColor,
+            textAlign = TextAlign.Center
+        )
+        if (subtitle.isNotBlank()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MermaidDiagramBlock(
     code: String,
@@ -1196,34 +1299,34 @@ private fun MermaidDiagramBlock(
                             fontWeight = FontWeight.Bold
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                    ) {
-                        nodes.forEach { (title, subtitle) ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(1.dp, primaryColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.surface)
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryColor
+                    if (nodes.size <= 2) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                        ) {
+                            nodes.forEach { (title, subtitle) ->
+                                MermaidNodeCard(
+                                    title = title,
+                                    subtitle = subtitle,
+                                    primaryColor = primaryColor,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                if (subtitle.isNotBlank()) {
-                                    Text(
-                                        text = subtitle,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            }
+                        }
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            maxItemsInEachRow = 2,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            nodes.forEach { (title, subtitle) ->
+                                MermaidNodeCard(
+                                    title = title,
+                                    subtitle = subtitle,
+                                    primaryColor = primaryColor,
+                                    modifier = Modifier.widthIn(min = 136.dp, max = 165.dp)
+                                )
                             }
                         }
                     }
@@ -1251,9 +1354,22 @@ private fun MermaidDiagramBlock(
 }
 
 sealed interface MdBlock {
-    data class Heading(val level: Int, val text: String, val anchorSlug: String = toHeadingSlug(text)) : MdBlock
-    data class Image(val alt: String, val url: String, val linkUrl: String? = null) : MdBlock
-    data class BadgeRow(val items: List<Image>) : MdBlock
+    data class Heading(
+        val level: Int,
+        val text: String,
+        val anchorSlug: String = toHeadingSlug(text),
+        val centered: Boolean = false
+    ) : MdBlock
+    data class Image(
+        val alt: String,
+        val url: String,
+        val linkUrl: String? = null,
+        val centered: Boolean = false
+    ) : MdBlock
+    data class BadgeRow(
+        val items: List<Image>,
+        val centered: Boolean = false
+    ) : MdBlock
     data class Table(
         val tableId: Int,
         val headers: List<String>,
@@ -1264,10 +1380,10 @@ sealed interface MdBlock {
     ) : MdBlock
     data class CodeBlock(val code: String, val language: String = "") : MdBlock
     data class Details(val summary: String, val body: String) : MdBlock
-    data class TaskItem(val checked: Boolean, val text: String) : MdBlock
+    data class TaskItem(val checked: Boolean, val text: String, val indentLevel: Int = 0) : MdBlock
     data class Quote(val text: String) : MdBlock
-    data class ListItem(val bullet: String, val text: String) : MdBlock
-    data class Paragraph(val text: String) : MdBlock
+    data class ListItem(val bullet: String, val text: String, val indentLevel: Int = 0) : MdBlock
+    data class Paragraph(val text: String, val centered: Boolean = false) : MdBlock
     data object Divider : MdBlock
 }
 
@@ -1303,12 +1419,15 @@ private fun isBadgeUrl(url: String): Boolean {
         l.contains("travis-ci") || l.contains("codecov.io") || l.contains("/actions/workflows/")
 }
 
-private val mdLinkDisplayRegex = Regex("""!?\[([^\]]*)\]\([^)]+\)""")
-private val mdBadgeLinkRegex = Regex("""^\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$""")
-private val mdImageLineRegex = Regex("""^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$""")
+private const val BALANCED_URL_PATTERN = """(?:[^()\s]+|\([^()\s]*\))+"""
+private val mdLinkDisplayRegex = Regex("""!?\[([^\]]*)\]\((?:[^()]+|\([^()]*\))+\)""")
+private val mdBadgeLinkRegex = Regex("""^\[!\[([^\]]*)\]\(($BALANCED_URL_PATTERN)(?:\s+"[^"]*")?\)\]\(($BALANCED_URL_PATTERN)(?:\s+"[^"]*")?\)$""")
+private val mdImageLineRegex = Regex("""^!\[([^\]]*)\]\(($BALANCED_URL_PATTERN)(?:\s+"[^"]*")?\)$""")
 private val htmlImgRegex = Regex("""<img\s+[^>]*src=["']([^"']+)["'][^>]*>""", RegexOption.IGNORE_CASE)
 private val htmlAnchorRegex = Regex("""<a\s+[^>]*href=["']([^"']+)["'][^>]*>(.*?)</a>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 private val htmlTagRegex = Regex("""</?(?:p|div|span|center|br|a|strong|em|b|i|details|summary|h[1-6]|sub|sup|hr)[^>]*>""", RegexOption.IGNORE_CASE)
+private val alignCenterOpenRegex = Regex("""^<(?:div|p)\b[^>]*\balign\s*=\s*["']?center["']?[^>]*>|^<center\b[^>]*>""", RegexOption.IGNORE_CASE)
+private val alignCenterCloseRegex = Regex("""^</(?:div|p|center)\s*>""", RegexOption.IGNORE_CASE)
 private val tableSepRegex = Regex("""^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$""")
 private val tableCellLinkSplitRegex = Regex("""\\\|""")
 
@@ -1376,7 +1495,8 @@ private fun buildTableBlock(
             val units = estimateDisplayUnits(rows[r].getOrElse(colIdx) { "" })
             if (units > maxUnits) maxUnits = units
         }
-        (maxUnits * 7.5f + 22f).coerceIn(72f, 200f)
+        val maxColWidth = if (colCount <= 2) 280f else 240f
+        (maxUnits * 7.5f + 22f).coerceIn(72f, maxColWidth)
     }
     val totalWidthDp = colWidthsDp.sum() + (colCount - 1).toFloat()
     return MdBlock.Table(
@@ -1398,12 +1518,13 @@ internal fun parseBlocks(
     val result = mutableListOf<MdBlock>()
     var i = 0
     var nextTableId = 0
+    var alignCenterDepth = 0
     val paraBuf = mutableListOf<String>()
     val badgeBuf = mutableListOf<MdBlock.Image>()
 
     fun flushBadges() {
         if (badgeBuf.isNotEmpty()) {
-            result.add(MdBlock.BadgeRow(badgeBuf.toList()))
+            result.add(MdBlock.BadgeRow(badgeBuf.toList(), centered = alignCenterDepth > 0))
             badgeBuf.clear()
         }
     }
@@ -1412,7 +1533,7 @@ internal fun parseBlocks(
         flushBadges()
         if (paraBuf.isNotEmpty()) {
             val joined = paraBuf.joinToString(" ").trim()
-            if (joined.isNotEmpty()) result.add(MdBlock.Paragraph(joined))
+            if (joined.isNotEmpty()) result.add(MdBlock.Paragraph(joined, centered = alignCenterDepth > 0))
             paraBuf.clear()
         }
     }
@@ -1420,6 +1541,8 @@ internal fun parseBlocks(
     while (i < lines.size) {
         val raw = lines[i]
         val trimmed = raw.trim()
+        val leadingSpaces = raw.takeWhile { it == ' ' || it == '\t' }.sumOf { if (it == '\t') 4 else 1 }
+        val indentLevel = (leadingSpaces / 2).coerceIn(0, 4)
 
         if (trimmed.startsWith("```")) {
             flushParagraph()
@@ -1466,6 +1589,24 @@ internal fun parseBlocks(
             continue
         }
 
+        if (alignCenterOpenRegex.containsMatchIn(trimmed) &&
+            htmlTagRegex.replace(trimmed, "").trim().isEmpty()
+        ) {
+            flushParagraph()
+            if (!alignCenterCloseRegex.containsMatchIn(trimmed)) {
+                alignCenterDepth++
+            }
+            i++
+            continue
+        }
+
+        if (alignCenterCloseRegex.matches(trimmed)) {
+            flushParagraph()
+            if (alignCenterDepth > 0) alignCenterDepth--
+            i++
+            continue
+        }
+
         if (trimmed.isEmpty()) {
             flushParagraph()
             i++
@@ -1478,7 +1619,8 @@ internal fun parseBlocks(
             val img = MdBlock.Image(
                 alt = badgeMatch.groupValues[1],
                 url = resolveImageUrl(badgeMatch.groupValues[2], rawBaseUrl),
-                linkUrl = resolveLinkUrl(badgeMatch.groupValues[3], repoWebBaseUrl)
+                linkUrl = resolveLinkUrl(badgeMatch.groupValues[3], repoWebBaseUrl),
+                centered = alignCenterDepth > 0
             )
             badgeBuf.add(img)
             i++
@@ -1490,10 +1632,10 @@ internal fun parseBlocks(
             val resolved = resolveImageUrl(mdImg.groupValues[2], rawBaseUrl)
             if (isBadgeUrl(resolved)) {
                 if (paraBuf.isNotEmpty()) flushParagraph()
-                badgeBuf.add(MdBlock.Image(mdImg.groupValues[1], resolved))
+                badgeBuf.add(MdBlock.Image(mdImg.groupValues[1], resolved, centered = alignCenterDepth > 0))
             } else {
                 flushParagraph()
-                result.add(MdBlock.Image(mdImg.groupValues[1], resolved))
+                result.add(MdBlock.Image(mdImg.groupValues[1], resolved, centered = alignCenterDepth > 0))
             }
             i++
             continue
@@ -1501,7 +1643,10 @@ internal fun parseBlocks(
 
         val htmlImgs = htmlImgRegex.findAll(trimmed).toList()
         if (htmlImgs.isNotEmpty()) {
-            val resolvedImgs = htmlImgs.map { m -> MdBlock.Image("", resolveImageUrl(m.groupValues[1], rawBaseUrl)) }
+            val isCenteredLine = alignCenterDepth > 0 || alignCenterOpenRegex.containsMatchIn(trimmed)
+            val resolvedImgs = htmlImgs.map { m ->
+                MdBlock.Image("", resolveImageUrl(m.groupValues[1], rawBaseUrl), centered = isCenteredLine)
+            }
             if (resolvedImgs.all { isBadgeUrl(it.url) }) {
                 if (paraBuf.isNotEmpty()) flushParagraph()
                 badgeBuf.addAll(resolvedImgs)
@@ -1540,7 +1685,14 @@ internal fun parseBlocks(
         if (headingMatch != null) {
             flushParagraph()
             val hText = headingMatch.groupValues[2]
-            result.add(MdBlock.Heading(headingMatch.groupValues[1].length, hText, toHeadingSlug(hText)))
+            result.add(
+                MdBlock.Heading(
+                    level = headingMatch.groupValues[1].length,
+                    text = hText,
+                    anchorSlug = toHeadingSlug(hText),
+                    centered = alignCenterDepth > 0
+                )
+            )
             i++
             continue
         }
@@ -1556,7 +1708,7 @@ internal fun parseBlocks(
         if (taskMatch != null) {
             flushParagraph()
             val checked = taskMatch.groupValues[1].equals("x", ignoreCase = true)
-            result.add(MdBlock.TaskItem(checked, taskMatch.groupValues[2]))
+            result.add(MdBlock.TaskItem(checked, taskMatch.groupValues[2], indentLevel = indentLevel))
             i++
             continue
         }
@@ -1564,7 +1716,12 @@ internal fun parseBlocks(
         val ulMatch = Regex("^[-*+]\\s+(.+)$").find(trimmed)
         if (ulMatch != null) {
             flushParagraph()
-            result.add(MdBlock.ListItem("•", ulMatch.groupValues[1]))
+            val bullet = when (indentLevel) {
+                0 -> "•"
+                1 -> "◦"
+                else -> "▪"
+            }
+            result.add(MdBlock.ListItem(bullet, ulMatch.groupValues[1], indentLevel = indentLevel))
             i++
             continue
         }
@@ -1572,7 +1729,7 @@ internal fun parseBlocks(
         val olMatch = Regex("^(\\d+\\.)\\s+(.+)$").find(trimmed)
         if (olMatch != null) {
             flushParagraph()
-            result.add(MdBlock.ListItem(olMatch.groupValues[1], olMatch.groupValues[2]))
+            result.add(MdBlock.ListItem(olMatch.groupValues[1], olMatch.groupValues[2], indentLevel = indentLevel))
             i++
             continue
         }
@@ -1583,9 +1740,15 @@ internal fun parseBlocks(
             val label = htmlTagRegex.replace(m.groupValues[2], "").trim().ifBlank { href }
             "[$label]($href)"
         }
+        val lineCenteredHere = alignCenterOpenRegex.containsMatchIn(trimmed) && alignCenterCloseRegex.containsMatchIn(trimmed)
         val cleaned = htmlTagRegex.replace(withLinks, "").trim()
         if (cleaned.isNotEmpty()) {
-            paraBuf.add(cleaned)
+            if (lineCenteredHere && alignCenterDepth == 0) {
+                flushParagraph()
+                result.add(MdBlock.Paragraph(cleaned, centered = true))
+            } else {
+                paraBuf.add(cleaned)
+            }
         }
         i++
     }
@@ -1594,8 +1757,97 @@ internal fun parseBlocks(
 }
 
 private val inlineRegex = Regex(
-    """(\[!\[[^\]]*\]\([^)]+\)\]\([^)]+\)|!?\[[^\]]*\]\([^)]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|https?://[^\s<>()]+)"""
+    """(\[!\[[^\]]*\]\($BALANCED_URL_PATTERN\)\]\($BALANCED_URL_PATTERN\)|!?\[[^\]]*\]\($BALANCED_URL_PATTERN(?:\s+"[^"]*")?\)|`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*|https?://[^\s<>]+)"""
 )
+
+private fun AnnotatedString.Builder.appendInlineMarkdown(
+    text: String,
+    linkStyles: TextLinkStyles,
+    codeBg: Color,
+    repoWebBaseUrl: String?,
+    onAnchorClick: ((String) -> Unit)?
+) {
+    var cursor = 0
+    for (match in inlineRegex.findAll(text)) {
+        if (match.range.first > cursor) {
+            append(text.substring(cursor, match.range.first))
+        }
+        val token = match.value
+        when {
+            token.startsWith("[![") -> {
+                val alt = token.substringAfter("[![").substringBefore("]").ifBlank { "Badge" }
+                val rawLink = token.substringAfterLast("](").substringBeforeLast(")")
+                val url = resolveLinkUrl(rawLink, repoWebBaseUrl)
+                pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
+                append(alt)
+                pop()
+            }
+            token.startsWith("![") -> {
+                val alt = token.substringAfter("![").substringBefore("]")
+                if (alt.isNotBlank()) append("[$alt]")
+            }
+            token.startsWith("[") -> {
+                val label = token.substringAfter("[").substringBefore("](")
+                val rawUrl = token.substringAfter("](").substringBeforeLast(")").substringBefore(" \"").trim()
+                if (rawUrl.startsWith("#") && onAnchorClick != null) {
+                    val rawSlug = rawUrl.removePrefix("#")
+                    val decodedSlug = runCatching {
+                        java.net.URLDecoder.decode(rawSlug, "UTF-8")
+                    }.getOrDefault(rawSlug).trim().lowercase()
+                    pushLink(
+                        LinkAnnotation.Clickable(tag = decodedSlug, styles = linkStyles) {
+                            onAnchorClick(decodedSlug)
+                        }
+                    )
+                    appendInlineMarkdown(label, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                    pop()
+                } else {
+                    val url = resolveLinkUrl(rawUrl, repoWebBaseUrl)
+                    pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
+                    appendInlineMarkdown(label, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                    pop()
+                }
+            }
+            token.startsWith("http://") || token.startsWith("https://") -> {
+                pushLink(LinkAnnotation.Url(url = token, styles = linkStyles))
+                append(token)
+                pop()
+            }
+            token.startsWith("`") -> {
+                val code = token.removeSurrounding("`")
+                val start = length
+                append(" $code ")
+                addStyle(
+                    SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg.copy(alpha = 0.7f)),
+                    start,
+                    length
+                )
+            }
+            token.startsWith("**") -> {
+                val inner = token.removeSurrounding("**")
+                pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                pop()
+            }
+            token.startsWith("~~") -> {
+                val inner = token.removeSurrounding("~~")
+                pushStyle(SpanStyle(textDecoration = TextDecoration.LineThrough))
+                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                pop()
+            }
+            token.startsWith("*") -> {
+                val inner = token.removeSurrounding("*")
+                pushStyle(SpanStyle(fontStyle = FontStyle.Italic))
+                appendInlineMarkdown(inner, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
+                pop()
+            }
+        }
+        cursor = match.range.last + 1
+    }
+    if (cursor < text.length) {
+        append(text.substring(cursor))
+    }
+}
 
 private fun parseInline(
     text: String,
@@ -1615,76 +1867,6 @@ private fun parseInline(
     )
 
     return buildAnnotatedString {
-        var cursor = 0
-        for (match in inlineRegex.findAll(cleanText)) {
-            if (match.range.first > cursor) {
-                append(cleanText.substring(cursor, match.range.first))
-            }
-            val token = match.value
-            when {
-                token.startsWith("[![") -> {
-                    val alt = token.substringAfter("[![").substringBefore("]").ifBlank { "Badge" }
-                    val rawLink = token.substringAfterLast("](").substringBeforeLast(")")
-                    val url = resolveLinkUrl(rawLink, repoWebBaseUrl)
-                    pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
-                    append(alt)
-                    pop()
-                }
-                token.startsWith("![") -> {
-                    val alt = token.substringAfter("![").substringBefore("]")
-                    if (alt.isNotBlank()) append("[$alt]")
-                }
-                token.startsWith("[") -> {
-                    val label = token.substringAfter("[").substringBefore("]")
-                    val rawUrl = token.substringAfter("](").substringBeforeLast(")").substringBefore(" \"").trim()
-                    if (rawUrl.startsWith("#") && onAnchorClick != null) {
-                        val slug = rawUrl.removePrefix("#").trim().lowercase()
-                        pushLink(
-                            LinkAnnotation.Clickable(tag = slug, styles = linkStyles) {
-                                onAnchorClick(slug)
-                            }
-                        )
-                        append(label)
-                        pop()
-                    } else {
-                        val url = resolveLinkUrl(rawUrl, repoWebBaseUrl)
-                        pushLink(LinkAnnotation.Url(url = url, styles = linkStyles))
-                        append(label)
-                        pop()
-                    }
-                }
-                token.startsWith("http://") || token.startsWith("https://") -> {
-                    pushLink(LinkAnnotation.Url(url = token, styles = linkStyles))
-                    append(token)
-                    pop()
-                }
-                token.startsWith("`") -> {
-                    val code = token.removeSurrounding("`")
-                    val start = length
-                    append(" $code ")
-                    addStyle(
-                        SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg.copy(alpha = 0.7f)),
-                        start,
-                        length
-                    )
-                }
-                token.startsWith("**") -> {
-                    val inner = token.removeSurrounding("**")
-                    val start = length
-                    append(inner)
-                    addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, length)
-                }
-                token.startsWith("*") -> {
-                    val inner = token.removeSurrounding("*")
-                    val start = length
-                    append(inner)
-                    addStyle(SpanStyle(fontStyle = FontStyle.Italic), start, length)
-                }
-            }
-            cursor = match.range.last + 1
-        }
-        if (cursor < cleanText.length) {
-            append(cleanText.substring(cursor))
-        }
+        appendInlineMarkdown(cleanText, linkStyles, codeBg, repoWebBaseUrl, onAnchorClick)
     }
 }
