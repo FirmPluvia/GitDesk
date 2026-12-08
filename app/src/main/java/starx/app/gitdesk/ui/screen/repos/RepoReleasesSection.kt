@@ -161,7 +161,8 @@ internal fun ReleasesTabContent(
     onUploadAsset: (releaseId: Long, uri: Uri, fileName: String, mimeType: String) -> Unit,
     onDeleteAsset: (assetId: Long, assetName: String) -> Unit,
     onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit, (String) -> Unit) -> Unit,
-    onReportError: (String) -> Unit
+    onReportError: (String) -> Unit,
+    onLinkClick: (String) -> Boolean = { false }
 ) {
     val context = LocalContext.current
     var pendingUploadReleaseId by remember { mutableStateOf<Long?>(null) }
@@ -325,7 +326,26 @@ internal fun ReleasesTabContent(
                                 }
                             }
                             if (rel.body.isNotBlank()) {
-                                MarkdownText(markdown = rel.body, modifier = Modifier.fillMaxWidth())
+                                val repo = state.repo
+                                val refName = rel.tagName.ifBlank { state.activeBranch }
+                                val rawBaseUrl = remember(repo?.ownerLogin, repo?.name, refName, uiConfig.enableDownloadProxy, uiConfig.downloadProxyBaseUrl) {
+                                    repo?.let {
+                                        DownloadProxyHelper.applyProxyIfEnabled(
+                                            "https://raw.githubusercontent.com/${it.ownerLogin}/${it.name}/$refName/",
+                                            uiConfig
+                                        )
+                                    }
+                                }
+                                val repoWebBaseUrl = remember(repo?.ownerLogin, repo?.name, refName) {
+                                    repo?.let { "https://github.com/${it.ownerLogin}/${it.name}/blob/$refName/" }
+                                }
+                                MarkdownText(
+                                    markdown = rel.body,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    rawBaseUrl = rawBaseUrl,
+                                    repoWebBaseUrl = repoWebBaseUrl,
+                                    onLinkClick = onLinkClick
+                                )
                             }
                             rel.assets.forEach { asset ->
                                 val isApk = asset.name.endsWith(".apk", ignoreCase = true)

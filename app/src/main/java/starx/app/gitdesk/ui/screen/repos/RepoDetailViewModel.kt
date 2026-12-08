@@ -167,6 +167,35 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
+    fun openExternalRepo(owner: String, repoName: String, initialTab: RepoTabId = RepoTabId.OVERVIEW) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(errorMessage = null, actionMessage = "正在打开 $owner/$repoName…") }
+            gitHubRepository.getRepositoryDetail(owner, repoName).fold(
+                onSuccess = { detail ->
+                    val targetRepo = GitHubRepo(
+                        id = detail.id,
+                        name = detail.name,
+                        fullName = detail.fullName,
+                        ownerLogin = detail.ownerLogin,
+                        description = detail.description,
+                        isPrivate = detail.isPrivate,
+                        isFork = false,
+                        isArchived = detail.isArchived,
+                        defaultBranch = detail.defaultBranch,
+                        language = null,
+                        stargazersCount = 0,
+                        updatedAt = "",
+                        htmlUrl = "https://github.com/${detail.ownerLogin}/${detail.name}"
+                    )
+                    openRepo(targetRepo, initialTab)
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(actionMessage = null, errorMessage = "无法打开 $owner/$repoName: ${e.message}") }
+                }
+            )
+        }
+    }
+
     fun selectTab(tab: RepoTabId) {
         _uiState.update { it.copy(selectedTab = tab, actionMessage = null, errorMessage = null) }
         val repo = _uiState.value.repo ?: return

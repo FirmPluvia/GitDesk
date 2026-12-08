@@ -1953,7 +1953,19 @@ sealed interface RepoInAppTarget {
     data class Tab(val tab: RepoTabId) : RepoInAppTarget
     data object Discussions : RepoInAppTarget
     data class CodePath(val branch: String, val path: String, val isFile: Boolean) : RepoInAppTarget
+    data class Commit(val sha: String) : RepoInAppTarget
+    data class Compare(val base: String, val head: String) : RepoInAppTarget
+    data class ExternalRepo(val owner: String, val repo: String, val tab: RepoTabId = RepoTabId.OVERVIEW) : RepoInAppTarget
+    data class UserProfile(val username: String) : RepoInAppTarget
 }
+
+private val githubReservedRoots = setOf(
+    "settings", "notifications", "explore", "login", "signup", "join",
+    "search", "marketplace", "sponsors", "issues", "pulls", "topics",
+    "trending", "orgs", "features", "pricing", "about", "enterprise",
+    "collections", "events", "codespaces", "copilot", "security", "apps",
+    "new", "gist", "stars"
+)
 
 fun parseRepoInAppTarget(
     url: String,
@@ -1967,17 +1979,31 @@ fun parseRepoInAppTarget(
     val rawPath = parsed.path?.trimStart('/') ?: return null
     val segments = rawPath.split('/').filter { it.isNotEmpty() }
     if (segments.size < 2) return null
-    if (!segments[0].equals(owner, ignoreCase = true) || !segments[1].equals(repoName, ignoreCase = true)) {
+    if (!segments[0].equals(owner, ignoreCase = true) || !segments[1].removeSuffix(".git").equals(repoName, ignoreCase = true)) {
         return null
     }
     val rest = segments.drop(2)
     if (rest.isEmpty()) return RepoInAppTarget.Tab(RepoTabId.OVERVIEW)
     return when (rest[0].lowercase()) {
-        "releases" -> RepoInAppTarget.Tab(RepoTabId.RELEASES)
+        "releases" -> {
+            if (rest.getOrNull(1).equals("download", ignoreCase = true)) null
+            else RepoInAppTarget.Tab(RepoTabId.RELEASES)
+        }
         "actions" -> RepoInAppTarget.Tab(RepoTabId.ACTIONS)
         "issues" -> RepoInAppTarget.Tab(RepoTabId.ISSUES)
-        "pulls" -> RepoInAppTarget.Tab(RepoTabId.PULL_REQUESTS)
+        "pulls", "pull" -> RepoInAppTarget.Tab(RepoTabId.PULL_REQUESTS)
         "commits" -> RepoInAppTarget.Tab(RepoTabId.COMMITS)
+        "commit" -> {
+            val sha = rest.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return RepoInAppTarget.Tab(RepoTabId.COMMITS)
+            RepoInAppTarget.Commit(sha)
+        }
+        "compare" -> {
+            val spec = rest.drop(1).joinToString("/")
+            val sep = if (spec.contains("...")) "..." else if (spec.contains("..")) ".." else return null
+            val base = spec.substringBefore(sep).trim()
+            val head = spec.substringAfter(sep).trim()
+            if (base.isNotEmpty() && head.isNotEmpty()) RepoInAppTarget.Compare(base, head) else null
+        }
         "discussions" -> RepoInAppTarget.Discussions
         "blob", "tree" -> {
             val isFile = rest[0].equals("blob", ignoreCase = true)
@@ -1993,4 +2019,38 @@ fun parseRepoInAppTarget(
         }
         else -> null
     }
+}
+
+fun parseGitHubInAppTarget(
+    url: String,
+    currentOwner: String,
+    currentRepoName: String,
+    activeBranch: String
+): RepoInAppTarget? {
+    parseRepoInAppTarget(url, currentOwner, currentRepoName, activeBranch)?.let { return it }
+    val parsed = runCatching { java.net.URI(url.trim()) }.getOrNull() ?: return null
+    val host = parsed.host?.lowercase() ?: return null
+    if (host != "github.com" && host != "www.github.com") return null
+    val rawPath = parsed.path?.trimStart('/') ?: return null
+    val segments = rawPath.split('/').filter { it.isNotEmpty() }
+    if (segments.isEmpty()) return null
+    val first = segments[0]
+    if (first.lowercase() in githubReservedRoots) return null
+    if (segments.size == 1) {
+        return RepoInAppTarget.UserProfile(first)
+    }
+    val repoName = segments[1].removeSuffix(".git")
+    if (repoName.isBlank()) return null
+    val section = segments.getOrNull(2)?.lowercase()
+    if (section == "releases" && segments.getOrNull(3).equals("download", ignoreCase = true)) return null
+    if (section == "archive" || section == "raw" || section == "settings") return null
+    val targetTab = when (section) {
+        "releases" -> RepoTabId.RELEASES
+        "actions" -> RepoTabId.ACTIONS
+        "issues" -> RepoTabId.ISSUES
+        "pulls", "pull" -> RepoTabId.PULL_REQUESTS
+        "commits", "commit" -> RepoTabId.COMMITS
+        else -> RepoTabId.OVERVIEW
+    }
+    return RepoInAppTarget.ExternalRepo(owner = first, repo = repoName, tab = targetTab)
 }

@@ -159,6 +159,10 @@ internal fun isLogWarningLine(line: String): Boolean {
 }
 
 
+private enum class ActionRunFilter {
+    ALL, IN_PROGRESS, SUCCESS, FAILED
+}
+
 @Composable
 internal fun ActionsTabContent(
     state: RepoDetailUiState,
@@ -168,6 +172,15 @@ internal fun ActionsTabContent(
     onOpenSecrets: () -> Unit,
     onLoadMore: () -> Unit = {}
 ) {
+    var selectedFilter by remember(state.repo?.fullName) { mutableStateOf(ActionRunFilter.ALL) }
+    val filteredRuns = remember(state.workflowRuns, selectedFilter) {
+        when (selectedFilter) {
+            ActionRunFilter.ALL -> state.workflowRuns
+            ActionRunFilter.IN_PROGRESS -> state.workflowRuns.filter { it.status != "completed" }
+            ActionRunFilter.SUCCESS -> state.workflowRuns.filter { it.status == "completed" && it.conclusion == "success" }
+            ActionRunFilter.FAILED -> state.workflowRuns.filter { it.status == "completed" && it.conclusion != "success" }
+        }
+    }
     if (state.isLoadingActions) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
@@ -221,15 +234,68 @@ internal fun ActionsTabContent(
             }
         }
 
-        item {
+        item(key = "actions_runs_header") {
             Spacer(modifier = Modifier.height(4.dp))
-            Text("最近运行记录 (${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("最近运行记录 (${filteredRuns.size}/${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
+
+        item(key = "actions_runs_filter") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val allCount = state.workflowRuns.size
+                val inProgressCount = state.workflowRuns.count { it.status != "completed" }
+                val successCount = state.workflowRuns.count { it.status == "completed" && it.conclusion == "success" }
+                val failedCount = state.workflowRuns.count { it.status == "completed" && it.conclusion != "success" }
+                listOf(
+                    ActionRunFilter.ALL to "全部 ($allCount)",
+                    ActionRunFilter.IN_PROGRESS to "进行中 ($inProgressCount)",
+                    ActionRunFilter.SUCCESS to "成功 ($successCount)",
+                    ActionRunFilter.FAILED to "失败 ($failedCount)"
+                ).forEach { (filter, label) ->
+                    FilterChip(
+                        selected = selectedFilter == filter,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+            }
         }
 
         if (state.workflowRuns.isEmpty()) {
             item { Text("暂无 Actions 运行记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else if (filteredRuns.isEmpty()) {
+            item(key = "actions_filtered_empty") {
+                Text("当前分类下暂无运行记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (state.hasMoreActions) {
+                item(key = "actions_load_more_empty") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OutlinedButton(
+                            onClick = onLoadMore,
+                            enabled = !state.isLoadingMoreActions
+                        ) {
+                            if (state.isLoadingMoreActions) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("加载中…")
+                            } else {
+                                Text("加载更多运行记录")
+                            }
+                        }
+                    }
+                }
+            }
         } else {
-            items(state.workflowRuns, key = { it.id }) { run ->
+            items(filteredRuns, key = { it.id }) { run ->
                 Card(onClick = { onSelectRun(run) }, modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.padding(14.dp),

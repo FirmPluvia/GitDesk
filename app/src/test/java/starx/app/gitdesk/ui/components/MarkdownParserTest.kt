@@ -168,4 +168,33 @@ class MarkdownParserTest {
         assertNull(parseRepoInAppTarget("https://kotlinlang.org/", "FirmPluvia", "GitDesk", "main"))
         assertNull(parseRepoInAppTarget("https://github.com/other/repo/releases", "FirmPluvia", "GitDesk", "main"))
     }
+
+    @Test
+    fun `parseGitHubInAppTarget resolves compare, commit, external repo, user profile, and ignores downloads`() {
+        assertEquals(
+            RepoInAppTarget.Compare("v2.8.0", "v2.9.0"),
+            parseGitHubInAppTarget("https://github.com/FirmPluvia/GitDesk/compare/v2.8.0...v2.9.0", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.Commit("304a3c9"),
+            parseGitHubInAppTarget("https://github.com/FirmPluvia/GitDesk/commit/304a3c9", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.ExternalRepo("google", "dagger", RepoTabId.RELEASES),
+            parseGitHubInAppTarget("https://github.com/google/dagger/releases", "FirmPluvia", "GitDesk", "main")
+        )
+        assertEquals(
+            RepoInAppTarget.UserProfile("FirmPluvia"),
+            parseGitHubInAppTarget("https://github.com/FirmPluvia", "FirmPluvia", "GitDesk", "main")
+        )
+        assertNull(
+            parseGitHubInAppTarget(
+                "https://github.com/FirmPluvia/GitDesk/releases/download/v2.9.0/GitDesk-v2.9.0-release.apk",
+                "FirmPluvia",
+                "GitDesk",
+                "main"
+            )
+        )
+        assertNull(parseGitHubInAppTarget("https://github.com/settings/tokens", "FirmPluvia", "GitDesk", "main"))
+    }
 }

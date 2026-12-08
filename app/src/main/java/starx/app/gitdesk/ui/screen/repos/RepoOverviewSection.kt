@@ -168,7 +168,8 @@ internal fun OverviewTabContent(
     onOpenDiscussions: () -> Unit,
     onAiReadme: (ReadmeAiMode) -> Unit = {},
     onOpenAskRepo: () -> Unit = {},
-    onOpenInsights: () -> Unit = {}
+    onOpenInsights: () -> Unit = {},
+    onLinkClick: ((String) -> Boolean)? = null
 ) {
     val visibleItems = remember(uiConfig.overviewItemOrder, uiConfig.hiddenOverviewItems) {
         uiConfig.overviewItemOrder.filter { !uiConfig.hiddenOverviewItems.contains(it) }
@@ -339,20 +340,24 @@ internal fun OverviewTabContent(
                             }
                         },
                         onLinkClick = { url ->
-                            when (val target = parseRepoInAppTarget(url, repo.ownerLogin, repo.name, activeBranch)) {
-                                is RepoInAppTarget.Tab -> {
-                                    onSelectTab(target.tab)
-                                    true
+                            if (onLinkClick != null) {
+                                onLinkClick(url)
+                            } else {
+                                when (val target = parseRepoInAppTarget(url, repo.ownerLogin, repo.name, activeBranch)) {
+                                    is RepoInAppTarget.Tab -> {
+                                        onSelectTab(target.tab)
+                                        true
+                                    }
+                                    RepoInAppTarget.Discussions -> {
+                                        onOpenDiscussions()
+                                        true
+                                    }
+                                    is RepoInAppTarget.CodePath -> {
+                                        onOpenCodePath(target.branch, target.path, target.isFile)
+                                        true
+                                    }
+                                    else -> false
                                 }
-                                RepoInAppTarget.Discussions -> {
-                                    onOpenDiscussions()
-                                    true
-                                }
-                                is RepoInAppTarget.CodePath -> {
-                                    onOpenCodePath(target.branch, target.path, target.isFile)
-                                    true
-                                }
-                                null -> false
                             }
                         }
                     )
