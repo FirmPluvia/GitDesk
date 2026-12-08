@@ -8,7 +8,7 @@ plugins {
 }
 
 base {
-    archivesName.set("GitDesk-v2.9.3")
+    archivesName.set("GitDesk-v2.9.0")
 }
 
 android {
@@ -19,13 +19,17 @@ android {
         applicationId = "starx.app.gitdesk"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "2.9.3"
+        versionCode = 27
+        versionName = "2.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID") ?: ""
         buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {

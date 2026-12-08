@@ -202,7 +202,8 @@ internal fun ReleasesTabContent(
                 if (state.isOwner) {
                     OutlinedButton(
                         onClick = onOpenWizard,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
                     ) {
                         Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -210,14 +211,19 @@ internal fun ReleasesTabContent(
                     }
                     OutlinedButton(
                         onClick = onOpenCreate,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.height(34.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(LocalStrings.current["repo.new_release"], style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                IconButton(onClick = onRefresh, enabled = !state.isLoadingReleases) {
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !state.isLoadingReleases,
+                    modifier = Modifier.size(34.dp)
+                ) {
                     Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
                 }
             }

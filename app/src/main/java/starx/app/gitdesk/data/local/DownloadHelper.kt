@@ -38,7 +38,7 @@ object DownloadProxyHelper {
         val normalizedProxy = if (proxy.endsWith("/")) proxy else "$proxy/"
         if (url.startsWith(normalizedProxy, ignoreCase = true)) return url
 
-        val parsed = runCatching { Uri.parse(url) }.getOrNull() ?: return url
+        val parsed = runCatching { java.net.URI(url) }.getOrNull() ?: return url
         val host = parsed.host?.lowercase() ?: return url
         if (host !in proxiableHosts) return url
         return "$normalizedProxy$url"

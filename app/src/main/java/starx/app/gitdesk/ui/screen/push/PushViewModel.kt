@@ -236,16 +236,28 @@ class PushViewModel @Inject constructor(
     fun loadTargetRepos() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingRepos = true, errorMessage = null) }
-            gitHubRepository.listRepositories(page = 1, perPage = 100).fold(
-                onSuccess = { list ->
-                    val firstRepo = _uiState.value.selectedRepo ?: list.firstOrNull()
-                    _uiState.update { it.copy(repos = list, isLoadingRepos = false, selectedRepo = firstRepo) }
-                    firstRepo?.let { loadBranchesForRepo(it) }
-                },
-                onFailure = { err ->
-                    _uiState.update { it.copy(isLoadingRepos = false, errorMessage = err.message ?: "获取仓库列表失败") }
+            val allRepos = mutableListOf<GitHubRepo>()
+            var page = 1
+            var firstError: Throwable? = null
+            while (page <= 10) {
+                val res = gitHubRepository.listRepositories(page = page, perPage = 100)
+                if (res.isFailure) {
+                    if (allRepos.isEmpty()) firstError = res.exceptionOrNull()
+                    break
                 }
-            )
+                val batch = res.getOrDefault(emptyList())
+                allRepos.addAll(batch)
+                if (batch.size < 100) break
+                page++
+            }
+            if (firstError != null) {
+                _uiState.update { it.copy(isLoadingRepos = false, errorMessage = firstError.message ?: "获取仓库列表失败") }
+            } else {
+                val deduped = allRepos.distinctBy { it.id }
+                val firstRepo = _uiState.value.selectedRepo ?: deduped.firstOrNull()
+                _uiState.update { it.copy(repos = deduped, isLoadingRepos = false, selectedRepo = firstRepo) }
+                firstRepo?.let { loadBranchesForRepo(it) }
+            }
         }
     }
 

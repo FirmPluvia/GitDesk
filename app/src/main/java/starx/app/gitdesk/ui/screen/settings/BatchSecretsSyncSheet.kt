@@ -78,14 +78,25 @@ class BatchSecretsSyncViewModel @Inject constructor(
     fun loadRepos() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingRepos = true, errorMessage = null) }
-            gitHubRepository.listRepositories(page = 1, perPage = 100).fold(
-                onSuccess = { list ->
-                    _uiState.update { it.copy(isLoadingRepos = false, repos = list) }
-                },
-                onFailure = { err ->
-                    _uiState.update { it.copy(isLoadingRepos = false, errorMessage = err.message ?: "加载仓库列表失败") }
+            val allRepos = mutableListOf<GitHubRepo>()
+            var page = 1
+            var firstError: Throwable? = null
+            while (page <= 10) {
+                val res = gitHubRepository.listRepositories(page = page, perPage = 100)
+                if (res.isFailure) {
+                    if (allRepos.isEmpty()) firstError = res.exceptionOrNull()
+                    break
                 }
-            )
+                val batch = res.getOrDefault(emptyList())
+                allRepos.addAll(batch)
+                if (batch.size < 100) break
+                page++
+            }
+            if (firstError != null) {
+                _uiState.update { it.copy(isLoadingRepos = false, errorMessage = firstError.message ?: "加载仓库列表失败") }
+            } else {
+                _uiState.update { it.copy(isLoadingRepos = false, repos = allRepos.distinctBy { r -> r.id }) }
+            }
         }
     }
 

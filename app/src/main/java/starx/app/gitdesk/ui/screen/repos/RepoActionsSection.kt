@@ -221,13 +221,25 @@ internal fun ActionsTabContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("工作流 (${state.workflows.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         if (state.workflows.size > 3) {
-                            TextButton(onClick = { showAllWorkflowsSheet = true }) {
-                                Text("查看全部 (${state.workflows.size})")
+                            TextButton(
+                                onClick = { showAllWorkflowsSheet = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Text("查看全部 (${state.workflows.size})", style = MaterialTheme.typography.labelMedium)
                             }
                         }
-                        IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "刷新") }
+                        IconButton(
+                            onClick = onRefresh,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -255,7 +267,9 @@ internal fun ActionsTabContent(
             ) {
                 Text("最近运行记录 (${filteredRuns.size}/${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (state.workflows.isEmpty()) {
-                    IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "刷新") }
+                    IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -282,26 +296,49 @@ internal fun ActionsTabContent(
 
         item(key = "actions_runs_filter") {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 val allCount = state.workflowRuns.size
                 val inProgressCount = state.workflowRuns.count { it.status != "completed" }
                 val successCount = state.workflowRuns.count { it.status == "completed" && it.conclusion == "success" }
                 val failedCount = state.workflowRuns.count { it.status == "completed" && it.conclusion != "success" }
                 listOf(
-                    ActionRunFilter.ALL to "全部 ($allCount)",
-                    ActionRunFilter.IN_PROGRESS to "进行中 ($inProgressCount)",
-                    ActionRunFilter.SUCCESS to "成功 ($successCount)",
-                    ActionRunFilter.FAILED to "失败 ($failedCount)"
+                    ActionRunFilter.ALL to "全部 $allCount",
+                    ActionRunFilter.IN_PROGRESS to "进行中 $inProgressCount",
+                    ActionRunFilter.SUCCESS to "成功 $successCount",
+                    ActionRunFilter.FAILED to "失败 $failedCount"
                 ).forEach { (filter, label) ->
-                    FilterChip(
-                        selected = selectedFilter == filter,
+                    val selected = selectedFilter == filter
+                    Surface(
                         onClick = { selectedFilter = filter },
-                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
-                    )
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.outlineVariant
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(32.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
             }
         }

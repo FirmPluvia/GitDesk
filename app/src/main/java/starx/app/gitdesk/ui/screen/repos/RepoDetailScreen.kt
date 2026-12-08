@@ -1333,12 +1333,16 @@ private fun CommitsTabContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("提交记录 (${commits.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            IconButton(onClick = onRefresh, enabled = !isLoading) {
+            IconButton(
+                onClick = onRefresh,
+                enabled = !isLoading,
+                modifier = Modifier.size(34.dp)
+            ) {
                 Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
             }
         }
@@ -1703,13 +1707,21 @@ private fun IssuesTabContent(
                 FilterChip(selected = state.issueFilterState == "open", onClick = { onFilterChange("open") }, label = { Text("Open") })
                 FilterChip(selected = state.issueFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(onClick = onOpenCreate) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = onOpenCreate,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("新建")
+                    Text("新建", style = MaterialTheme.typography.labelMedium)
                 }
-                IconButton(onClick = onRefresh, enabled = !state.isLoadingIssues) {
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !state.isLoadingIssues,
+                    modifier = Modifier.size(34.dp)
+                ) {
                     Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
                 }
             }
@@ -1799,13 +1811,21 @@ private fun PullRequestsTabContent(
                 FilterChip(selected = state.prFilterState == "open", onClick = { onFilterChange("open") }, label = { Text("Open") })
                 FilterChip(selected = state.prFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(onClick = onOpenCreatePr) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = onOpenCreatePr,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(34.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(LocalStrings.current["repo.new_pr"])
+                    Text(LocalStrings.current["repo.new_pr"], style = MaterialTheme.typography.labelMedium)
                 }
-                IconButton(onClick = onRefresh, enabled = !state.isLoadingPrs) {
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = !state.isLoadingPrs,
+                    modifier = Modifier.size(34.dp)
+                ) {
                     Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
                 }
             }
