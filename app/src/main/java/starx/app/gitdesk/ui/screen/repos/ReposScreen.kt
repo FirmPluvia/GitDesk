@@ -777,11 +777,11 @@ fun RepoSettingsSheet(
                     title = { Text("确认删除仓库") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("此操作不可逆！请输入完整仓库名 ${detail.fullName} 以确认删除：")
+                            Text("此操作不可逆！请输入仓库名 ${detail.name} 以确认删除（不区分大小写）：")
                             OutlinedTextField(
                                 value = confirmInput,
                                 onValueChange = { confirmInput = it },
-                                placeholder = { Text(detail.fullName) },
+                                placeholder = { Text(detail.name) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -793,7 +793,8 @@ fun RepoSettingsSheet(
                                 showDeleteConfirm = false
                                 onDelete()
                             },
-                            enabled = confirmInput.trim() == detail.fullName,
+                            enabled = confirmInput.trim().equals(detail.name, ignoreCase = true) ||
+                                confirmInput.trim().equals(detail.fullName, ignoreCase = true),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                         ) {
                             Text("确认永久删除")
