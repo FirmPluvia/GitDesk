@@ -555,7 +555,8 @@ fun RepoDetailScreen(
                         onRefresh = viewModel::loadActions,
                         onDispatchWorkflow = viewModel::dispatchWorkflow,
                         onSelectRun = viewModel::openRunDetail,
-                        onOpenSecrets = { onOpenSecrets(repo) }
+                        onOpenSecrets = { onOpenSecrets(repo) },
+                        onLoadMore = viewModel::loadMoreActions
                     )
                     RepoTabId.RELEASES -> ReleasesTabContent(
                         state = state,
@@ -563,6 +564,7 @@ fun RepoDetailScreen(
                         onOpenCreate = { showCreateReleaseDialog = true },
                         onOpenWizard = { showReleaseWizard = true },
                         onEditRelease = { editingRelease = it },
+                        onDeleteRelease = viewModel::deleteRelease,
                         onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches, "", false) },
                         onUploadAsset = viewModel::uploadReleaseAsset,
                         onDeleteAsset = viewModel::deleteReleaseAsset,
@@ -640,7 +642,8 @@ fun RepoDetailScreen(
                             onRefresh = viewModel::loadActions,
                             onDispatchWorkflow = viewModel::dispatchWorkflow,
                             onSelectRun = viewModel::openRunDetail,
-                            onOpenSecrets = { onOpenSecrets(repo) }
+                            onOpenSecrets = { onOpenSecrets(repo) },
+                            onLoadMore = viewModel::loadMoreActions
                         )
                         RepoTabId.RELEASES -> ReleasesTabContent(
                             state = state,
@@ -648,6 +651,7 @@ fun RepoDetailScreen(
                             onOpenCreate = { showCreateReleaseDialog = true },
                             onOpenWizard = { showReleaseWizard = true },
                             onEditRelease = { editingRelease = it },
+                        onDeleteRelease = viewModel::deleteRelease,
                             onOpenTagCode = { tag -> onOpenCodeBrowser(repo, tag, state.branches, "", false) },
                             onUploadAsset = viewModel::uploadReleaseAsset,
                             onDeleteAsset = viewModel::deleteReleaseAsset,

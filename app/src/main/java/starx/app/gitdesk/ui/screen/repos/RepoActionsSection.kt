@@ -165,7 +165,8 @@ internal fun ActionsTabContent(
     onRefresh: () -> Unit,
     onDispatchWorkflow: (starx.app.gitdesk.domain.model.RepoWorkflow) -> Unit,
     onSelectRun: (RepoWorkflowRun) -> Unit,
-    onOpenSecrets: () -> Unit
+    onOpenSecrets: () -> Unit,
+    onLoadMore: () -> Unit = {}
 ) {
     if (state.isLoadingActions) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -239,6 +240,29 @@ internal fun ActionsTabContent(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(run.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("#${run.runNumber} • ${run.branch} • ${run.event} • ${run.actorLogin}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            if (state.hasMoreActions) {
+                item(key = "actions_load_more") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        OutlinedButton(
+                            onClick = onLoadMore,
+                            enabled = !state.isLoadingMoreActions
+                        ) {
+                            if (state.isLoadingMoreActions) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("加载中…")
+                            } else {
+                                Text("加载更多运行记录")
+                            }
                         }
                     }
                 }

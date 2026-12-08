@@ -58,6 +58,8 @@ import starx.app.gitdesk.domain.model.GitHubGist
 import starx.app.gitdesk.domain.model.GitHubGistFile
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.RepoContributor
+import starx.app.gitdesk.domain.model.RepoDiscussionCategory
+import starx.app.gitdesk.domain.model.RepoDiscussionPage
 import starx.app.gitdesk.domain.model.RepoTag
 import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
@@ -86,6 +88,7 @@ import starx.app.gitdesk.domain.model.RepoWorkflowRun
 import starx.app.gitdesk.domain.model.RepoWorkflowStep
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import starx.app.gitdesk.data.remote.dto.AddCollaboratorRequestDto
@@ -488,9 +491,9 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun listWorkflowRuns(owner: String, repo: String): Result<List<RepoWorkflowRun>> {
+    override suspend fun listWorkflowRuns(owner: String, repo: String, page: Int): Result<List<RepoWorkflowRun>> {
         return runCatching {
-            val resp = apiService.listWorkflowRuns(owner, repo)
+            val resp = apiService.listWorkflowRuns(owner, repo, page = page)
             if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Actions 运行记录失败"))
             resp.body()?.workflowRuns.orEmpty().map { dto ->
                 RepoWorkflowRun(
@@ -1915,11 +1918,53 @@ class GitHubRepositoryImpl @Inject constructor(
     }
 
     override suspend fun listRepoDiscussions(owner: String, repo: String): Result<List<RepoDiscussion>> {
+        return listRepoDiscussionsPage(owner, repo, afterCursor = null).map { it.discussions }
+    }
+
+    private fun parseDiscussionNode(obj: JsonObject): RepoDiscussion {
+        val catObj = obj["category"] as? JsonObject
+        val answerObj = obj["answer"] as? JsonObject
+        return RepoDiscussion(
+            id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
+            number = obj["number"]?.jsonPrimitive?.intOrNull ?: 0,
+            title = obj["title"]?.jsonPrimitive?.content.orEmpty(),
+            body = obj["body"]?.jsonPrimitive?.content.orEmpty(),
+            categoryName = catObj?.get("name")?.jsonPrimitive?.content.orEmpty(),
+            authorLogin = (obj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "ghost",
+            createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty(),
+            commentsCount = (obj["comments"] as? JsonObject)?.get("totalCount")?.jsonPrimitive?.intOrNull ?: 0,
+            url = obj["url"]?.jsonPrimitive?.content.orEmpty(),
+            isClosed = obj["closed"]?.jsonPrimitive?.booleanOrNull ?: false,
+            isAnswered = answerObj != null,
+            isAnswerable = catObj?.get("isAnswerable")?.jsonPrimitive?.booleanOrNull ?: false,
+            viewerCanClose = obj["viewerCanClose"]?.jsonPrimitive?.booleanOrNull ?: false,
+            viewerCanReopen = obj["viewerCanReopen"]?.jsonPrimitive?.booleanOrNull ?: false
+        )
+    }
+
+    override suspend fun listRepoDiscussionsPage(
+        owner: String,
+        repo: String,
+        afterCursor: String?
+    ): Result<RepoDiscussionPage> {
         return runCatching {
             val query = """
-                query(${'$'}owner: String!, ${'$'}name: String!) {
+                query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}after: String) {
                   repository(owner: ${'$'}owner, name: ${'$'}name) {
-                    discussions(first: 25, orderBy: {field: UPDATED_AT, direction: DESC}) {
+                    id
+                    discussionCategories(first: 20) {
+                      nodes {
+                        id
+                        name
+                        description
+                        isAnswerable
+                      }
+                    }
+                    discussions(first: 25, after: ${'$'}after, orderBy: {field: UPDATED_AT, direction: DESC}) {
+                      pageInfo {
+                        hasNextPage
+                        endCursor
+                      }
                       nodes {
                         id
                         number
@@ -1927,7 +1972,11 @@ class GitHubRepositoryImpl @Inject constructor(
                         body
                         url
                         createdAt
-                        category { name }
+                        closed
+                        viewerCanClose
+                        viewerCanReopen
+                        category { name isAnswerable }
+                        answer { id }
                         author { login }
                         comments { totalCount }
                       }
@@ -1938,34 +1987,97 @@ class GitHubRepositoryImpl @Inject constructor(
             val vars = buildJsonObject {
                 put("owner", JsonPrimitive(owner))
                 put("name", JsonPrimitive(repo))
+                if (!afterCursor.isNullOrBlank()) {
+                    put("after", JsonPrimitive(afterCursor))
+                }
             }
             val resp = apiService.graphql(GraphQlRequestDto(query = query, variables = vars))
             if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "获取 Discussions 失败"))
-            val root = resp.body()?.jsonObject ?: return@runCatching emptyList()
+            val root = resp.body()?.jsonObject
+                ?: return@runCatching RepoDiscussionPage("", emptyList(), emptyList(), null, false)
             val errors = root["errors"]?.jsonArray
             if (errors != null && errors.isNotEmpty()) {
                 val msg = errors.first().jsonObject["message"]?.jsonPrimitive?.content ?: "GraphQL 查询失败"
                 throw IllegalStateException(msg)
             }
-            val nodes = root["data"]?.jsonObject
-                ?.get("repository")?.jsonObject
-                ?.get("discussions")?.jsonObject
+            val repoObj = root["data"]?.jsonObject?.get("repository")?.jsonObject
+                ?: return@runCatching RepoDiscussionPage("", emptyList(), emptyList(), null, false)
+            val repoId = repoObj["id"]?.jsonPrimitive?.content.orEmpty()
+            val categories = repoObj["discussionCategories"]?.jsonObject
                 ?.get("nodes")?.jsonArray
-                ?: return@runCatching emptyList()
-            nodes.mapNotNull { el ->
-                val obj = el as? JsonObject ?: return@mapNotNull null
-                RepoDiscussion(
-                    id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
-                    number = obj["number"]?.jsonPrimitive?.intOrNull ?: 0,
-                    title = obj["title"]?.jsonPrimitive?.content.orEmpty(),
-                    body = obj["body"]?.jsonPrimitive?.content.orEmpty(),
-                    categoryName = (obj["category"] as? JsonObject)?.get("name")?.jsonPrimitive?.content.orEmpty(),
-                    authorLogin = (obj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "ghost",
-                    createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty(),
-                    commentsCount = (obj["comments"] as? JsonObject)?.get("totalCount")?.jsonPrimitive?.intOrNull ?: 0,
-                    url = obj["url"]?.jsonPrimitive?.content.orEmpty()
-                )
+                ?.mapNotNull { el ->
+                    val obj = el as? JsonObject ?: return@mapNotNull null
+                    RepoDiscussionCategory(
+                        id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
+                        name = obj["name"]?.jsonPrimitive?.content.orEmpty(),
+                        description = obj["description"]?.jsonPrimitive?.content.orEmpty(),
+                        isAnswerable = obj["isAnswerable"]?.jsonPrimitive?.booleanOrNull ?: false
+                    )
+                }.orEmpty()
+            val discConn = repoObj["discussions"]?.jsonObject
+            val pageInfo = discConn?.get("pageInfo")?.jsonObject
+            val hasNextPage = pageInfo?.get("hasNextPage")?.jsonPrimitive?.booleanOrNull ?: false
+            val endCursor = pageInfo?.get("endCursor")?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+            val discussions = discConn?.get("nodes")?.jsonArray
+                ?.mapNotNull { el -> (el as? JsonObject)?.let(::parseDiscussionNode) }
+                .orEmpty()
+            RepoDiscussionPage(
+                repositoryId = repoId,
+                categories = categories,
+                discussions = discussions,
+                endCursor = endCursor,
+                hasNextPage = hasNextPage
+            )
+        }
+    }
+
+    override suspend fun createDiscussion(
+        repositoryId: String,
+        categoryId: String,
+        title: String,
+        body: String
+    ): Result<RepoDiscussion> {
+        return runCatching {
+            val mutation = """
+                mutation(${'$'}repositoryId: ID!, ${'$'}categoryId: ID!, ${'$'}title: String!, ${'$'}body: String!) {
+                  createDiscussion(input: {repositoryId: ${'$'}repositoryId, categoryId: ${'$'}categoryId, title: ${'$'}title, body: ${'$'}body}) {
+                    discussion {
+                      id
+                      number
+                      title
+                      body
+                      url
+                      createdAt
+                      closed
+                      viewerCanClose
+                      viewerCanReopen
+                      category { name isAnswerable }
+                      answer { id }
+                      author { login }
+                      comments { totalCount }
+                    }
+                  }
+                }
+            """.trimIndent()
+            val vars = buildJsonObject {
+                put("repositoryId", JsonPrimitive(repositoryId))
+                put("categoryId", JsonPrimitive(categoryId))
+                put("title", JsonPrimitive(title))
+                put("body", JsonPrimitive(body))
             }
+            val resp = apiService.graphql(GraphQlRequestDto(query = mutation, variables = vars))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "发布 Discussion 失败"))
+            val root = resp.body()?.jsonObject ?: throw IllegalStateException("响应为空")
+            val errors = root["errors"]?.jsonArray
+            if (errors != null && errors.isNotEmpty()) {
+                val msg = errors.first().jsonObject["message"]?.jsonPrimitive?.content ?: "发布失败"
+                throw IllegalStateException(msg)
+            }
+            val obj = root["data"]?.jsonObject
+                ?.get("createDiscussion")?.jsonObject
+                ?.get("discussion")?.jsonObject
+                ?: throw IllegalStateException("未返回新建讨论")
+            parseDiscussionNode(obj)
         }
     }
 
@@ -1975,12 +2087,23 @@ class GitHubRepositoryImpl @Inject constructor(
                 query(${'$'}owner: String!, ${'$'}name: String!, ${'$'}number: Int!) {
                   repository(owner: ${'$'}owner, name: ${'$'}name) {
                     discussion(number: ${'$'}number) {
-                      comments(first: 40) {
+                      comments(first: 50) {
                         nodes {
                           id
                           body
                           createdAt
+                          isAnswer
+                          viewerCanMarkAsAnswer
+                          viewerCanUnmarkAsAnswer
                           author { login }
+                          replies(first: 20) {
+                            nodes {
+                              id
+                              body
+                              createdAt
+                              author { login }
+                            }
+                          }
                         }
                       }
                     }
@@ -2003,25 +2126,47 @@ class GitHubRepositoryImpl @Inject constructor(
                 ?: return@runCatching emptyList()
             nodes.mapNotNull { el ->
                 val obj = el as? JsonObject ?: return@mapNotNull null
+                val replies = (obj["replies"] as? JsonObject)
+                    ?.get("nodes")?.jsonArray
+                    ?.mapNotNull { rEl ->
+                        val rObj = rEl as? JsonObject ?: return@mapNotNull null
+                        RepoDiscussionComment(
+                            id = rObj["id"]?.jsonPrimitive?.content.orEmpty(),
+                            body = rObj["body"]?.jsonPrimitive?.content.orEmpty(),
+                            authorLogin = (rObj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "ghost",
+                            createdAt = rObj["createdAt"]?.jsonPrimitive?.content.orEmpty()
+                        )
+                    }.orEmpty()
                 RepoDiscussionComment(
                     id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
                     body = obj["body"]?.jsonPrimitive?.content.orEmpty(),
                     authorLogin = (obj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "ghost",
-                    createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty()
+                    createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty(),
+                    isAnswer = obj["isAnswer"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    viewerCanMarkAsAnswer = obj["viewerCanMarkAsAnswer"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    viewerCanUnmarkAsAnswer = obj["viewerCanUnmarkAsAnswer"]?.jsonPrimitive?.booleanOrNull ?: false,
+                    replies = replies
                 )
             }
         }
     }
 
-    override suspend fun addDiscussionComment(discussionId: String, body: String): Result<RepoDiscussionComment> {
+    override suspend fun addDiscussionComment(
+        discussionId: String,
+        body: String,
+        replyToId: String?
+    ): Result<RepoDiscussionComment> {
         return runCatching {
             val mutation = """
-                mutation(${'$'}discussionId: ID!, ${'$'}body: String!) {
-                  addDiscussionComment(input: {discussionId: ${'$'}discussionId, body: ${'$'}body}) {
+                mutation(${'$'}discussionId: ID!, ${'$'}body: String!, ${'$'}replyToId: ID) {
+                  addDiscussionComment(input: {discussionId: ${'$'}discussionId, body: ${'$'}body, replyToId: ${'$'}replyToId}) {
                     comment {
                       id
                       body
                       createdAt
+                      isAnswer
+                      viewerCanMarkAsAnswer
+                      viewerCanUnmarkAsAnswer
                       author { login }
                     }
                   }
@@ -2030,6 +2175,9 @@ class GitHubRepositoryImpl @Inject constructor(
             val vars = buildJsonObject {
                 put("discussionId", JsonPrimitive(discussionId))
                 put("body", JsonPrimitive(body))
+                if (!replyToId.isNullOrBlank()) {
+                    put("replyToId", JsonPrimitive(replyToId))
+                }
             }
             val resp = apiService.graphql(GraphQlRequestDto(query = mutation, variables = vars))
             if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "回复 Discussion 失败"))
@@ -2047,8 +2195,55 @@ class GitHubRepositoryImpl @Inject constructor(
                 id = obj["id"]?.jsonPrimitive?.content.orEmpty(),
                 body = obj["body"]?.jsonPrimitive?.content.orEmpty(),
                 authorLogin = (obj["author"] as? JsonObject)?.get("login")?.jsonPrimitive?.content ?: "me",
-                createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty()
+                createdAt = obj["createdAt"]?.jsonPrimitive?.content.orEmpty(),
+                isAnswer = obj["isAnswer"]?.jsonPrimitive?.booleanOrNull ?: false,
+                viewerCanMarkAsAnswer = obj["viewerCanMarkAsAnswer"]?.jsonPrimitive?.booleanOrNull ?: false,
+                viewerCanUnmarkAsAnswer = obj["viewerCanUnmarkAsAnswer"]?.jsonPrimitive?.booleanOrNull ?: false
             )
+        }
+    }
+
+    override suspend fun markDiscussionCommentAsAnswer(commentId: String, isAnswer: Boolean): Result<Unit> {
+        return runCatching {
+            val op = if (isAnswer) "markDiscussionCommentAsAnswer" else "unmarkDiscussionCommentAsAnswer"
+            val mutation = """
+                mutation(${'$'}id: ID!) {
+                  $op(input: {id: ${'$'}id}) {
+                    discussion { id }
+                  }
+                }
+            """.trimIndent()
+            val vars = buildJsonObject { put("id", JsonPrimitive(commentId)) }
+            val resp = apiService.graphql(GraphQlRequestDto(query = mutation, variables = vars))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "操作失败"))
+            val root = resp.body()?.jsonObject ?: throw IllegalStateException("响应为空")
+            val errors = root["errors"]?.jsonArray
+            if (errors != null && errors.isNotEmpty()) {
+                val msg = errors.first().jsonObject["message"]?.jsonPrimitive?.content ?: "操作失败"
+                throw IllegalStateException(msg)
+            }
+        }
+    }
+
+    override suspend fun setDiscussionClosed(discussionId: String, closed: Boolean): Result<Unit> {
+        return runCatching {
+            val op = if (closed) "closeDiscussion" else "reopenDiscussion"
+            val mutation = """
+                mutation(${'$'}discussionId: ID!) {
+                  $op(input: {discussionId: ${'$'}discussionId}) {
+                    discussion { id closed }
+                  }
+                }
+            """.trimIndent()
+            val vars = buildJsonObject { put("discussionId", JsonPrimitive(discussionId)) }
+            val resp = apiService.graphql(GraphQlRequestDto(query = mutation, variables = vars))
+            if (!resp.isSuccessful) throw IllegalStateException(parseError(resp, "操作失败"))
+            val root = resp.body()?.jsonObject ?: throw IllegalStateException("响应为空")
+            val errors = root["errors"]?.jsonArray
+            if (errors != null && errors.isNotEmpty()) {
+                val msg = errors.first().jsonObject["message"]?.jsonPrimitive?.content ?: "操作失败"
+                throw IllegalStateException(msg)
+            }
         }
     }
 

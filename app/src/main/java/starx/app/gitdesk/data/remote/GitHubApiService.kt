@@ -257,7 +257,8 @@ interface GitHubApiService {
     suspend fun listWorkflowRuns(
         @Path("owner") owner: String,
         @Path("repo") repo: String,
-        @Query("per_page") perPage: Int = 25
+        @Query("per_page") perPage: Int = 25,
+        @Query("page") page: Int = 1
     ): Response<WorkflowRunsResponseDto>
 
     @GET("repos/{owner}/{repo}/actions/runs/{run_id}/jobs")

@@ -75,7 +75,7 @@ interface GitHubRepository {
 
     // Actions & Releases
     suspend fun listWorkflows(owner: String, repo: String): Result<List<RepoWorkflow>>
-    suspend fun listWorkflowRuns(owner: String, repo: String): Result<List<RepoWorkflowRun>>
+    suspend fun listWorkflowRuns(owner: String, repo: String, page: Int = 1): Result<List<RepoWorkflowRun>>
     suspend fun listWorkflowJobs(owner: String, repo: String, runId: Long): Result<List<RepoWorkflowJob>>
     suspend fun rerunWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit>
     suspend fun cancelWorkflowRun(owner: String, repo: String, runId: Long): Result<Unit>
@@ -184,8 +184,12 @@ interface GitHubRepository {
     suspend fun createWebhook(owner: String, repo: String, url: String, events: List<String>): Result<RepoWebhook>
     suspend fun deleteWebhook(owner: String, repo: String, hookId: Long): Result<Unit>
     suspend fun listRepoDiscussions(owner: String, repo: String): Result<List<RepoDiscussion>>
+    suspend fun listRepoDiscussionsPage(owner: String, repo: String, afterCursor: String? = null): Result<RepoDiscussionPage>
+    suspend fun createDiscussion(repositoryId: String, categoryId: String, title: String, body: String): Result<RepoDiscussion>
     suspend fun listDiscussionComments(owner: String, repo: String, number: Int): Result<List<RepoDiscussionComment>>
-    suspend fun addDiscussionComment(discussionId: String, body: String): Result<RepoDiscussionComment>
+    suspend fun addDiscussionComment(discussionId: String, body: String, replyToId: String? = null): Result<RepoDiscussionComment>
+    suspend fun markDiscussionCommentAsAnswer(commentId: String, isAnswer: Boolean): Result<Unit>
+    suspend fun setDiscussionClosed(discussionId: String, closed: Boolean): Result<Unit>
 
     // Personal Dashboard, Activity Feed & Branch Merge
     suspend fun searchDashboardIssues(query: String): Result<List<DashboardIssueItem>>

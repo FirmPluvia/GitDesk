@@ -57,6 +57,21 @@ data class RepoWebhook(
     val url: String
 )
 
+data class RepoDiscussionCategory(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val isAnswerable: Boolean = false
+)
+
+data class RepoDiscussionPage(
+    val repositoryId: String,
+    val categories: List<RepoDiscussionCategory>,
+    val discussions: List<RepoDiscussion>,
+    val endCursor: String?,
+    val hasNextPage: Boolean
+)
+
 data class RepoDiscussion(
     val id: String,
     val number: Int,
@@ -66,12 +81,21 @@ data class RepoDiscussion(
     val authorLogin: String,
     val createdAt: String,
     val commentsCount: Int,
-    val url: String
+    val url: String,
+    val isClosed: Boolean = false,
+    val isAnswered: Boolean = false,
+    val isAnswerable: Boolean = false,
+    val viewerCanClose: Boolean = false,
+    val viewerCanReopen: Boolean = false
 )
 
 data class RepoDiscussionComment(
     val id: String,
     val body: String,
     val authorLogin: String,
-    val createdAt: String
+    val createdAt: String,
+    val isAnswer: Boolean = false,
+    val viewerCanMarkAsAnswer: Boolean = false,
+    val viewerCanUnmarkAsAnswer: Boolean = false,
+    val replies: List<RepoDiscussionComment> = emptyList()
 )

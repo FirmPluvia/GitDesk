@@ -71,6 +71,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -155,6 +156,7 @@ internal fun ReleasesTabContent(
     onOpenCreate: () -> Unit,
     onOpenWizard: () -> Unit = {},
     onEditRelease: (RepoRelease) -> Unit,
+    onDeleteRelease: (releaseId: Long, tagName: String, deleteTag: Boolean) -> Unit = { _, _, _ -> },
     onOpenTagCode: (String) -> Unit,
     onUploadAsset: (releaseId: Long, uri: Uri, fileName: String, mimeType: String) -> Unit,
     onDeleteAsset: (assetId: Long, assetName: String) -> Unit,
@@ -164,6 +166,7 @@ internal fun ReleasesTabContent(
     val context = LocalContext.current
     var pendingUploadReleaseId by remember { mutableStateOf<Long?>(null) }
     var deletingAsset by remember { mutableStateOf<starx.app.gitdesk.domain.model.RepoReleaseAsset?>(null) }
+    var deletingRelease by remember { mutableStateOf<RepoRelease?>(null) }
 
     val assetPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -255,6 +258,17 @@ internal fun ReleasesTabContent(
                                         modifier = Modifier.size(34.dp)
                                     ) {
                                         Icon(Icons.Default.Edit, contentDescription = "编辑 Release", modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(
+                                        onClick = { deletingRelease = rel },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.DeleteOutline,
+                                            contentDescription = "删除 Release",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }
@@ -434,6 +448,49 @@ internal fun ReleasesTabContent(
             },
             dismissButton = {
                 TextButton(onClick = { deletingAsset = null }) { Text("取消") }
+            }
+        )
+    }
+
+    if (deletingRelease != null) {
+        val target = deletingRelease!!
+        var alsoDeleteTag by remember(target.id) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { deletingRelease = null },
+            title = { Text("删除 Release") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("确认删除 Release「${target.name.ifBlank { target.tagName }}」吗？此操作不可撤销。")
+                    if (target.tagName.isNotBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { alsoDeleteTag = !alsoDeleteTag },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = alsoDeleteTag,
+                                onCheckedChange = { alsoDeleteTag = it }
+                            )
+                            Text(
+                                text = "同时删除 Tag (${target.tagName})",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteRelease(target.id, target.tagName, alsoDeleteTag)
+                        deletingRelease = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text("删除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingRelease = null }) { Text("取消") }
             }
         )
     }

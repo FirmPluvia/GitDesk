@@ -99,6 +99,9 @@ data class RepoDetailUiState(
     val workflows: List<RepoWorkflow> = emptyList(),
     val workflowRuns: List<RepoWorkflowRun> = emptyList(),
     val isLoadingActions: Boolean = false,
+    val actionsPage: Int = 1,
+    val hasMoreActions: Boolean = false,
+    val isLoadingMoreActions: Boolean = false,
     val selectedRun: RepoWorkflowRun? = null,
     val selectedRunJobs: List<RepoWorkflowJob> = emptyList(),
     val selectedRunArtifacts: List<RepoWorkflowArtifact> = emptyList(),
@@ -439,16 +442,47 @@ class RepoDetailViewModel @Inject constructor(
     fun loadActions() {
         val repo = _uiState.value.repo ?: return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingActions = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoadingActions = true, actionsPage = 1, hasMoreActions = false, errorMessage = null) }
             val workflows = gitHubRepository.listWorkflows(repo.ownerLogin, repo.name).getOrDefault(emptyList())
-            gitHubRepository.listWorkflowRuns(repo.ownerLogin, repo.name).fold(
+            gitHubRepository.listWorkflowRuns(repo.ownerLogin, repo.name, page = 1).fold(
                 onSuccess = { runs ->
                     _uiState.update {
-                        it.copy(workflows = workflows, workflowRuns = runs, isLoadingActions = false)
+                        it.copy(
+                            workflows = workflows,
+                            workflowRuns = runs,
+                            actionsPage = 1,
+                            hasMoreActions = runs.size >= 25,
+                            isLoadingActions = false
+                        )
                     }
                 },
                 onFailure = { e ->
                     _uiState.update { it.copy(isLoadingActions = false, errorMessage = e.message) }
+                }
+            )
+        }
+    }
+
+    fun loadMoreActions() {
+        val st = _uiState.value
+        val repo = st.repo ?: return
+        if (st.isLoadingActions || st.isLoadingMoreActions || !st.hasMoreActions) return
+        val nextPage = st.actionsPage + 1
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingMoreActions = true) }
+            gitHubRepository.listWorkflowRuns(repo.ownerLogin, repo.name, page = nextPage).fold(
+                onSuccess = { more ->
+                    _uiState.update { cur ->
+                        cur.copy(
+                            workflowRuns = (cur.workflowRuns + more).distinctBy { it.id },
+                            actionsPage = nextPage,
+                            hasMoreActions = more.size >= 25,
+                            isLoadingMoreActions = false
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update { it.copy(isLoadingMoreActions = false, errorMessage = e.message) }
                 }
             )
         }
@@ -643,12 +677,24 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
-    fun deleteRelease(releaseId: Long) {
+    fun deleteRelease(releaseId: Long, tagName: String = "", deleteTag: Boolean = false) {
         val repo = _uiState.value.repo ?: return
         viewModelScope.launch {
             gitHubRepository.deleteRelease(repo.ownerLogin, repo.name, releaseId).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已删除 Release") }
+                    if (deleteTag && tagName.isNotBlank()) {
+                        gitHubRepository.deleteTag(repo.ownerLogin, repo.name, tagName).fold(
+                            onSuccess = {
+                                _uiState.update { it.copy(actionMessage = "已删除 Release 与 Tag $tagName") }
+                                loadBranchesAndTags()
+                            },
+                            onFailure = { e ->
+                                _uiState.update { it.copy(errorMessage = "已删除 Release，但删除 Tag 失败: ${e.message}") }
+                            }
+                        )
+                    } else {
+                        _uiState.update { it.copy(actionMessage = "已删除 Release") }
+                    }
                     loadReleases()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
