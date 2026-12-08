@@ -1352,7 +1352,7 @@ private fun CommitsTabContent(
             return
         }
         if (commits.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无提交记录") }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalStrings.current["commits.empty"]) }
             return
         }
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1716,7 +1716,7 @@ private fun IssuesTabContent(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("新建", style = MaterialTheme.typography.labelMedium)
+                    Text(LocalStrings.current["repo.new_issue"], style = MaterialTheme.typography.labelMedium)
                 }
                 IconButton(
                     onClick = onRefresh,
@@ -1834,7 +1834,7 @@ private fun PullRequestsTabContent(
         if (state.isLoadingPrs) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else if (state.pullRequests.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Pull Requests") }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalStrings.current["pr.empty"]) }
         } else {
             LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.pullRequests, key = { it.id }) { pr ->
@@ -1937,12 +1937,12 @@ private fun IssueDetailSheet(
             if (issue.body.isNotBlank()) MarkdownText(markdown = issue.body, repoWebBaseUrl = repoWebBaseUrl, onLinkClick = onLinkClick, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onToggleState) {
-                    Text(if (issue.state == "open") "关闭 Issue" else "重新打开 Issue")
+                    Text(if (issue.state == "open") LocalStrings.current["issues.close"] else LocalStrings.current["issues.reopen"])
                 }
                 OutlinedButton(onClick = { showEditDialog = true }) {
                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("编辑")
+                    Text(LocalStrings.current["common.edit"])
                 }
                 OutlinedButton(onClick = {
                     onLoadLabels()

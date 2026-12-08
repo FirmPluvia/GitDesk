@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -111,6 +112,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -239,7 +241,7 @@ internal fun ActionsTabContent(
                             onClick = onRefresh,
                             modifier = Modifier.size(34.dp)
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Refresh, contentDescription = strings["common.refresh"], modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -269,7 +271,7 @@ internal fun ActionsTabContent(
                 Text("${strings["actions.recent_runs"]} (${filteredRuns.size}/${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (state.workflows.isEmpty()) {
                     IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = strings["common.refresh"], modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -277,21 +279,66 @@ internal fun ActionsTabContent(
 
         if (state.workflowRuns.isNotEmpty()) {
             item(key = "actions_runs_search") {
-                OutlinedTextField(
-                    value = runSearchQuery,
-                    onValueChange = { runSearchQuery = it },
-                    placeholder = { Text(strings["actions.search_runs"]) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            if (runSearchQuery.isEmpty()) {
+                                Text(
+                                    text = strings["actions.search_runs"],
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            BasicTextField(
+                                value = runSearchQuery,
+                                onValueChange = { runSearchQuery = it },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         if (runSearchQuery.isNotEmpty()) {
-                            IconButton(onClick = { runSearchQuery = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "清除")
+                            IconButton(
+                                onClick = { runSearchQuery = "" },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = strings["common.clear"],
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
                             }
                         }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    }
+                }
             }
         }
 
@@ -479,12 +526,12 @@ private fun AllWorkflowsSheet(
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.close"])
                     }
                 },
                 actions = {
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = strings["common.refresh"])
                     }
                 }
             )
@@ -496,7 +543,7 @@ private fun AllWorkflowsSheet(
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "清除")
+                            Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.clear"])
                         }
                     }
                 },
@@ -552,7 +599,7 @@ internal fun WorkflowRunDetailSheet(
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = { Text("Workflow #${run.runNumber}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "关闭") } }
+                navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.close"]) } }
             )
         Column(
             modifier = Modifier
@@ -563,12 +610,12 @@ internal fun WorkflowRunDetailSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(run.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("#${run.runNumber} • 状态: ${run.conclusion ?: run.status} • 分支: ${run.branch}", style = MaterialTheme.typography.labelMedium)
+            Text("#${run.runNumber} • ${LocalStrings.current["common.status"]}: ${run.conclusion ?: run.status} • ${LocalStrings.current["common.branch"]}: ${run.branch}", style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (run.status == "completed") {
-                    Button(onClick = onRerun, modifier = Modifier.weight(1f)) { Text("重新运行 (Re-run)") }
+                    Button(onClick = onRerun, modifier = Modifier.weight(1f)) { Text(LocalStrings.current["actions.rerun"]) }
                 } else {
-                    OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消运行") }
+                    OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text(LocalStrings.current["actions.cancel_run"]) }
                 }
             }
             if (errorMessage != null) {
@@ -579,7 +626,7 @@ internal fun WorkflowRunDetailSheet(
             }
             if (artifacts.isNotEmpty()) {
                 HorizontalDivider()
-                Text("构建产物 (Artifacts • ${artifacts.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("${LocalStrings.current["actions.artifacts"]} (${artifacts.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 artifacts.forEach { artifact ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -592,7 +639,7 @@ internal fun WorkflowRunDetailSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(artifact.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                                 Text(
-                                    text = if (artifact.expired) "${formatBytes(artifact.sizeBytes)} • 已过期" else "${formatBytes(artifact.sizeBytes)} • ZIP",
+                                    text = if (artifact.expired) "${formatBytes(artifact.sizeBytes)} • ${LocalStrings.current["actions.expired"]}" else "${formatBytes(artifact.sizeBytes)} • ZIP",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (artifact.expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -607,7 +654,7 @@ internal fun WorkflowRunDetailSheet(
                                     Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (downloadingArtifactId == artifact.id) "下载中…" else "下载")
+                                Text(if (downloadingArtifactId == artifact.id) LocalStrings.current["common.downloading"] else LocalStrings.current["common.download"])
                             }
                         }
                     }
@@ -631,7 +678,7 @@ internal fun WorkflowRunDetailSheet(
                                     Text(job.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 TextButton(onClick = { onOpenFullLog(job) }) {
-                                    Text("全文日志", style = MaterialTheme.typography.labelMedium)
+                                    Text(LocalStrings.current["actions.full_log"], style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                             job.steps.forEach { step ->
@@ -650,7 +697,7 @@ internal fun WorkflowRunDetailSheet(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text("错误注解 (Annotations)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                        Text(LocalStrings.current["actions.annotations"], style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                                         job.annotations.forEach { ann ->
                                             Text(
                                                 text = "${ann.path}:${ann.startLine} — ${ann.message}",
@@ -673,7 +720,7 @@ internal fun WorkflowRunDetailSheet(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("失败日志摘录", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                                            Text(LocalStrings.current["actions.error_excerpt"], style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
                                             IconButton(
                                                 onClick = { clipboard.setText(AnnotatedString(job.errorLogExcerpt)) },
                                                 modifier = Modifier.size(24.dp)
@@ -731,7 +778,7 @@ internal fun WorkflowDispatchDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("触发工作流 · ${workflow.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text("${LocalStrings.current["actions.dispatch_title"]} · ${workflow.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -742,7 +789,7 @@ internal fun WorkflowDispatchDialog(
                         onClick = { branchMenuExpanded = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("分支: $selectedRef", modifier = Modifier.weight(1f))
+                        Text("${LocalStrings.current["common.branch"]}: $selectedRef", modifier = Modifier.weight(1f))
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
                     DropdownMenu(
@@ -838,7 +885,7 @@ internal fun WorkflowDispatchDialog(
             ) { Text(LocalStrings.current["actions.run"]) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(LocalStrings.current["common.cancel"]) }
         }
     )
 }

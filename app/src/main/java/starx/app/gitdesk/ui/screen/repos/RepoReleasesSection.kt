@@ -224,14 +224,14 @@ internal fun ReleasesTabContent(
                     enabled = !state.isLoadingReleases,
                     modifier = Modifier.size(34.dp)
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = LocalStrings.current["common.refresh"], modifier = Modifier.size(18.dp))
                 }
             }
         }
         if (state.isLoadingReleases) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else if (state.releases.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无 Release 发版") }
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalStrings.current["releases.empty"]) }
         } else {
             val listState = rememberLazyListState()
             LaunchedEffect(state.highlightedReleaseTag, state.releases.size) {
@@ -281,14 +281,14 @@ internal fun ReleasesTabContent(
                                         if (state.uploadingReleaseId == rel.id) {
                                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                         } else {
-                                            Icon(Icons.Default.Upload, contentDescription = "上传附件", modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Upload, contentDescription = LocalStrings.current["releases.upload_asset"], modifier = Modifier.size(18.dp))
                                         }
                                     }
                                     IconButton(
                                         onClick = { onEditRelease(rel) },
                                         modifier = Modifier.size(34.dp)
                                     ) {
-                                        Icon(Icons.Default.Edit, contentDescription = "编辑 Release", modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Edit, contentDescription = LocalStrings.current["releases.edit"], modifier = Modifier.size(18.dp))
                                     }
                                     IconButton(
                                         onClick = { deletingRelease = rel },
@@ -296,7 +296,7 @@ internal fun ReleasesTabContent(
                                     ) {
                                         Icon(
                                             Icons.Default.DeleteOutline,
-                                            contentDescription = "删除 Release",
+                                            contentDescription = LocalStrings.current["releases.delete"],
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -381,11 +381,11 @@ internal fun ReleasesTabContent(
                                 val isApk = asset.name.endsWith(".apk", ignoreCase = true)
                                 val isDownloading = state.downloadingAssetId == asset.id
                                 val actionLabel = when {
-                                    isDownloading -> "下载中…"
-                                    !isApk -> "下载附件"
-                                    uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL -> "下载并安装 APK"
-                                    uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_ONLY -> "下载 APK"
-                                    else -> "浏览器下载"
+                                    isDownloading -> LocalStrings.current["common.downloading"]
+                                    !isApk -> LocalStrings.current["releases.download_asset"]
+                                    uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_AND_INSTALL -> LocalStrings.current["releases.install_apk"]
+                                    uiConfig.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_ONLY -> LocalStrings.current["releases.download_apk"]
+                                    else -> LocalStrings.current["releases.download_browser"]
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -466,7 +466,7 @@ internal fun ReleasesTabContent(
                                         ) {
                                             Icon(
                                                 Icons.Default.DeleteOutline,
-                                                contentDescription = "删除附件",
+                                                contentDescription = LocalStrings.current["releases.delete_asset_title"],
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -508,8 +508,8 @@ internal fun ReleasesTabContent(
         val target = deletingAsset!!
         AlertDialog(
             onDismissRequest = { deletingAsset = null },
-            title = { Text("删除 Release 附件") },
-            text = { Text("确认删除附件「${target.name}」吗？") },
+            title = { Text(LocalStrings.current["releases.delete_asset_title"]) },
+            text = { Text("${LocalStrings.current["releases.delete_asset_confirm"]}: ${target.name}?") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -517,10 +517,10 @@ internal fun ReleasesTabContent(
                         deletingAsset = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("删除") }
+                ) { Text(LocalStrings.current["common.delete"]) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingAsset = null }) { Text("取消") }
+                TextButton(onClick = { deletingAsset = null }) { Text(LocalStrings.current["common.cancel"]) }
             }
         )
     }
@@ -533,7 +533,7 @@ internal fun ReleasesTabContent(
             title = { Text(LocalStrings.current["releases.delete_title"]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("确认删除 Release「${target.name.ifBlank { target.tagName }}」吗？此操作不可撤销。")
+                    Text("${LocalStrings.current["releases.delete_confirm"]}: ${target.name.ifBlank { target.tagName }}?")
                     if (target.tagName.isNotBlank()) {
                         Row(
                             modifier = Modifier
@@ -560,10 +560,10 @@ internal fun ReleasesTabContent(
                         deletingRelease = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                ) { Text("删除") }
+                ) { Text(LocalStrings.current["common.delete"]) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingRelease = null }) { Text("取消") }
+                TextButton(onClick = { deletingRelease = null }) { Text(LocalStrings.current["common.cancel"]) }
             }
         )
     }
@@ -583,7 +583,7 @@ internal fun UpsertReleaseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialRelease == null) "新建 Release" else "编辑 Release") },
+        title = { Text(if (initialRelease == null) LocalStrings.current["repo.new_release"] else LocalStrings.current["releases.edit"]) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -592,21 +592,21 @@ internal fun UpsertReleaseDialog(
                 OutlinedTextField(
                     value = tagName,
                     onValueChange = { tagName = it },
-                    label = { Text("Tag 标签 (如 v1.4.0)") },
+                    label = { Text(LocalStrings.current["releases.tag_hint"]) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("发布标题") },
+                    label = { Text(LocalStrings.current["releases.title_hint"]) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 MarkdownEditorField(
                     value = body,
                     onValueChange = { body = it },
-                    label = "更新说明 (支持 Markdown)",
+                    label = LocalStrings.current["releases.body_hint"],
                     minLines = 4,
                     maxLines = 8,
                     modifier = Modifier.fillMaxWidth()
@@ -616,7 +616,7 @@ internal fun UpsertReleaseDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("标记为预发布 (Pre-release)")
+                    Text(LocalStrings.current["releases.prerelease_label"])
                     Switch(checked = isPrerelease, onCheckedChange = { isPrerelease = it })
                 }
                 if (onDelete != null) {
@@ -625,7 +625,7 @@ internal fun UpsertReleaseDialog(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("删除此 Release")
+                        Text(LocalStrings.current["releases.delete_this"])
                     }
                 }
             }
@@ -635,11 +635,11 @@ internal fun UpsertReleaseDialog(
                 onClick = { onSave(tagName, title, body, isPrerelease) },
                 enabled = tagName.isNotBlank()
             ) {
-                Text("保存")
+                Text(LocalStrings.current["common.save"])
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(LocalStrings.current["common.cancel"]) }
         }
     )
 }

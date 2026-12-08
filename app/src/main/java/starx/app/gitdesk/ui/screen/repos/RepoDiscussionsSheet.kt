@@ -330,11 +330,11 @@ fun RepoDiscussionsSheet(
             navigationIcon = {
                 if (state.selectedDiscussion != null) {
                     IconButton(onClick = viewModel::backToList) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回列表")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = LocalStrings.current["common.back_list"])
                     }
                 } else {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.close"])
                     }
                 }
             },
@@ -347,7 +347,7 @@ fun RepoDiscussionsSheet(
                         }
                     }
                     IconButton(onClick = viewModel::refresh, enabled = !state.isLoading) {
-                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        Icon(Icons.Default.Refresh, contentDescription = LocalStrings.current["common.refresh"])
                     }
                 } else {
                     if (active.viewerCanClose || active.viewerCanReopen) {
@@ -370,7 +370,7 @@ fun RepoDiscussionsSheet(
                                 }
                             }
                         ) {
-                            Icon(Icons.Default.OpenInBrowser, contentDescription = "浏览器查看")
+                            Icon(Icons.Default.OpenInBrowser, contentDescription = LocalStrings.current["common.open_browser"])
                         }
                     }
                 }
@@ -416,7 +416,7 @@ fun RepoDiscussionsSheet(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("该仓库暂无 Discussions（或未开启讨论区）", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(LocalStrings.current["disc.empty"], color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> Column(modifier = Modifier.fillMaxSize()) {
                     OutlinedTextField(
@@ -427,7 +427,7 @@ fun RepoDiscussionsSheet(
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = "清除")
+                                    Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.clear"])
                                 }
                             }
                         },
@@ -469,7 +469,7 @@ fun RepoDiscussionsSheet(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text("没有匹配的讨论内容", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(LocalStrings.current["disc.no_match"], color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (state.repositoryId.isNotBlank() && state.categories.isNotEmpty()) {
                                     OutlinedButton(onClick = { showCreateDialog = true }) {
                                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -530,7 +530,7 @@ fun RepoDiscussionsSheet(
                                             }
                                         }
                                         Text(
-                                            text = "${disc.authorLogin} • ${disc.commentsCount} 条回复 • ${disc.createdAt.take(10)}",
+                                            text = "${disc.authorLogin} • ${disc.commentsCount} ${LocalStrings.current["disc.replies_count"]} • ${disc.createdAt.take(10)}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -604,11 +604,11 @@ fun RepoDiscussionsSheet(
                     MarkdownText(markdown = active.body, modifier = Modifier.fillMaxWidth())
                 }
                 HorizontalDivider()
-                Text("回复 (${state.comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("${LocalStrings.current["disc.reply"]} (${state.comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (state.isLoading) {
                     CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp))
                 } else if (state.comments.isEmpty()) {
-                    Text("暂无回复，快来发表第一条评论吧", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(LocalStrings.current["disc.no_comments"], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     state.comments.forEach { c ->
                         val cardBorder = if (c.isAnswer) BorderStroke(1.dp, Color(0xFF16A34A).copy(alpha = 0.6f)) else null
@@ -644,7 +644,7 @@ fun RepoDiscussionsSheet(
                                                 modifier = Modifier.size(14.dp)
                                             )
                                             Text(
-                                                text = "已采纳答案",
+                                                text = LocalStrings.current["disc.accepted_answer"],
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = Color(0xFF16A34A),
                                                 fontWeight = FontWeight.SemiBold
@@ -715,7 +715,7 @@ fun RepoDiscussionsSheet(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "正在回复 @${target.authorLogin}",
+                                text = "${LocalStrings.current["disc.replying_to"]} @${target.authorLogin}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -731,7 +731,7 @@ fun RepoDiscussionsSheet(
                 MarkdownEditorField(
                     value = replyText,
                     onValueChange = { replyText = it },
-                    label = if (replyingToComment != null) "回复 @${replyingToComment!!.authorLogin}（支持 Markdown）" else "发表回复（支持 Markdown）",
+                    label = if (replyingToComment != null) "${LocalStrings.current["disc.reply"]} @${replyingToComment!!.authorLogin}" else LocalStrings.current["disc.reply_hint"],
                     minLines = 2,
                     maxLines = 6,
                     modifier = Modifier.fillMaxWidth()
@@ -749,9 +749,9 @@ fun RepoDiscussionsSheet(
                 ) {
                     Text(
                         when {
-                            active.isClosed -> "讨论已关闭"
-                            state.isReplying -> "发送中…"
-                            replyingToComment != null -> "发送楼中楼回复"
+                            active.isClosed -> LocalStrings.current["disc.is_closed_btn"]
+                            state.isReplying -> LocalStrings.current["disc.sending"]
+                            replyingToComment != null -> LocalStrings.current["disc.send_nested"]
                             else -> LocalStrings.current["disc.send_reply"]
                         }
                     )
@@ -775,7 +775,7 @@ fun RepoDiscussionsSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (state.categories.isNotEmpty()) {
-                        Text("选择分类", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(LocalStrings.current["disc.pick_category"], style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -794,14 +794,14 @@ fun RepoDiscussionsSheet(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        label = { Text("讨论标题") },
+                        label = { Text(LocalStrings.current["disc.title_hint"]) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     MarkdownEditorField(
                         value = body,
                         onValueChange = { body = it },
-                        label = "讨论内容（支持 Markdown）",
+                        label = LocalStrings.current["disc.body_hint"],
                         minLines = 4,
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth()
@@ -817,14 +817,14 @@ fun RepoDiscussionsSheet(
                     },
                     enabled = !state.isCreating && title.isNotBlank() && pickedCategoryId.isNotBlank()
                 ) {
-                    Text(if (state.isCreating) "发布中…" else "发布")
+                    Text(if (state.isCreating) LocalStrings.current["disc.publishing"] else LocalStrings.current["disc.publish"])
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showCreateDialog = false },
                     enabled = !state.isCreating
-                ) { Text("取消") }
+                ) { Text(LocalStrings.current["common.cancel"]) }
             }
         )
     }

@@ -247,7 +247,7 @@ internal fun OverviewTabContent(
                 AssistChip(
                     onClick = onOpenInsights,
                     leadingIcon = { Icon(Icons.Default.Insights, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("洞察") }
+                    label = { Text(LocalStrings.current["overview.insights"]) }
                 )
             }
         }
@@ -298,13 +298,13 @@ internal fun OverviewTabContent(
                                 onClick = { onAiReadme(ReadmeAiMode.SUMMARIZE) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                             ) {
-                                Text("AI 摘要", style = MaterialTheme.typography.labelSmall)
+                                Text(LocalStrings.current["overview.ai_summary"], style = MaterialTheme.typography.labelSmall)
                             }
                             TextButton(
                                 onClick = { onAiReadme(ReadmeAiMode.TRANSLATE_ZH) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                             ) {
-                                Text("AI 翻译", style = MaterialTheme.typography.labelSmall)
+                                Text(LocalStrings.current["overview.ai_translate"], style = MaterialTheme.typography.labelSmall)
                             }
                         }
                         if (isLoading || isParsingReadme) {
@@ -317,7 +317,7 @@ internal fun OverviewTabContent(
                 if (readmeText.isNullOrBlank()) {
                     item(key = "ov_readme_empty") {
                         Text(
-                            "该仓库暂无 README 文件",
+                            LocalStrings.current["overview.no_readme"],
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

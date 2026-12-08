@@ -448,7 +448,7 @@ fun ReleaseWizardSheet(
                         viewModel.cancelAndReset()
                         onDismiss()
                     }) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.close"])
                     }
                 }
             )
@@ -470,15 +470,15 @@ fun ReleaseWizardSheet(
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val det = state.detected
                             if (det != null) {
-                                Text("已自动识别版本文件：${det.filePath}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text("${LocalStrings.current["wizard.detected_file"]}: ${det.filePath}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = "当前版本：${det.currentVersionName}" + (det.currentVersionCode?.let { " (versionCode $it)" } ?: ""),
+                                    text = "${LocalStrings.current["wizard.current_version"]}: ${det.currentVersionName}" + (det.currentVersionCode?.let { " (versionCode $it)" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             } else {
-                                Text("未检测到 app/build.gradle.kts 或 package.json", style = MaterialTheme.typography.titleSmall)
-                                Text("将直接基于当前分支最新提交创建 Tag 并触发 CI 构建。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(LocalStrings.current["wizard.no_version_file"], style = MaterialTheme.typography.titleSmall)
+                                Text(LocalStrings.current["wizard.no_version_file_sub"], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -486,7 +486,7 @@ fun ReleaseWizardSheet(
                     OutlinedTextField(
                         value = versionName,
                         onValueChange = { versionName = it },
-                        label = { Text("目标版本号（将自动打标签 v${versionName.trim().removePrefix("v")}）") },
+                        label = { Text("${LocalStrings.current["wizard.target_version"]} (v${versionName.trim().removePrefix("v")})") },
                         singleLine = true,
                         enabled = !state.isRunning,
                         modifier = Modifier.fillMaxWidth()
@@ -540,7 +540,7 @@ fun ReleaseWizardSheet(
                         if (state.isGeneratingNotes) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("AI 正在整理 Release Notes…")
+                            Text(LocalStrings.current["wizard.ai_generating"])
                         } else {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -556,13 +556,13 @@ fun ReleaseWizardSheet(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("AI 生成的更新日志", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(LocalStrings.current["wizard.ai_result_title"], style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                     TextButton(
                                         onClick = { clipboard.setText(AnnotatedString(state.generatedReleaseNotes)) }
                                     ) {
                                         Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("复制", style = MaterialTheme.typography.labelSmall)
+                                        Text(LocalStrings.current["common.copy"], style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                                 Text(
@@ -593,7 +593,7 @@ fun ReleaseWizardSheet(
                         if (state.isRunning) {
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(state.currentStage.ifBlank { "执行中…" })
+                            Text(state.currentStage.ifBlank { LocalStrings.current["wizard.running"] })
                         } else {
                             Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -608,7 +608,7 @@ fun ReleaseWizardSheet(
                     if (state.logs.isNotEmpty()) {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("执行进度日志", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                Text(LocalStrings.current["wizard.logs_title"], style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                                 state.logs.forEach { line ->
                                     Text(
                                         text = line,
