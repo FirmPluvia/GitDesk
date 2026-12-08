@@ -1172,6 +1172,7 @@ fun RepoDetailScreen(
                         ) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = "AI 诊断日志", tint = MaterialTheme.colorScheme.primary)
                         }
+                        val logShareContext = LocalContext.current
                         IconButton(
                             onClick = {
                                 val text = logLines.joinToString("\n")
@@ -1181,7 +1182,7 @@ fun RepoDetailScreen(
                                     putExtra(Intent.EXTRA_TEXT, text)
                                 }
                                 runCatching {
-                                    context.startActivity(Intent.createChooser(sendIntent, "分享/导出日志").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    logShareContext.startActivity(Intent.createChooser(sendIntent, "分享/导出日志").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 }
                             },
                             enabled = !state.isLoadingJobFullLog && logLines.isNotEmpty()
@@ -1955,6 +1956,8 @@ private fun IssueDetailSheet(
             comments.forEach { c ->
                 EnhancedCommentCard(
                     comment = c,
+                    repoWebBaseUrl = repoWebBaseUrl,
+                    onLinkClick = onLinkClick,
                     isAuthor = currentUserLogin.isNotBlank() && c.authorLogin.equals(currentUserLogin, ignoreCase = true),
                     onEdit = { newBody -> onEditComment(c.id, newBody) },
                     onDelete = { onDeleteComment(c.id) },
@@ -2151,6 +2154,8 @@ private fun PullRequestDetailSheet(
             comments.forEach { c ->
                 EnhancedCommentCard(
                     comment = c,
+                    repoWebBaseUrl = repoWebBaseUrl,
+                    onLinkClick = onLinkClick,
                     isAuthor = currentUserLogin.isNotBlank() && c.authorLogin.equals(currentUserLogin, ignoreCase = true),
                     onEdit = { newBody -> onEditComment(c.id, newBody) },
                     onDelete = { onDeleteComment(c.id) },
@@ -2366,6 +2371,8 @@ private fun LabelsAssigneesDialog(
 @Composable
 private fun EnhancedCommentCard(
     comment: starx.app.gitdesk.domain.model.RepoComment,
+    repoWebBaseUrl: String? = null,
+    onLinkClick: ((String) -> Boolean)? = null,
     isAuthor: Boolean,
     onEdit: (String) -> Unit,
     onDelete: () -> Unit,
