@@ -181,7 +181,6 @@ fun LazyListScope.markdownReadmeItems(
                         block = block,
                         repoWebBaseUrl = repoWebBaseUrl,
                         onAnchorClick = onAnchorClick,
-                        onLinkClick = onLinkClick,
                         onLinkClick = onLinkClick
                     )
                 }
@@ -193,7 +192,6 @@ fun LazyListScope.markdownReadmeItems(
                         rawBaseUrl = rawBaseUrl,
                         repoWebBaseUrl = repoWebBaseUrl,
                         onAnchorClick = onAnchorClick,
-                        onLinkClick = onLinkClick,
                         onLinkClick = onLinkClick
                     )
                 }
@@ -219,7 +217,6 @@ private fun rememberInlineAnnotated(
             codeBg = codeBg,
             repoWebBaseUrl = repoWebBaseUrl,
             onAnchorClick = onAnchorClick,
-            onLinkClick = onLinkClick,
             onLinkClick = onLinkClick,
             onExternalFallback = { url -> openExternalUrl(context, url) }
         )
@@ -445,7 +442,6 @@ private fun MarkdownSimpleBlock(
                         rawBaseUrl = rawBaseUrl,
                         repoWebBaseUrl = repoWebBaseUrl,
                         onAnchorClick = onAnchorClick,
-                        onLinkClick = onLinkClick,
                         onLinkClick = onLinkClick,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1600,7 +1596,7 @@ internal fun parseBlocks(
     while (i < lines.size) {
         val raw = lines[i]
         val trimmed = raw.trim()
-        val leadingSpaces = raw.takeWhile { it == ' ' || it == '\t' }.sumOf { if (it == '\t') 4 else 1 }
+        val leadingSpaces = raw.takeWhile { it == ' ' || it == '\t' }.fold(0) { acc, ch -> acc + if (ch == '\t') 4 else 1 }
         val indentLevel = (leadingSpaces / 2).coerceIn(0, 4)
 
         if (trimmed.startsWith("```")) {
