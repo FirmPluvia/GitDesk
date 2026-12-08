@@ -39,6 +39,7 @@ import starx.app.gitdesk.domain.model.GitHubOrganization
 import starx.app.gitdesk.domain.model.RepoCollaborator
 import starx.app.gitdesk.domain.model.RepoCompareResult
 import starx.app.gitdesk.domain.model.RepoDiscussion
+import starx.app.gitdesk.domain.model.RepoDiscussionPage
 import starx.app.gitdesk.domain.model.RepoDiscussionComment
 import starx.app.gitdesk.domain.model.RepoWebhook
 import starx.app.gitdesk.domain.model.UpdateRepoParams
