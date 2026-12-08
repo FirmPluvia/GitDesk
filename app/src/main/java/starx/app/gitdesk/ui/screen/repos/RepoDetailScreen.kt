@@ -571,8 +571,7 @@ fun RepoDetailScreen(
                         },
                         onOpenAskRepo = { showAskRepoSheet = true },
                         onOpenInsights = { showInsightsSheet = true },
-                        onLinkClick = handleGitHubLink,
-                        onRefresh = viewModel::loadReleases
+                        onLinkClick = handleGitHubLink
                     )
                     RepoTabId.COMMITS -> CommitsTabContent(
                         commits = state.commits,
@@ -665,8 +664,7 @@ fun RepoDetailScreen(
                             },
                             onOpenAskRepo = { showAskRepoSheet = true },
                             onOpenInsights = { showInsightsSheet = true },
-                            onLinkClick = handleGitHubLink,
-                            onRefresh = viewModel::loadReleases
+                            onLinkClick = handleGitHubLink
                         )
                         RepoTabId.COMMITS -> CommitsTabContent(
                             commits = state.commits,
