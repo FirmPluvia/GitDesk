@@ -11,9 +11,12 @@ import starx.app.gitdesk.domain.model.RepoTabId
 
 @Immutable
 class AppStrings(
-    val entries: Map<String, String>
+    val entries: Map<String, String>,
+    val isChinese: Boolean = true
 ) {
     operator fun get(key: String): String = entries[key] ?: key
+
+    fun t(zh: String): String = if (isChinese) zh else (zhToEnTranslations[zh] ?: zh)
 
     // Terms
     val termActions get() = get("term.actions")
@@ -664,6 +667,6 @@ object I18nCatalog {
         if (customOverrides.isNotEmpty()) {
             merged.putAll(customOverrides)
         }
-        return AppStrings(merged)
+        return AppStrings(merged, isChinese = useChinese)
     }
 }
