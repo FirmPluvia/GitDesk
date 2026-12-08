@@ -46,6 +46,7 @@ data class RepoDetailUiState(
     val isOwner: Boolean = false,
     val currentUserLogin: String = "",
     val selectedTab: RepoTabId = RepoTabId.OVERVIEW,
+    val loadedTabs: Set<RepoTabId> = emptySet(),
     val activeBranch: String = "main",
     val branches: List<RepoBranch> = emptyList(),
     val tags: List<RepoTag> = emptyList(),
@@ -198,11 +199,13 @@ class RepoDetailViewModel @Inject constructor(
 
     fun selectTab(tab: RepoTabId) {
         _uiState.update { it.copy(selectedTab = tab, actionMessage = null, errorMessage = null) }
-        val repo = _uiState.value.repo ?: return
-        val branch = _uiState.value.activeBranch
+        val st = _uiState.value
+        val repo = st.repo ?: return
+        val branch = st.activeBranch
+        if (tab in st.loadedTabs) return
         when (tab) {
-            RepoTabId.OVERVIEW -> if (_uiState.value.readmeText == null) loadOverview(repo, branch)
-            RepoTabId.COMMITS -> if (_uiState.value.commits.isEmpty()) loadCommits(repo, branch)
+            RepoTabId.OVERVIEW -> if (st.readmeText == null) loadOverview(repo, branch)
+            RepoTabId.COMMITS -> loadCommits(repo, branch)
             RepoTabId.ISSUES -> loadIssues()
             RepoTabId.PULL_REQUESTS -> loadPullRequests()
             RepoTabId.ACTIONS -> loadActions()
@@ -210,9 +213,15 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
+    fun refreshCommits() {
+        val st = _uiState.value
+        val repo = st.repo ?: return
+        loadCommits(repo, st.activeBranch)
+    }
+
     fun switchBranch(branch: String) {
         val repo = _uiState.value.repo ?: return
-        _uiState.update { it.copy(activeBranch = branch, commits = emptyList()) }
+        _uiState.update { it.copy(activeBranch = branch, commits = emptyList(), loadedTabs = it.loadedTabs - RepoTabId.COMMITS - RepoTabId.OVERVIEW) }
         loadOverview(repo, branch)
         if (_uiState.value.selectedTab == RepoTabId.COMMITS) {
             loadCommits(repo, branch)
@@ -279,7 +288,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingCommits = true) }
             val commits = gitHubRepository.listCommits(repo.ownerLogin, repo.name, branch).getOrDefault(emptyList())
-            _uiState.update { it.copy(commits = commits, isLoadingCommits = false) }
+            _uiState.update { it.copy(commits = commits, isLoadingCommits = false, loadedTabs = it.loadedTabs + RepoTabId.COMMITS) }
         }
     }
 
@@ -309,7 +318,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingIssues = true, errorMessage = null) }
             gitHubRepository.listIssues(repo.ownerLogin, repo.name, filter).fold(
-                onSuccess = { list -> _uiState.update { it.copy(issues = list, issuesPage = 1, hasMoreIssues = list.size >= 30, isLoadingIssues = false) } },
+                onSuccess = { list -> _uiState.update { it.copy(issues = list, issuesPage = 1, hasMoreIssues = list.size >= 30, isLoadingIssues = false, loadedTabs = it.loadedTabs + RepoTabId.ISSUES) } },
                 onFailure = { e -> _uiState.update { it.copy(isLoadingIssues = false, errorMessage = e.message) } }
             )
         }
@@ -392,7 +401,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingPrs = true, errorMessage = null) }
             gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, filter).fold(
-                onSuccess = { list -> _uiState.update { it.copy(pullRequests = list, prsPage = 1, hasMorePrs = list.size >= 30, isLoadingPrs = false) } },
+                onSuccess = { list -> _uiState.update { it.copy(pullRequests = list, prsPage = 1, hasMorePrs = list.size >= 30, isLoadingPrs = false, loadedTabs = it.loadedTabs + RepoTabId.PULL_REQUESTS) } },
                 onFailure = { e -> _uiState.update { it.copy(isLoadingPrs = false, errorMessage = e.message) } }
             )
         }
@@ -481,7 +490,8 @@ class RepoDetailViewModel @Inject constructor(
                             workflowRuns = runs,
                             actionsPage = 1,
                             hasMoreActions = runs.size >= 25,
-                            isLoadingActions = false
+                            isLoadingActions = false,
+                            loadedTabs = it.loadedTabs + RepoTabId.ACTIONS
                         )
                     }
                 },
@@ -674,7 +684,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingReleases = true, errorMessage = null) }
             gitHubRepository.listReleases(repo.ownerLogin, repo.name).fold(
-                onSuccess = { list -> _uiState.update { it.copy(releases = list, isLoadingReleases = false) } },
+                onSuccess = { list -> _uiState.update { it.copy(releases = list, isLoadingReleases = false, loadedTabs = it.loadedTabs + RepoTabId.RELEASES) } },
                 onFailure = { e -> _uiState.update { it.copy(isLoadingReleases = false, errorMessage = e.message) } }
             )
         }

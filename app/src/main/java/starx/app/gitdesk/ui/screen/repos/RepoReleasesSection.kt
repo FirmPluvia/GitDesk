@@ -162,7 +162,8 @@ internal fun ReleasesTabContent(
     onDeleteAsset: (assetId: Long, assetName: String) -> Unit,
     onDownloadAsset: (starx.app.gitdesk.domain.model.RepoReleaseAsset, (java.io.File) -> Unit, (String) -> Unit) -> Unit,
     onReportError: (String) -> Unit,
-    onLinkClick: (String) -> Boolean = { false }
+    onLinkClick: (String) -> Boolean = { false },
+    onRefresh: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var pendingUploadReleaseId by remember { mutableStateOf<Long?>(null) }
@@ -195,7 +196,12 @@ internal fun ReleasesTabContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = onRefresh, enabled = !state.isLoadingReleases) {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                }
+            }
             if (state.isOwner) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(

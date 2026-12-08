@@ -571,19 +571,22 @@ fun RepoDetailScreen(
                         },
                         onOpenAskRepo = { showAskRepoSheet = true },
                         onOpenInsights = { showInsightsSheet = true },
-                        onLinkClick = handleGitHubLink
+                        onLinkClick = handleGitHubLink,
+                        onRefresh = viewModel::loadReleases
                     )
                     RepoTabId.COMMITS -> CommitsTabContent(
                         commits = state.commits,
                         isLoading = state.isLoadingCommits,
                         hasMore = state.hasMoreCommits,
                         isLoadingMore = state.isLoadingMoreCommits,
+                        onRefresh = viewModel::refreshCommits,
                         onLoadMore = viewModel::loadMoreCommits,
                         onClickCommit = { viewModel.openCommitDetail(it.sha) }
                     )
                     RepoTabId.ISSUES -> IssuesTabContent(
                         state = state,
                         onFilterChange = viewModel::setIssueFilter,
+                        onRefresh = viewModel::loadIssues,
                         onOpenCreate = { showCreateIssueDialog = true },
                         onSelectIssue = viewModel::openIssueDetail,
                         onLoadMore = viewModel::loadMoreIssues
@@ -591,6 +594,7 @@ fun RepoDetailScreen(
                     RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
                         state = state,
                         onFilterChange = viewModel::setPrFilter,
+                        onRefresh = viewModel::loadPullRequests,
                         onOpenCreatePr = {
                             viewModel.loadBranchesAndTags()
                             showCreatePrDialog = true
@@ -618,7 +622,8 @@ fun RepoDetailScreen(
                         onDeleteAsset = viewModel::deleteReleaseAsset,
                         onDownloadAsset = viewModel::downloadReleaseAsset,
                         onReportError = viewModel::reportError,
-                        onLinkClick = handleGitHubLink
+                        onLinkClick = handleGitHubLink,
+                        onRefresh = viewModel::loadReleases
                     )
                 }
             } else {
@@ -660,19 +665,22 @@ fun RepoDetailScreen(
                             },
                             onOpenAskRepo = { showAskRepoSheet = true },
                             onOpenInsights = { showInsightsSheet = true },
-                            onLinkClick = handleGitHubLink
+                            onLinkClick = handleGitHubLink,
+                            onRefresh = viewModel::loadReleases
                         )
                         RepoTabId.COMMITS -> CommitsTabContent(
                             commits = state.commits,
                             isLoading = state.isLoadingCommits,
                             hasMore = state.hasMoreCommits,
                             isLoadingMore = state.isLoadingMoreCommits,
+                            onRefresh = viewModel::refreshCommits,
                             onLoadMore = viewModel::loadMoreCommits,
                             onClickCommit = { viewModel.openCommitDetail(it.sha) }
                         )
                         RepoTabId.ISSUES -> IssuesTabContent(
                             state = state,
                             onFilterChange = viewModel::setIssueFilter,
+                        onRefresh = viewModel::loadIssues,
                             onOpenCreate = { showCreateIssueDialog = true },
                             onSelectIssue = viewModel::openIssueDetail,
                             onLoadMore = viewModel::loadMoreIssues
@@ -680,6 +688,7 @@ fun RepoDetailScreen(
                         RepoTabId.PULL_REQUESTS -> PullRequestsTabContent(
                             state = state,
                             onFilterChange = viewModel::setPrFilter,
+                        onRefresh = viewModel::loadPullRequests,
                             onOpenCreatePr = {
                                 viewModel.loadBranchesAndTags()
                                 showCreatePrDialog = true
@@ -707,7 +716,8 @@ fun RepoDetailScreen(
                             onDeleteAsset = viewModel::deleteReleaseAsset,
                             onDownloadAsset = viewModel::downloadReleaseAsset,
                             onReportError = viewModel::reportError,
-                            onLinkClick = handleGitHubLink
+                            onLinkClick = handleGitHubLink,
+                            onRefresh = viewModel::loadReleases
                         )
                     }
                 }
@@ -1278,18 +1288,32 @@ private fun CommitsTabContent(
     isLoading: Boolean,
     hasMore: Boolean,
     isLoadingMore: Boolean,
+    onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onClickCommit: (starx.app.gitdesk.domain.model.RepoCommitSummary) -> Unit
 ) {
-    if (isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        return
-    }
-    if (commits.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无提交记录") }
-        return
-    }
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("提交记录 (${commits.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            IconButton(onClick = onRefresh, enabled = !isLoading) {
+                Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+            }
+        }
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return
+        }
+        if (commits.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("暂无提交记录") }
+            return
+        }
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(commits, key = { it.sha }) { c ->
             Card(onClick = { onClickCommit(c) }, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -1309,6 +1333,7 @@ private fun CommitsTabContent(
                     Text(if (isLoadingMore) "正在加载更多…" else "加载更多提交")
                 }
             }
+        }
         }
     }
 
@@ -1617,6 +1642,7 @@ private fun ChangedFileDiffCard(
 private fun IssuesTabContent(
     state: RepoDetailUiState,
     onFilterChange: (String) -> Unit,
+    onRefresh: () -> Unit,
     onOpenCreate: () -> Unit,
     onSelectIssue: (RepoIssue) -> Unit,
     onLoadMore: () -> Unit
@@ -1640,10 +1666,15 @@ private fun IssuesTabContent(
                 FilterChip(selected = state.issueFilterState == "open", onClick = { onFilterChange("open") }, label = { Text("Open") })
                 FilterChip(selected = state.issueFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
             }
-            OutlinedButton(onClick = onOpenCreate) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("新建")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = onRefresh, enabled = !state.isLoadingIssues) {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                }
+                OutlinedButton(onClick = onOpenCreate) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("新建")
+                }
             }
         }
         selectedLabel?.let { activeLabel ->
@@ -1714,6 +1745,7 @@ private fun IssuesTabContent(
 private fun PullRequestsTabContent(
     state: RepoDetailUiState,
     onFilterChange: (String) -> Unit,
+    onRefresh: () -> Unit,
     onOpenCreatePr: () -> Unit,
     onSelectPr: (RepoPullRequest) -> Unit,
     onLoadMore: () -> Unit
@@ -1730,10 +1762,15 @@ private fun PullRequestsTabContent(
                 FilterChip(selected = state.prFilterState == "open", onClick = { onFilterChange("open") }, label = { Text("Open") })
                 FilterChip(selected = state.prFilterState == "closed", onClick = { onFilterChange("closed") }, label = { Text("Closed") })
             }
-            OutlinedButton(onClick = onOpenCreatePr) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(LocalStrings.current["repo.new_pr"])
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = onRefresh, enabled = !state.isLoadingPrs) {
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
+                }
+                OutlinedButton(onClick = onOpenCreatePr) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(LocalStrings.current["repo.new_pr"])
+                }
             }
         }
         if (state.isLoadingPrs) {

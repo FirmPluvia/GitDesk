@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -173,6 +174,7 @@ internal fun ActionsTabContent(
     onLoadMore: () -> Unit = {}
 ) {
     var selectedFilter by remember(state.repo?.fullName) { mutableStateOf(ActionRunFilter.ALL) }
+    var showAllWorkflowsSheet by remember { mutableStateOf(false) }
     val filteredRuns = remember(state.workflowRuns, selectedFilter) {
         when (selectedFilter) {
             ActionRunFilter.ALL -> state.workflowRuns
@@ -203,32 +205,34 @@ internal fun ActionsTabContent(
             }
         }
         if (state.workflows.isNotEmpty()) {
-            item {
+            val previewWorkflows = state.workflows.take(3)
+            item(key = "actions_wf_header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("工作流 (Workflows)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "刷新") }
+                    Text("工作流 (${state.workflows.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (state.workflows.size > 3) {
+                            TextButton(onClick = { showAllWorkflowsSheet = true }) {
+                                Text("查看全部 (${state.workflows.size})")
+                            }
+                        }
+                        IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "刷新") }
+                    }
                 }
             }
-            items(state.workflows, key = { it.id }) { wf ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+            items(previewWorkflows, key = { it.id }) { wf ->
+                WorkflowSummaryCard(wf = wf, onDispatch = { onDispatchWorkflow(wf) })
+            }
+            if (state.workflows.size > 3) {
+                item(key = "actions_wf_view_all") {
+                    OutlinedButton(
+                        onClick = { showAllWorkflowsSheet = true },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(wf.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(wf.path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        OutlinedButton(onClick = { onDispatchWorkflow(wf) }) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("运行")
-                        }
+                        Text("查看全部工作流 (${state.workflows.size})")
                     }
                 }
             }
@@ -236,7 +240,16 @@ internal fun ActionsTabContent(
 
         item(key = "actions_runs_header") {
             Spacer(modifier = Modifier.height(4.dp))
-            Text("最近运行记录 (${filteredRuns.size}/${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("最近运行记录 (${filteredRuns.size}/${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                if (state.workflows.isEmpty()) {
+                    IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "刷新") }
+                }
+            }
         }
 
         item(key = "actions_runs_filter") {
@@ -331,6 +344,108 @@ internal fun ActionsTabContent(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    if (showAllWorkflowsSheet) {
+        AllWorkflowsSheet(
+            workflows = state.workflows,
+            onRefresh = onRefresh,
+            onDispatchWorkflow = onDispatchWorkflow,
+            onDismiss = { showAllWorkflowsSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun WorkflowSummaryCard(
+    wf: starx.app.gitdesk.domain.model.RepoWorkflow,
+    onDispatch: () -> Unit
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(wf.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(wf.path, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(onClick = onDispatch) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("运行")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AllWorkflowsSheet(
+    workflows: List<starx.app.gitdesk.domain.model.RepoWorkflow>,
+    onRefresh: () -> Unit,
+    onDispatchWorkflow: (starx.app.gitdesk.domain.model.RepoWorkflow) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(workflows, query) {
+        val q = query.trim()
+        if (q.isEmpty()) workflows
+        else workflows.filter { it.name.contains(q, ignoreCase = true) || it.path.contains(q, ignoreCase = true) }
+    }
+    AppModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent
+                ),
+                title = {
+                    Text(
+                        text = "全部工作流 (${workflows.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                    }
+                }
+            )
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("搜索工作流名称或路径") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "清除")
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(filtered, key = { it.id }) { wf ->
+                    WorkflowSummaryCard(wf = wf, onDispatch = { onDispatchWorkflow(wf) })
                 }
             }
         }
