@@ -133,12 +133,12 @@ fun BranchTagManagerSheet(
                     FilterChip(
                         selected = !showTagsTab,
                         onClick = { showTagsTab = false },
-                        label = { Text("分支 (${branches.size})") }
+                        label = { Text(_i18n.t("分支 (${branches.size})", "Branches (${branches.size})")) }
                     )
                     FilterChip(
                         selected = showTagsTab,
                         onClick = { showTagsTab = true },
-                        label = { Text("标签 (${tags.size})") }
+                        label = { Text(_i18n.t("标签 (${tags.size})", "Tags (${tags.size})")) }
                     )
                 }
 
@@ -164,7 +164,7 @@ fun BranchTagManagerSheet(
                             Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Sync Fork：同步上游到 $activeBranch")
+                        Text(_i18n.t("Sync Fork：同步上游到 $activeBranch", "Sync Fork: sync upstream to $activeBranch"))
                     }
                 }
 
@@ -325,7 +325,7 @@ fun BranchTagManagerSheet(
                     ) {
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(onClick = { headMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text("源: $headBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(_i18n.t("源: $headBranch", "Source: $headBranch"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             androidx.compose.material3.DropdownMenu(expanded = headMenu, onDismissRequest = { headMenu = false }) {
                                 branchNames.forEach { b ->
@@ -339,7 +339,7 @@ fun BranchTagManagerSheet(
                         Text("→")
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(onClick = { baseMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text("目标: $baseBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(_i18n.t("目标: $baseBranch", "Target: $baseBranch"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             androidx.compose.material3.DropdownMenu(expanded = baseMenu, onDismissRequest = { baseMenu = false }) {
                                 branchNames.forEach { b ->
@@ -383,7 +383,7 @@ fun BranchTagManagerSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "基于当前分支 ${activeBranchObj.name} (${activeBranchObj.commitSha.take(7)}) 创建新分支：",
+                        text = _i18n.t("基于当前分支 ${activeBranchObj.name} (${activeBranchObj.commitSha.take(7)}) 创建新分支：", "Create branch from ${activeBranchObj.name} (${activeBranchObj.commitSha.take(7)}):"),
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
@@ -418,7 +418,7 @@ fun BranchTagManagerSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "在当前分支 ${activeBranchObj.name} 最新提交 (${activeBranchObj.commitSha.take(7)}) 上创建标签：",
+                        text = _i18n.t("在当前分支 ${activeBranchObj.name} 最新提交 (${activeBranchObj.commitSha.take(7)}) 上创建标签：", "Create tag at ${activeBranchObj.name} (${activeBranchObj.commitSha.take(7)}):"),
                         style = MaterialTheme.typography.bodySmall
                     )
                     OutlinedTextField(
@@ -450,7 +450,7 @@ fun BranchTagManagerSheet(
         AlertDialog(
             onDismissRequest = { deletingBranch = null },
             title = { Text(_i18n.t("删除分支")) },
-            text = { Text("确认删除远端分支「${target.name}」吗？") },
+            text = { Text(_i18n.t("确认删除远端分支「${target.name}」吗？", "Delete remote branch \"${target.name}\"?")) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -471,7 +471,7 @@ fun BranchTagManagerSheet(
         AlertDialog(
             onDismissRequest = { deletingTag = null },
             title = { Text(_i18n.t("删除标签")) },
-            text = { Text("确认删除标签「${target.name}」吗？") },
+            text = { Text(_i18n.t("确认删除标签「${target.name}」吗？", "Delete tag \"${target.name}\"?")) },
             confirmButton = {
                 Button(
                     onClick = {

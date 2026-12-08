@@ -70,6 +70,7 @@ import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.domain.model.RepoReleaseAsset
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import java.io.File
 import javax.inject.Inject
@@ -137,8 +138,8 @@ class ReleaseWizardViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     isRunning = true,
-                    currentStage = "准备发版 $tagName…",
-                    logs = listOf("开始一键发版流程：$owner/$repo ($branch) -> $tagName"),
+                    currentStage = I18nCatalog.t("准备发版 $tagName…", "Preparing release $tagName…"),
+                    logs = listOf(I18nCatalog.t("开始一键发版流程：$owner/$repo ($branch) -> $tagName", "Starting release wizard: $owner/$repo ($branch) -> $tagName")),
                     errorMessage = null,
                     readyApkAsset = null,
                     finished = false
@@ -158,7 +159,7 @@ class ReleaseWizardViewModel @Inject constructor(
             var targetCommitSha: String? = null
             val detected = _uiState.value.detected
             if (shouldBumpFile && detected != null) {
-                appendLog("1/4 更新 ${detected.filePath} 至 $cleanVer…", "1/4 提交版本升级")
+                appendLog(I18nCatalog.t("1/4 更新 ${detected.filePath} 至 $cleanVer…", "1/4 Updating ${detected.filePath} to $cleanVer…"), I18nCatalog.t("1/4 提交版本升级"))
                 val updatedContent = VersionBumpHelper.applyVersionBump(
                     filePath = detected.filePath,
                     content = detected.rawContent,
@@ -180,38 +181,38 @@ class ReleaseWizardViewModel @Inject constructor(
                     sha = detected.fileSha
                 )
                 val newSha = saveRes.getOrElse { err ->
-                    _uiState.update { it.copy(isRunning = false, errorMessage = "更新版本文件失败：${err.message}") }
+                    _uiState.update { it.copy(isRunning = false, errorMessage = I18nCatalog.t("更新版本文件失败：${err.message}", "Failed to update version file: ${err.message}")) }
                     return@launch
                 }
                 targetCommitSha = newSha
-                appendLog("✓ 版本文件已提交 (${newSha.take(7)})")
+                appendLog(I18nCatalog.t("✓ 版本文件已提交 (${newSha.take(7)})", "✓ Version file committed (${newSha.take(7)})"))
             } else {
-                appendLog("1/4 获取分支 $branch 最新提交…", "1/4 获取最新提交")
+                appendLog(I18nCatalog.t("1/4 获取分支 $branch 最新提交…", "1/4 Fetching latest commit on $branch…"), I18nCatalog.t("1/4 获取最新提交"))
                 val commits = gitHubRepository.listCommits(owner, repo, branch, page = 1).getOrElse { err ->
-                    _uiState.update { it.copy(isRunning = false, errorMessage = "获取最新提交失败：${err.message}") }
+                    _uiState.update { it.copy(isRunning = false, errorMessage = I18nCatalog.t("获取最新提交失败：${err.message}", "Failed to fetch latest commit: ${err.message}")) }
                     return@launch
                 }
                 targetCommitSha = commits.firstOrNull()?.sha
                 if (targetCommitSha.isNullOrBlank()) {
-                    _uiState.update { it.copy(isRunning = false, errorMessage = "未找到分支 $branch 的提交记录") }
+                    _uiState.update { it.copy(isRunning = false, errorMessage = I18nCatalog.t("未找到分支 $branch 的提交记录", "No commits found on branch $branch")) }
                     return@launch
                 }
-                appendLog("✓ 使用当前提交 (${targetCommitSha.take(7)})")
+                appendLog(I18nCatalog.t("✓ 使用当前提交 (${targetCommitSha.take(7)})", "✓ Using current commit (${targetCommitSha.take(7)})"))
             }
 
             if (!createTag) {
-                appendLog("已跳过自动打标签，版本流程完成")
-                _uiState.update { it.copy(isRunning = false, currentStage = "已完成版本提交", finished = true) }
+                appendLog(I18nCatalog.t("已跳过自动打标签，版本流程完成", "Skipped auto-tagging; release flow complete"))
+                _uiState.update { it.copy(isRunning = false, currentStage = I18nCatalog.t("已完成版本提交", "Version bump committed"), finished = true) }
                 return@launch
             }
 
             // 2. Create tag
-            appendLog("2/4 创建标签 $tagName…", "2/4 推送标签 $tagName")
+            appendLog(I18nCatalog.t("2/4 创建标签 $tagName…", "2/4 Creating tag $tagName…"), I18nCatalog.t("2/4 推送标签 $tagName", "2/4 Pushing tag $tagName"))
             gitHubRepository.createTag(owner, repo, tagName, targetCommitSha).onFailure { err ->
-                _uiState.update { it.copy(isRunning = false, errorMessage = "创建标签 $tagName 失败：${err.message}") }
+                _uiState.update { it.copy(isRunning = false, errorMessage = I18nCatalog.t("创建标签 $tagName 失败：${err.message}", "Failed to create tag $tagName: ${err.message}")) }
                 return@launch
             }
-            appendLog("✓ 标签 $tagName 已推送，正在触发 GitHub Actions")
+            appendLog(I18nCatalog.t("✓ 标签 $tagName 已推送，正在触发 GitHub Actions", "✓ Tag $tagName pushed; triggering GitHub Actions"))
 
             if (!trackActionsAndApk) {
                 if (isPrerelease) {
@@ -223,17 +224,17 @@ class ReleaseWizardViewModel @Inject constructor(
                         body = _uiState.value.generatedReleaseNotes,
                         isPrerelease = true
                     ).onSuccess {
-                        appendLog("✓ 已创建预览发布 Release $tagName")
+                        appendLog(I18nCatalog.t("✓ 已创建预览发布 Release $tagName", "✓ Created pre-release $tagName"))
                     }.onFailure { err ->
-                        appendLog("⚠ 创建预览发布失败：${err.message}")
+                        appendLog(I18nCatalog.t("⚠ 创建预览发布失败：${err.message}", "⚠ Failed to create pre-release: ${err.message}"))
                     }
                 }
-                _uiState.update { it.copy(isRunning = false, currentStage = "标签 $tagName 已发布", finished = true) }
+                _uiState.update { it.copy(isRunning = false, currentStage = I18nCatalog.t("标签 $tagName 已发布", "Tag $tagName published"), finished = true) }
                 return@launch
             }
 
             // 3. Poll Actions run for tag
-            appendLog("3/4 正在等待 GitHub Actions 构建完成（约 2~5 分钟）…", "3/4 追踪 Actions 构建")
+            appendLog(I18nCatalog.t("3/4 正在等待 GitHub Actions 构建完成（约 2~5 分钟）…"), I18nCatalog.t("3/4 追踪 Actions 构建"))
             var buildSucceeded = false
             for (attempt in 1..40) {
                 delay(10_000)
@@ -242,32 +243,32 @@ class ReleaseWizardViewModel @Inject constructor(
                 if (tagRun != null) {
                     if (tagRun.status == "completed") {
                         if (tagRun.conclusion == "success") {
-                            appendLog("✓ Actions 构建成功 (#${tagRun.runNumber})")
+                            appendLog(I18nCatalog.t("✓ Actions 构建成功 (#${tagRun.runNumber})", "✓ Actions build succeeded (#${tagRun.runNumber})"))
                             buildSucceeded = true
                             break
                         } else {
                             _uiState.update {
                                 it.copy(
                                     isRunning = false,
-                                    errorMessage = "Actions 构建结束但未成功：${tagRun.conclusion ?: "unknown"}"
+                                    errorMessage = I18nCatalog.t("Actions 构建结束但未成功：${tagRun.conclusion ?: "unknown"}", "Actions build finished with: ${tagRun.conclusion ?: "unknown"}")
                                 )
                             }
                             return@launch
                         }
                     } else {
-                        _uiState.update { it.copy(currentStage = "3/4 构建中 (${tagRun.status})… 第 ${attempt * 10}s") }
+                        _uiState.update { it.copy(currentStage = I18nCatalog.t("3/4 构建中 (${tagRun.status})… 第 ${attempt * 10}s", "3/4 Building (${tagRun.status})… ${attempt * 10}s")) }
                     }
                 }
             }
 
             if (!buildSucceeded) {
-                appendLog("⚠ 追踪超时，构建可能仍在云端运行，可稍后在 Actions / Releases 页面查看")
-                _uiState.update { it.copy(isRunning = false, currentStage = "构建追踪超时", finished = true) }
+                appendLog(I18nCatalog.t("⚠ 追踪超时，构建可能仍在云端运行，可稍后在 Actions / Releases 页面查看", "⚠ Tracking timed out; check Actions / Releases later"))
+                _uiState.update { it.copy(isRunning = false, currentStage = I18nCatalog.t("构建追踪超时", "Build tracking timed out"), finished = true) }
                 return@launch
             }
 
             // 4. Fetch release APK asset
-            appendLog("4/4 检查 Release $tagName 的 APK 产物…", "4/4 获取 Release APK")
+            appendLog(I18nCatalog.t("4/4 检查 Release $tagName 的 APK 产物…", "4/4 Checking APK assets in Release $tagName…"), I18nCatalog.t("4/4 获取 Release APK"))
             delay(3_000)
             val releases = gitHubRepository.listReleases(owner, repo).getOrNull().orEmpty()
             val targetRel = releases.firstOrNull { it.tagName == tagName }
@@ -288,10 +289,10 @@ class ReleaseWizardViewModel @Inject constructor(
                         body = nextBody,
                         isPrerelease = if (isPrerelease) true else targetRel.isPrerelease
                     ).onSuccess {
-                        if (needNotesUpdate) appendLog("✓ 已将 AI Release Notes 写入 Release $tagName")
-                        if (needPrereleaseUpdate) appendLog("✓ 已将 Release $tagName 设为预览发布 (Pre-release)")
+                        if (needNotesUpdate) appendLog(I18nCatalog.t("✓ 已将 AI Release Notes 写入 Release $tagName", "✓ Saved AI Release Notes to Release $tagName"))
+                        if (needPrereleaseUpdate) appendLog(I18nCatalog.t("✓ 已将 Release $tagName 设为预览发布 (Pre-release)", "✓ Marked Release $tagName as Pre-release"))
                     }.onFailure { err ->
-                        appendLog("⚠ 更新 Release 信息失败：${err.message}")
+                        appendLog(I18nCatalog.t("⚠ 更新 Release 信息失败：${err.message}", "⚠ Failed to update Release: ${err.message}"))
                     }
                 }
             } else if (isPrerelease || aiNotes.isNotBlank()) {
@@ -303,21 +304,21 @@ class ReleaseWizardViewModel @Inject constructor(
                     body = aiNotes,
                     isPrerelease = isPrerelease
                 ).onSuccess {
-                    appendLog("✓ 已创建 Release $tagName" + if (isPrerelease) " (Pre-release)" else "")
+                    appendLog(I18nCatalog.t("✓ 已创建 Release $tagName", "✓ Created Release $tagName") + if (isPrerelease) " (Pre-release)" else "")
                 }.onFailure { err ->
-                    appendLog("⚠ 创建 Release 失败：${err.message}")
+                    appendLog(I18nCatalog.t("⚠ 创建 Release 失败：${err.message}", "⚠ Failed to create Release: ${err.message}"))
                 }
             }
             val apkAsset = targetRel?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
             if (apkAsset != null) {
-                appendLog("✓ 已就绪：${apkAsset.name}，点击下方按钮一键下载安装")
+                appendLog(I18nCatalog.t("✓ 已就绪：${apkAsset.name}，点击下方按钮一键下载安装", "✓ Ready: ${apkAsset.name}; tap below to download & install"))
             } else {
-                appendLog("✓ Release $tagName 已发布（未检测到 .apk 附件）")
+                appendLog(I18nCatalog.t("✓ Release $tagName 已发布（未检测到 .apk 附件）", "✓ Release $tagName published (no .apk asset found)"))
             }
             _uiState.update {
                 it.copy(
                     isRunning = false,
-                    currentStage = "发版 $tagName 完成！",
+                    currentStage = I18nCatalog.t("发版 $tagName 完成！", "Release $tagName complete!"),
                     readyApkAsset = apkAsset,
                     finished = true
                 )
@@ -346,7 +347,7 @@ class ReleaseWizardViewModel @Inject constructor(
                         it.copy(
                             isDownloadingApk = false,
                             apkDownloadProgress = null,
-                            errorMessage = err.message ?: "下载 APK 失败"
+                            errorMessage = err.message ?: I18nCatalog.t("下载 APK 失败", "Failed to download APK")
                         )
                     }
                 }
@@ -359,14 +360,14 @@ class ReleaseWizardViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isGeneratingNotes = true, generatedReleaseNotes = "", errorMessage = null) }
             val commits = gitHubRepository.listCommits(owner, repo, branch, page = 1).getOrElse { err ->
-                _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = "获取提交记录失败：${err.message}") }
+                _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = I18nCatalog.t("获取提交记录失败：${err.message}", "Failed to load commits: ${err.message}")) }
                 return@launch
             }
             val summary = commits.take(25).joinToString("\n") { c ->
                 "- ${c.sha.take(7)} ${c.message.lines().firstOrNull().orEmpty()}"
             }
             if (summary.isBlank()) {
-                _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = "暂无可用于生成更新日志的提交记录") }
+                _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = I18nCatalog.t("暂无可用于生成更新日志的提交记录", "No commits available to generate release notes")) }
                 return@launch
             }
             aiAssistantClient.generateReleaseNotes(
@@ -386,7 +387,7 @@ class ReleaseWizardViewModel @Inject constructor(
                     }
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = err.message ?: "AI 生成更新日志失败") }
+                    _uiState.update { it.copy(isGeneratingNotes = false, errorMessage = err.message ?: I18nCatalog.t("AI 生成更新日志失败")) }
                 }
             )
         }
@@ -516,7 +517,7 @@ fun ReleaseWizardSheet(
                                 checked = bumpVersionFile,
                                 onCheckedChange = { bumpVersionFile = it },
                                 enabled = !state.isRunning,
-                                label = "自动修改并提交 ${state.detected!!.filePath}"
+                                label = _i18n.t("自动修改并提交 ${state.detected!!.filePath}", "Auto-bump & commit ${state.detected!!.filePath}")
                             )
                         }
                         WizardCheckboxRow(
@@ -625,7 +626,7 @@ fun ReleaseWizardSheet(
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                    Text("正式包已就绪：${asset.name}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(_i18n.t("正式包已就绪：${asset.name}", "APK Ready: ${asset.name}"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 }
                                 if (state.isDownloadingApk) {
                                     state.apkDownloadProgress?.let { p ->

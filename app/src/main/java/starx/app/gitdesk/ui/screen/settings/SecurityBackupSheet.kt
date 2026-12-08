@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import android.content.Context
@@ -81,7 +82,7 @@ class SecurityBackupViewModel @Inject constructor(
     fun setAppLockEnabled(enabled: Boolean) {
         appLockManager.setEnabled(enabled)
         _isError.value = false
-        _statusMessage.value = if (enabled) "已开启生物识别应用锁" else "已关闭应用安全锁"
+        _statusMessage.value = if (enabled) I18nCatalog.t("已开启生物识别应用锁", "Biometric app lock enabled") else I18nCatalog.t("已关闭应用安全锁", "App lock disabled")
     }
 
     fun reportError(msg: String) {
@@ -95,21 +96,21 @@ class SecurityBackupViewModel @Inject constructor(
                 runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         out.write(encrypted.toByteArray(Charsets.UTF_8))
-                    } ?: error("无法写入目标文件")
+                    } ?: error(I18nCatalog.t("无法写入目标文件", "Cannot write target file"))
                 }.fold(
                     onSuccess = {
                         _isError.value = false
-                        _statusMessage.value = "加密配置备份导出成功！"
+                        _statusMessage.value = I18nCatalog.t("加密配置备份导出成功！", "Encrypted backup exported!")
                     },
                     onFailure = { e ->
                         _isError.value = true
-                        _statusMessage.value = "保存备份失败：${e.message}"
+                        _statusMessage.value = I18nCatalog.t("保存备份失败：${e.message}", "Failed to save backup: ${e.message}")
                     }
                 )
             },
             onFailure = { e ->
                 _isError.value = true
-                _statusMessage.value = e.message ?: "生成加密备份失败"
+                _statusMessage.value = e.message ?: I18nCatalog.t("生成加密备份失败", "Failed to generate backup")
             }
         )
     }
@@ -117,21 +118,21 @@ class SecurityBackupViewModel @Inject constructor(
     fun importBackupFromUri(context: Context, uri: Uri, passphrase: String) {
         val raw = runCatching {
             context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: error("无法读取备份文件")
+                ?: error(I18nCatalog.t("无法读取备份文件", "Cannot read backup file"))
         }.getOrElse { e ->
             _isError.value = true
-            _statusMessage.value = "读取文件失败：${e.message}"
+            _statusMessage.value = I18nCatalog.t("读取文件失败：${e.message}", "Failed to read file: ${e.message}")
             return
         }
 
         backupManager.importEncryptedBackup(raw, passphrase).fold(
             onSuccess = { summary ->
                 _isError.value = false
-                _statusMessage.value = "恢复成功！已还原 UI 配置、${summary.restoredPresets} 个推送预设、${summary.restoredTemplates} 个签名模板、${summary.restoredPinnedRepos} 个置顶仓库${if (summary.restoredAiConfig) " 及 AI 配置" else ""}。"
+                _statusMessage.value = I18nCatalog.t("恢复成功！已还原 UI 配置、${summary.restoredPresets} 个推送预设、${summary.restoredTemplates} 个签名模板、${summary.restoredPinnedRepos} 个置顶仓库${if (summary.restoredAiConfig) " 及 AI 配置" else ""}。", "Restored UI config, ${summary.restoredPresets} presets, ${summary.restoredTemplates} templates, ${summary.restoredPinnedRepos} pinned repos${if (summary.restoredAiConfig) " & AI config" else ""}.")
             },
             onFailure = { e ->
                 _isError.value = true
-                _statusMessage.value = e.message ?: "解密或恢复失败"
+                _statusMessage.value = e.message ?: I18nCatalog.t("解密或恢复失败", "Decryption or restore failed")
             }
         )
     }

@@ -682,7 +682,7 @@ fun RepoSettingsSheet(
                 if (branches.isNotEmpty()) {
                     Box {
                         OutlinedButton(onClick = { branchMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("默认分支: $defaultBranch", modifier = Modifier.weight(1f))
+                            Text(_i18n.t("默认分支: $defaultBranch", "Default branch: $defaultBranch"), modifier = Modifier.weight(1f))
                             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                         }
                         DropdownMenu(expanded = branchMenuExpanded, onDismissRequest = { branchMenuExpanded = false }) {
@@ -780,7 +780,7 @@ fun RepoSettingsSheet(
                     title = { Text(_i18n.t("确认删除仓库")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("此操作不可逆！请输入仓库名 ${detail.name} 以确认删除（不区分大小写）：")
+                            Text(_i18n.t("此操作不可逆！请输入仓库名 ${detail.name} 以确认删除（不区分大小写）：", "This action cannot be undone! Enter repo name ${detail.name} to confirm (case-insensitive):"))
                             OutlinedTextField(
                                 value = confirmInput,
                                 onValueChange = { confirmInput = it },
@@ -904,7 +904,7 @@ private fun RepoCard(
                     )
                 }
                 Text(
-                    text = "默认分支: ${repo.defaultBranch}",
+                    text = _i18n.t("默认分支: ${repo.defaultBranch}", "Default branch: ${repo.defaultBranch}"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

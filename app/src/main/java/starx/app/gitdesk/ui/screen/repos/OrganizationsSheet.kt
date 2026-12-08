@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -80,7 +81,7 @@ class OrganizationsViewModel @Inject constructor(
                     _uiState.update { it.copy(orgs = list, isLoading = false) }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "获取组织列表失败") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("获取组织列表失败", "Failed to load organizations")) }
                 }
             )
         }
@@ -94,7 +95,7 @@ class OrganizationsViewModel @Inject constructor(
                     _uiState.update { it.copy(orgRepos = repos, isLoading = false) }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "获取组织仓库失败") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("获取组织仓库失败", "Failed to load organization repositories")) }
                 }
             )
         }

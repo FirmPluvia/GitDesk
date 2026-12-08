@@ -40,6 +40,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 
 data class WorkflowDispatchInput(
     val name: String,
@@ -291,7 +292,7 @@ class RepoDetailViewModel @Inject constructor(
 
     fun openExternalRepo(owner: String, repoName: String, initialTab: RepoTabId = RepoTabId.OVERVIEW) {
         viewModelScope.launch {
-            _uiState.update { it.copy(errorMessage = null, actionMessage = "正在打开 $owner/$repoName…") }
+            _uiState.update { it.copy(errorMessage = null, actionMessage = I18nCatalog.t("正在打开 $owner/$repoName…", "Opening $owner/$repoName…")) }
             gitHubRepository.getRepositoryDetail(owner, repoName).fold(
                 onSuccess = { detail ->
                     val targetRepo = GitHubRepo(
@@ -312,7 +313,7 @@ class RepoDetailViewModel @Inject constructor(
                     openRepo(targetRepo, initialTab)
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(actionMessage = null, errorMessage = "无法打开 $owner/$repoName: ${e.message}") }
+                    _uiState.update { it.copy(actionMessage = null, errorMessage = I18nCatalog.t("无法打开 $owner/$repoName: ${e.message}", "Unable to open $owner/$repoName: ${e.message}")) }
                 }
             )
         }
@@ -356,12 +357,12 @@ class RepoDetailViewModel @Inject constructor(
             gitHubRepository.forkRepository(repo.ownerLogin, repo.name).fold(
                 onSuccess = { forked ->
                     _uiState.update {
-                        it.copy(isForking = false, actionMessage = "已 Fork 至 ${forked.fullName}")
+                        it.copy(isForking = false, actionMessage = I18nCatalog.t("已 Fork 至 ${forked.fullName}", "Forked to ${forked.fullName}"))
                     }
                 },
                 onFailure = { e ->
                     _uiState.update {
-                        it.copy(isForking = false, errorMessage = e.message ?: "Fork 失败")
+                        it.copy(isForking = false, errorMessage = e.message ?: I18nCatalog.t("Fork 失败", "Fork failed"))
                     }
                 }
             )
@@ -453,7 +454,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.createIssue(repo.ownerLogin, repo.name, title, body).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已创建 Issue") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已创建 Issue", "Issue created")) }
                     loadIssues()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -492,7 +493,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.updateIssue(repo.ownerLogin, repo.name, issue.number, newTitle, newBody, null).fold(
                 onSuccess = { updated ->
-                    _uiState.update { it.copy(selectedIssue = updated, actionMessage = "已更新 Issue #${issue.number}") }
+                    _uiState.update { it.copy(selectedIssue = updated, actionMessage = I18nCatalog.t("已更新 Issue #${issue.number}", "Updated Issue #${issue.number}")) }
                     loadIssues()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -560,12 +561,12 @@ class RepoDetailViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             prInlineComments = it.prInlineComments + created,
-                            actionMessage = "已在 $path:L$line 发表行内评审评论"
+                            actionMessage = I18nCatalog.t("已在 $path:L$line 发表行内评审评论", "Posted inline review comment at $path:L$line")
                         )
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(errorMessage = e.message ?: "发表行内评论失败") }
+                    _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("发表行内评论失败", "Failed to post inline comment")) }
                 }
             )
         }
@@ -593,7 +594,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.mergePullRequest(repo.ownerLogin, repo.name, pr.number, "Merge pull request #${pr.number}", mergeMethod).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(selectedPr = null, actionMessage = "PR #${pr.number} 已合并 ($mergeMethod)") }
+                    _uiState.update { it.copy(selectedPr = null, actionMessage = I18nCatalog.t("PR #${pr.number} 已合并 ($mergeMethod)", "PR #${pr.number} merged ($mergeMethod)")) }
                     loadPullRequests()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -685,7 +686,7 @@ class RepoDetailViewModel @Inject constructor(
                 activeDownloadLabel = null,
                 downloadProgress = null,
                 downloadProgressText = null,
-                actionMessage = "已取消下载"
+                actionMessage = I18nCatalog.t("已取消下载", "Download cancelled")
             )
         }
     }
@@ -696,7 +697,7 @@ class RepoDetailViewModel @Inject constructor(
             val pct = ((ratio ?: 0f) * 100).toInt()
             "${formatSizeShort(readBytes)} / ${formatSizeShort(totalBytes)} ($pct%)"
         } else {
-            "已下载 ${formatSizeShort(readBytes)}"
+            I18nCatalog.t("已下载 ${formatSizeShort(readBytes)}", "Downloaded ${formatSizeShort(readBytes)}")
         }
         _uiState.update {
             it.copy(activeDownloadLabel = label, downloadProgress = ratio, downloadProgressText = text)
@@ -720,7 +721,7 @@ class RepoDetailViewModel @Inject constructor(
                     downloadingArtifactId = artifact.id,
                     activeDownloadLabel = artifact.name,
                     downloadProgress = null,
-                    downloadProgressText = "准备下载…",
+                    downloadProgressText = I18nCatalog.t("准备下载…", "Preparing download…"),
                     errorMessage = null,
                     actionMessage = null
                 )
@@ -739,7 +740,7 @@ class RepoDetailViewModel @Inject constructor(
                             activeDownloadLabel = null,
                             downloadProgress = null,
                             downloadProgressText = null,
-                            actionMessage = "已下载构建产物到 $savedPath"
+                            actionMessage = I18nCatalog.t("已下载构建产物到 $savedPath", "Downloaded artifact to $savedPath")
                         )
                     }
                 },
@@ -751,7 +752,7 @@ class RepoDetailViewModel @Inject constructor(
                             activeDownloadLabel = null,
                             downloadProgress = null,
                             downloadProgressText = null,
-                            errorMessage = e.message ?: "下载构建产物失败"
+                            errorMessage = e.message ?: I18nCatalog.t("下载构建产物失败", "Failed to download artifact")
                         )
                     }
                 }
@@ -768,7 +769,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.rerunWorkflowRun(repo.ownerLogin, repo.name, runId).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已触发重新运行", selectedRun = null) }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已触发重新运行", "Re-run triggered"), selectedRun = null) }
                     loadActions()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -781,7 +782,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.cancelWorkflowRun(repo.ownerLogin, repo.name, runId).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已发送取消请求", selectedRun = null) }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已发送取消请求", "Cancellation requested"), selectedRun = null) }
                     loadActions()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -826,7 +827,7 @@ class RepoDetailViewModel @Inject constructor(
             _uiState.update { it.copy(dispatchingWorkflow = null, dispatchInputs = emptyList()) }
             gitHubRepository.dispatchWorkflow(repo.ownerLogin, repo.name, workflow.id, ref, inputs).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已触发工作流 ${workflow.name} ($ref)") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已触发工作流 ${workflow.name} ($ref)", "Triggered workflow ${workflow.name} ($ref)")) }
                     loadActions()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -939,7 +940,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.createRelease(repo.ownerLogin, repo.name, tagName, name, body, isPrerelease).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已发布 Release $tagName") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已发布 Release $tagName", "Published Release $tagName")) }
                     loadReleases()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -952,7 +953,7 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.updateRelease(repo.ownerLogin, repo.name, releaseId, tagName, name, body, isPrerelease).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已更新 Release $tagName") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已更新 Release $tagName", "Updated Release $tagName")) }
                     loadReleases()
                 },
                 onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message) } }
@@ -968,15 +969,15 @@ class RepoDetailViewModel @Inject constructor(
                     if (deleteTag && tagName.isNotBlank()) {
                         gitHubRepository.deleteTag(repo.ownerLogin, repo.name, tagName).fold(
                             onSuccess = {
-                                _uiState.update { it.copy(actionMessage = "已删除 Release 与 Tag $tagName") }
+                                _uiState.update { it.copy(actionMessage = I18nCatalog.t("已删除 Release 与 Tag $tagName", "Deleted Release and Tag $tagName")) }
                                 loadBranchesAndTags()
                             },
                             onFailure = { e ->
-                                _uiState.update { it.copy(errorMessage = "已删除 Release，但删除 Tag 失败: ${e.message}") }
+                                _uiState.update { it.copy(errorMessage = I18nCatalog.t("已删除 Release，但删除 Tag 失败: ${e.message}", "Deleted Release, but failed to delete Tag: ${e.message}")) }
                             }
                         )
                     } else {
-                        _uiState.update { it.copy(actionMessage = "已删除 Release") }
+                        _uiState.update { it.copy(actionMessage = I18nCatalog.t("已删除 Release", "Release deleted")) }
                     }
                     loadReleases()
                 },
@@ -1007,11 +1008,11 @@ class RepoDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
             gitHubRepository.createBranch(repo.ownerLogin, repo.name, newBranchName, fromCommitSha).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已创建分支 $newBranchName") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已创建分支 $newBranchName", "Created branch $newBranchName")) }
                     loadBranchesAndTags()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "创建分支失败") }
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: I18nCatalog.t("创建分支失败", "Failed to create branch")) }
                 }
             )
         }
@@ -1034,7 +1035,7 @@ class RepoDetailViewModel @Inject constructor(
                     loadCommits(repo, _uiState.value.activeBranch)
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "合并分支失败") }
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: I18nCatalog.t("合并分支失败", "Failed to merge branch")) }
                 }
             )
         }
@@ -1047,11 +1048,11 @@ class RepoDetailViewModel @Inject constructor(
             gitHubRepository.deleteBranch(repo.ownerLogin, repo.name, branchName).fold(
                 onSuccess = {
                     val fallbackBranch = if (_uiState.value.activeBranch == branchName) repo.defaultBranch else _uiState.value.activeBranch
-                    _uiState.update { it.copy(activeBranch = fallbackBranch, actionMessage = "已删除分支 $branchName") }
+                    _uiState.update { it.copy(activeBranch = fallbackBranch, actionMessage = I18nCatalog.t("已删除分支 $branchName", "Deleted branch $branchName")) }
                     loadBranchesAndTags()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "删除分支失败") }
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: I18nCatalog.t("删除分支失败", "Failed to delete branch")) }
                 }
             )
         }
@@ -1063,11 +1064,11 @@ class RepoDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
             gitHubRepository.createTag(repo.ownerLogin, repo.name, tagName, commitSha).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已创建标签 $tagName") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已创建标签 $tagName", "Created tag $tagName")) }
                     loadBranchesAndTags()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "创建标签失败") }
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: I18nCatalog.t("创建标签失败", "Failed to create tag")) }
                 }
             )
         }
@@ -1079,11 +1080,11 @@ class RepoDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isLoadingBranchesTags = true, errorMessage = null, actionMessage = null) }
             gitHubRepository.deleteTag(repo.ownerLogin, repo.name, tagName).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已删除标签 $tagName") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已删除标签 $tagName", "Deleted tag $tagName")) }
                     loadBranchesAndTags()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: "删除标签失败") }
+                    _uiState.update { it.copy(isLoadingBranchesTags = false, errorMessage = e.message ?: I18nCatalog.t("删除标签失败", "Failed to delete tag")) }
                 }
             )
         }
@@ -1102,7 +1103,7 @@ class RepoDetailViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isSyncingFork = false, errorMessage = e.message ?: "同步上游失败") }
+                    _uiState.update { it.copy(isSyncingFork = false, errorMessage = e.message ?: I18nCatalog.t("同步上游失败", "Failed to sync fork")) }
                 }
             )
         }
@@ -1114,11 +1115,11 @@ class RepoDetailViewModel @Inject constructor(
             _uiState.update { it.copy(uploadingReleaseId = releaseId, errorMessage = null, actionMessage = null) }
             gitHubRepository.uploadReleaseAsset(repo.ownerLogin, repo.name, releaseId, fileUri, fileName, mimeType).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(uploadingReleaseId = null, actionMessage = "已上传附件 $fileName") }
+                    _uiState.update { it.copy(uploadingReleaseId = null, actionMessage = I18nCatalog.t("已上传附件 $fileName", "Uploaded asset $fileName")) }
                     loadReleases()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(uploadingReleaseId = null, errorMessage = e.message ?: "上传附件失败") }
+                    _uiState.update { it.copy(uploadingReleaseId = null, errorMessage = e.message ?: I18nCatalog.t("上传附件失败", "Failed to upload asset")) }
                 }
             )
         }
@@ -1129,11 +1130,11 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.deleteReleaseAsset(repo.ownerLogin, repo.name, assetId).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已删除附件 $assetName") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已删除附件 $assetName", "Deleted asset $assetName")) }
                     loadReleases()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(errorMessage = e.message ?: "删除附件失败") }
+                    _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("删除附件失败", "Failed to delete asset")) }
                 }
             )
         }
@@ -1145,7 +1146,7 @@ class RepoDetailViewModel @Inject constructor(
             _uiState.update { it.copy(isComparing = true, compareError = null, compareResult = null) }
             gitHubRepository.compareCommits(repo.ownerLogin, repo.name, base, head).fold(
                 onSuccess = { res -> _uiState.update { it.copy(compareResult = res, isComparing = false) } },
-                onFailure = { e -> _uiState.update { it.copy(isComparing = false, compareError = e.message ?: "对比失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isComparing = false, compareError = e.message ?: I18nCatalog.t("对比失败", "Compare failed")) } }
             )
         }
     }
@@ -1157,11 +1158,11 @@ class RepoDetailViewModel @Inject constructor(
             gitHubRepository.updateIssueComment(repo.ownerLogin, repo.name, commentId, newBody).fold(
                 onSuccess = { updated ->
                     _uiState.update { st ->
-                        if (isPr) st.copy(prComments = st.prComments.map { if (it.id == commentId) updated else it }, actionMessage = "评论已更新")
-                        else st.copy(issueComments = st.issueComments.map { if (it.id == commentId) updated else it }, actionMessage = "评论已更新")
+                        if (isPr) st.copy(prComments = st.prComments.map { if (it.id == commentId) updated else it }, actionMessage = I18nCatalog.t("评论已更新", "Comment updated"))
+                        else st.copy(issueComments = st.issueComments.map { if (it.id == commentId) updated else it }, actionMessage = I18nCatalog.t("评论已更新", "Comment updated"))
                     }
                 },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "更新评论失败") } }
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("更新评论失败", "Failed to update comment")) } }
             )
         }
     }
@@ -1172,11 +1173,11 @@ class RepoDetailViewModel @Inject constructor(
             gitHubRepository.deleteIssueComment(repo.ownerLogin, repo.name, commentId).fold(
                 onSuccess = {
                     _uiState.update { st ->
-                        if (isPr) st.copy(prComments = st.prComments.filterNot { it.id == commentId }, actionMessage = "评论已删除")
-                        else st.copy(issueComments = st.issueComments.filterNot { it.id == commentId }, actionMessage = "评论已删除")
+                        if (isPr) st.copy(prComments = st.prComments.filterNot { it.id == commentId }, actionMessage = I18nCatalog.t("评论已删除", "Comment deleted"))
+                        else st.copy(issueComments = st.issueComments.filterNot { it.id == commentId }, actionMessage = I18nCatalog.t("评论已删除", "Comment deleted"))
                     }
                 },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "删除评论失败") } }
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("删除评论失败", "Failed to delete comment")) } }
             )
         }
     }
@@ -1185,8 +1186,8 @@ class RepoDetailViewModel @Inject constructor(
         val repo = _uiState.value.repo ?: return
         viewModelScope.launch {
             gitHubRepository.addIssueCommentReaction(repo.ownerLogin, repo.name, commentId, content).fold(
-                onSuccess = { _uiState.update { it.copy(actionMessage = "已添加表情回应") } },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "添加表情回应失败") } }
+                onSuccess = { _uiState.update { it.copy(actionMessage = I18nCatalog.t("已添加表情回应", "Reaction added")) } },
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("添加表情回应失败", "Failed to add reaction")) } }
             )
         }
     }
@@ -1200,12 +1201,12 @@ class RepoDetailViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             selectedPr = updated,
-                            actionMessage = if (nextState == "closed") "已关闭 PR #${pr.number}" else "已重新打开 PR #${pr.number}"
+                            actionMessage = if (nextState == "closed") I18nCatalog.t("已关闭 PR #${pr.number}", "Closed PR #${pr.number}") else I18nCatalog.t("已重新打开 PR #${pr.number}", "Reopened PR #${pr.number}")
                         )
                     }
                     loadPullRequests()
                 },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "更新 PR 状态失败") } }
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("更新 PR 状态失败", "Failed to update PR state")) } }
             )
         }
     }
@@ -1223,7 +1224,7 @@ class RepoDetailViewModel @Inject constructor(
         val isApk = asset.name.endsWith(".apk", ignoreCase = true)
         if (isApk && cfg.releaseApkBehavior == ReleaseApkBehavior.OPEN_IN_BROWSER) {
             val targetUrl = DownloadProxyHelper.applyProxyIfEnabled(asset.downloadUrl, cfg)
-            _uiState.update { it.copy(errorMessage = null, actionMessage = "正在通过浏览器打开下载链接…") }
+            _uiState.update { it.copy(errorMessage = null, actionMessage = I18nCatalog.t("正在通过浏览器打开下载链接…", "Opening download link in browser…")) }
             onOpenInBrowser(targetUrl)
             return
         }
@@ -1235,7 +1236,7 @@ class RepoDetailViewModel @Inject constructor(
                     downloadingAssetId = asset.id,
                     activeDownloadLabel = asset.name,
                     downloadProgress = null,
-                    downloadProgressText = "准备下载…",
+                    downloadProgressText = I18nCatalog.t("准备下载…", "Preparing download…"),
                     errorMessage = null,
                     actionMessage = null
                 )
@@ -1253,7 +1254,7 @@ class RepoDetailViewModel @Inject constructor(
                                 activeDownloadLabel = null,
                                 downloadProgress = null,
                                 downloadProgressText = null,
-                                actionMessage = "APK 下载完成，正在调起默认安装器…"
+                                actionMessage = I18nCatalog.t("APK 下载完成，正在调起默认安装器…", "APK downloaded; launching installer…")
                             )
                         }
                         onApkReadyToInstall(apkFile)
@@ -1266,7 +1267,7 @@ class RepoDetailViewModel @Inject constructor(
                                 activeDownloadLabel = null,
                                 downloadProgress = null,
                                 downloadProgressText = null,
-                                errorMessage = e.message ?: "下载 APK 失败"
+                                errorMessage = e.message ?: I18nCatalog.t("下载 APK 失败", "Failed to download APK")
                             )
                         }
                     }
@@ -1284,7 +1285,7 @@ class RepoDetailViewModel @Inject constructor(
                                 activeDownloadLabel = null,
                                 downloadProgress = null,
                                 downloadProgressText = null,
-                                actionMessage = "已下载文件至 $savedPath"
+                                actionMessage = I18nCatalog.t("已下载文件至 $savedPath", "Downloaded file to $savedPath")
                             )
                         }
                     },
@@ -1296,7 +1297,7 @@ class RepoDetailViewModel @Inject constructor(
                                 activeDownloadLabel = null,
                                 downloadProgress = null,
                                 downloadProgressText = null,
-                                errorMessage = e.message ?: "下载附件失败"
+                                errorMessage = e.message ?: I18nCatalog.t("下载附件失败", "Failed to download asset")
                             )
                         }
                     }
@@ -1392,7 +1393,7 @@ class RepoDetailViewModel @Inject constructor(
             fun formatErr(e: Throwable?, target: String): String? {
                 val msg = e?.message ?: return null
                 return if (msg.contains("403") || msg.contains("Resource not accessible", ignoreCase = true)) {
-                    "当前 Token 权限受限（HTTP 403），无法读取该仓库的$target。改用 Classic PAT / OAuth 登录，或在 Fine-grained PAT 中开启 Public Repositories 只读权限即可查看。"
+                    I18nCatalog.t("当前 Token 权限受限（HTTP 403），无法读取该仓库的$target。改用 Classic PAT / OAuth 登录，或在 Fine-grained PAT 中开启 Public Repositories 只读权限即可查看。", "Token permission restricted (HTTP 403); unable to read $target. Use Classic PAT / OAuth or enable Public Repositories read-only access in your Fine-grained PAT.")
                 } else {
                     msg
                 }
@@ -1403,9 +1404,9 @@ class RepoDetailViewModel @Inject constructor(
                     contributors = contribRes.getOrDefault(emptyList()),
                     stargazers = starRes.getOrDefault(emptyList()),
                     forks = forkRes.getOrDefault(emptyList()),
-                    contributorsError = formatErr(contribRes.exceptionOrNull(), "贡献者列表"),
-                    stargazersError = formatErr(starRes.exceptionOrNull(), "Star 用户列表"),
-                    forksError = formatErr(forkRes.exceptionOrNull(), "Forks 列表"),
+                    contributorsError = formatErr(contribRes.exceptionOrNull(), I18nCatalog.t("贡献者列表", "Contributors")),
+                    stargazersError = formatErr(starRes.exceptionOrNull(), I18nCatalog.t("Star 用户列表", "Stargazers")),
+                    forksError = formatErr(forkRes.exceptionOrNull(), I18nCatalog.t("Forks 列表", "Forks")),
                     isLoadingCommunity = false
                 )
             }
@@ -1426,11 +1427,11 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.createPullRequest(repo.ownerLogin, repo.name, title, body, head, base).fold(
                 onSuccess = { pr ->
-                    _uiState.update { it.copy(actionMessage = "已发起 Pull Request #${pr.number}") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已发起 Pull Request #${pr.number}", "Created Pull Request #${pr.number}")) }
                     loadPullRequests()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(errorMessage = e.message ?: "发起 PR 失败") }
+                    _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("发起 PR 失败", "Failed to create PR")) }
                 }
             )
         }
@@ -1442,15 +1443,15 @@ class RepoDetailViewModel @Inject constructor(
             gitHubRepository.submitPullRequestReview(repo.ownerLogin, repo.name, pullNumber, event, body).fold(
                 onSuccess = {
                     val label = when (event) {
-                        "APPROVE" -> "已批准 (Approve)"
-                        "REQUEST_CHANGES" -> "已请求修改"
-                        else -> "已提交审查评论"
+                        "APPROVE" -> I18nCatalog.t("已批准 (Approve)", "Approved")
+                        "REQUEST_CHANGES" -> I18nCatalog.t("已请求修改", "Changes requested")
+                        else -> I18nCatalog.t("已提交审查评论", "Review comment submitted")
                     }
                     _uiState.update { it.copy(actionMessage = "PR #$pullNumber $label") }
                     _uiState.value.selectedPr?.let { openPrDetail(it) }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(errorMessage = e.message ?: "提交 PR 审查失败") }
+                    _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("提交 PR 审查失败", "Failed to submit PR review")) }
                 }
             )
         }
@@ -1461,11 +1462,11 @@ class RepoDetailViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.updateIssueLabelsAndAssignees(repo.ownerLogin, repo.name, number, labels, assignees).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(actionMessage = "已更新 #$number 的标签与指派人") }
+                    _uiState.update { it.copy(actionMessage = I18nCatalog.t("已更新 #$number 的标签与指派人", "Updated labels & assignees for #$number")) }
                     if (isPr) loadPullRequests() else loadIssues()
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(errorMessage = e.message ?: "更新标签与指派人失败") }
+                    _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("更新标签与指派人失败", "Failed to update labels & assignees")) }
                 }
             )
         }
@@ -1488,7 +1489,7 @@ class RepoDetailViewModel @Inject constructor(
                 onFailure = { e ->
                     _uiState.update {
                         it.copy(
-                            viewingJobFullLog = "读取日志失败: ${e.message ?: "未知错误"}",
+                            viewingJobFullLog = I18nCatalog.t("读取日志失败: ${e.message ?: "未知错误"}", "Failed to read log: ${e.message ?: "Unknown error"}"),
                             isLoadingJobFullLog = false
                         )
                     }
@@ -1512,7 +1513,7 @@ class RepoDetailViewModel @Inject constructor(
                     isDownloadingSourceZip = true,
                     activeDownloadLabel = label,
                     downloadProgress = null,
-                    downloadProgressText = "准备下载…",
+                    downloadProgressText = I18nCatalog.t("准备下载…", "Preparing download…"),
                     errorMessage = null,
                     actionMessage = null
                 )
@@ -1530,7 +1531,7 @@ class RepoDetailViewModel @Inject constructor(
                             activeDownloadLabel = null,
                             downloadProgress = null,
                             downloadProgressText = null,
-                            actionMessage = "源码已下载至 $savedPath"
+                            actionMessage = I18nCatalog.t("源码已下载至 $savedPath", "Source downloaded to $savedPath")
                         )
                     }
                 },
@@ -1542,7 +1543,7 @@ class RepoDetailViewModel @Inject constructor(
                             activeDownloadLabel = null,
                             downloadProgress = null,
                             downloadProgressText = null,
-                            errorMessage = e.message ?: "下载源码 ZIP 失败"
+                            errorMessage = e.message ?: I18nCatalog.t("下载源码 ZIP 失败", "Failed to download source ZIP")
                         )
                     }
                 }

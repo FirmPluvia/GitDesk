@@ -137,12 +137,12 @@ fun SecretTemplatesSheet(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "文件: ${tpl.keystoreFileName.ifBlank { "未命名" }} • Alias: ${tpl.keyAlias}",
+                                        text = _i18n.t("文件: ${tpl.keystoreFileName.ifBlank { "未命名" }} • Alias: ${tpl.keyAlias}", "File: ${tpl.keystoreFileName.ifBlank { "Untitled" }} • Alias: ${tpl.keyAlias}"),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = "Base64 长度: ${tpl.keystoreBase64.length} 字符",
+                                        text = _i18n.t("Base64 长度: ${tpl.keystoreBase64.length} 字符", "Base64 length: ${tpl.keystoreBase64.length} chars"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -249,7 +249,7 @@ private fun TemplateEditorDialog(
                     Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (fileName.isNotBlank()) "已选择: $fileName" else _i18n.t("选择 .jks / .keystore 文件")
+                        text = if (fileName.isNotBlank()) _i18n.t("已选择: $fileName", "Selected: $fileName") else _i18n.t("选择 .jks / .keystore 文件")
                     )
                 }
                 if (fileError != null) {

@@ -196,7 +196,7 @@ fun CodeBrowserSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (state.openFile != null) state.openFile!!.path else "分支: ${state.branch}",
+                            text = if (state.openFile != null) state.openFile!!.path else _i18n.t("分支: ${state.branch}", "Branch: ${state.branch}"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1018,7 +1018,7 @@ fun CodeBrowserSheet(
                                     OutlinedTextField(
                                         value = lineInput,
                                         onValueChange = { s -> lineInput = s.filter { it.isDigit() } },
-                                        label = { Text("行号 (1 ~ ${lines.size})") },
+                                        label = { Text(_i18n.t("行号 (1 ~ ${lines.size})", "Line (1 ~ ${lines.size})")) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                         modifier = Modifier.fillMaxWidth()
@@ -1172,7 +1172,7 @@ fun CodeBrowserSheet(
                     showCommitDialog = false
                     viewModel.commitFileChanges(msg)
                 }) {
-                    Text("提交到 ${state.branch}")
+                    Text(_i18n.t("提交到 ${state.branch}", "Commit to ${state.branch}"))
                 }
             },
             dismissButton = {
@@ -1277,7 +1277,7 @@ fun CodeBrowserSheet(
     if (state.showFileHistory && state.openFile != null) {
         AlertDialog(
             onDismissRequest = viewModel::dismissFileHistory,
-            title = { Text("提交历史: ${state.openFile!!.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = { Text(_i18n.t("提交历史: ${state.openFile!!.name}", "History: ${state.openFile!!.name}"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             text = {
                 when {
                     state.isLoadingFileHistory -> Box(modifier = Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
@@ -1331,7 +1331,7 @@ fun CodeBrowserSheet(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "目标目录：/${state.currentPath}",
+                        text = _i18n.t("目标目录：/${state.currentPath}", "Target dir: /${state.currentPath}"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1410,7 +1410,7 @@ fun CodeBrowserSheet(
         var msg by remember { mutableStateOf("chore: delete ${state.openFile!!.name}") }
         AlertDialog(
             onDismissRequest = { showDeleteFileDialog = false },
-            title = { Text("删除文件 ${state.openFile!!.name}") },
+            title = { Text(_i18n.t("删除文件 ${state.openFile!!.name}", "Delete ${state.openFile!!.name}")) },
             text = {
                 OutlinedTextField(
                     value = msg,

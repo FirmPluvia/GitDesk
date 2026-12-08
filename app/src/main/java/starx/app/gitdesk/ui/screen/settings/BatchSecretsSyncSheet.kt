@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import androidx.compose.foundation.clickable
@@ -95,7 +96,7 @@ class BatchSecretsSyncViewModel @Inject constructor(
                 page++
             }
             if (firstError != null) {
-                _uiState.update { it.copy(isLoadingRepos = false, errorMessage = firstError.message ?: "加载仓库列表失败") }
+                _uiState.update { it.copy(isLoadingRepos = false, errorMessage = firstError.message ?: I18nCatalog.t("加载仓库列表失败", "Failed to load repositories")) }
             } else {
                 _uiState.update { it.copy(isLoadingRepos = false, repos = allRepos.distinctBy { r -> r.id }) }
             }
@@ -120,7 +121,7 @@ class BatchSecretsSyncViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     isSyncing = true,
-                    progressLogs = listOf("开始向 ${targets.size} 个仓库同步 ${pairs.size} 项签名 Secrets…"),
+                    progressLogs = listOf(I18nCatalog.t("开始向 ${targets.size} 个仓库同步 ${pairs.size} 项签名 Secrets…", "Syncing ${pairs.size} signing secrets to ${targets.size} repos…")),
                     errorMessage = null
                 )
             }
@@ -131,19 +132,19 @@ class BatchSecretsSyncViewModel @Inject constructor(
                     val res = gitHubRepository.upsertRepoSecret(repo.ownerLogin, repo.name, name, plain)
                     if (res.isFailure) {
                         allOk = false
-                        val errMsg = res.exceptionOrNull()?.message ?: "写入失败"
+                        val errMsg = res.exceptionOrNull()?.message ?: I18nCatalog.t("写入失败", "Write failed")
                         _uiState.update { s -> s.copy(progressLogs = s.progressLogs + "✗ ${repo.fullName} / $name：$errMsg") }
                     }
                 }
                 if (allOk) {
                     okRepos++
-                    _uiState.update { s -> s.copy(progressLogs = s.progressLogs + "✓ ${repo.fullName} 同步完成") }
+                    _uiState.update { s -> s.copy(progressLogs = s.progressLogs + I18nCatalog.t("✓ ${repo.fullName} 同步完成", "✓ ${repo.fullName} synced")) }
                 }
             }
             _uiState.update { s ->
                 s.copy(
                     isSyncing = false,
-                    progressLogs = s.progressLogs + "批量同步结束：成功 $okRepos / ${targets.size} 个仓库"
+                    progressLogs = s.progressLogs + I18nCatalog.t("批量同步结束：成功 $okRepos / ${targets.size} 个仓库", "Batch sync finished: $okRepos / ${targets.size} repos succeeded")
                 )
             }
         }
@@ -183,7 +184,7 @@ fun BatchSecretsSyncSheet(
                 title = {
                     Column {
                         Text(_i18n.t("多仓库批量同步 Secrets"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("模板：${template.title}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t("模板：${template.title}", "Template: ${template.title}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 navigationIcon = {
@@ -229,7 +230,7 @@ fun BatchSecretsSyncSheet(
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (state.isSyncing) _i18n.t("正在批量加密写入…") else "同步到已选 ${selectedIds.size} 个仓库")
+                    Text(if (state.isSyncing) _i18n.t("正在批量加密写入…") else _i18n.t("同步到已选 ${selectedIds.size} 个仓库", "Sync to ${selectedIds.size} selected repos"))
                 }
             }
 

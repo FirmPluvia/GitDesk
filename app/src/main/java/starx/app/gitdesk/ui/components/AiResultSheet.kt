@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.components
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -63,27 +64,27 @@ class AiTaskViewModel @Inject constructor(
     private var activeJob: Job? = null
 
     fun diagnoseActionsLog(jobTitle: String, fullLog: String) {
-        runAiStreamTask("AI 日志诊断 · $jobTitle") { onDelta ->
+        runAiStreamTask(I18nCatalog.t("AI 日志诊断 · $jobTitle", "AI Log Diagnosis · $jobTitle")) { onDelta ->
             aiClient.diagnoseActionsLog(jobTitle, fullLog, onDelta = onDelta)
         }
     }
 
     fun processReadme(repoName: String, readmeText: String, mode: ReadmeAiMode) {
-        val label = if (mode == ReadmeAiMode.SUMMARIZE) "AI 摘要" else "AI 翻译"
+        val label = if (mode == ReadmeAiMode.SUMMARIZE) I18nCatalog.t("AI 摘要") else I18nCatalog.t("AI 翻译")
         runAiStreamTask("$label · $repoName") { onDelta ->
             aiClient.processReadme(repoName, readmeText, mode, onDelta = onDelta)
         }
     }
 
     fun summarizePrDiff(prTitle: String, filesSummary: String) {
-        runAiStreamTask("AI PR 总结 · $prTitle") { onDelta ->
+        runAiStreamTask(I18nCatalog.t("AI PR 总结 · $prTitle", "AI PR Summary · $prTitle")) { onDelta ->
             aiClient.summarizePrDiff(prTitle, filesSummary, onDelta = onDelta)
         }
     }
 
     fun explainCodeFile(filePath: String, content: String) {
         val shortName = filePath.substringAfterLast('/')
-        runAiStreamTask("AI 代码解读 · $shortName") { onDelta ->
+        runAiStreamTask(I18nCatalog.t("AI 代码解读 · $shortName", "AI Code Review · $shortName")) { onDelta ->
             aiClient.explainCodeFile(filePath, content, onDelta = onDelta)
         }
     }
@@ -99,7 +100,7 @@ class AiTaskViewModel @Inject constructor(
         viewModelScope.launch {
             aiClient.draftIssueOrPr(repoName, isPr, title, briefNote).fold(
                 onSuccess = onSuccess,
-                onFailure = { err -> onError(err.message ?: "AI 起草失败") }
+                onFailure = { err -> onError(err.message ?: I18nCatalog.t("AI 起草失败")) }
             )
         }
     }
@@ -136,7 +137,7 @@ class AiTaskViewModel @Inject constructor(
                         cur.copy(
                             isLoading = false,
                             isStreaming = false,
-                            errorMessage = err.message ?: "AI 请求失败"
+                            errorMessage = err.message ?: I18nCatalog.t("AI 请求失败")
                         )
                     }
                 }

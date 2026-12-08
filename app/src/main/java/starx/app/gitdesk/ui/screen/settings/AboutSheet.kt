@@ -266,14 +266,14 @@ fun UpdateAvailableDialog(
     val isApkLink = updateInfo.downloadUrl.contains(".apk", ignoreCase = true)
     AlertDialog(
         onDismissRequest = { if (!isDownloading) onDismiss() },
-        title = { Text("发现新版本 v${updateInfo.latestVersion}") },
+        title = { Text(_i18n.t("发现新版本 v${updateInfo.latestVersion}", "New Version v${updateInfo.latestVersion}")) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "当前版本：v${updateInfo.currentVersion} → 最新版本：v${updateInfo.latestVersion}",
+                    text = _i18n.t("当前版本：v${updateInfo.currentVersion} → 最新版本：v${updateInfo.latestVersion}", "Current: v${updateInfo.currentVersion} → Latest: v${updateInfo.latestVersion}"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )

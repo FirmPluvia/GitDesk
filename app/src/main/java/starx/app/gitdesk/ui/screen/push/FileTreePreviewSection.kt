@@ -44,7 +44,7 @@ fun FileTreePreviewSection(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "来源: ${workspace.sourceName} (${workspace.sourceType.label})",
+                    text = _i18n.t("来源: ${workspace.sourceName} (${workspace.sourceType.label})", "Source: ${workspace.sourceName} (${_i18n.t(workspace.sourceType.label)})"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -52,9 +52,9 @@ fun FileTreePreviewSection(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("待推送: ${workspace.includedFiles.size} 个", style = MaterialTheme.typography.bodySmall)
-                    Text("已排除: ${workspace.excludedFiles.size} 个", style = MaterialTheme.typography.bodySmall)
-                    Text("总大小: ${formatBytes(workspace.totalIncludedBytes)}", style = MaterialTheme.typography.bodySmall)
+                    Text(_i18n.t("待推送: ${workspace.includedFiles.size} 个", "To push: ${workspace.includedFiles.size}"), style = MaterialTheme.typography.bodySmall)
+                    Text(_i18n.t("已排除: ${workspace.excludedFiles.size} 个", "Excluded: ${workspace.excludedFiles.size}"), style = MaterialTheme.typography.bodySmall)
+                    Text(_i18n.t("总大小: ${formatBytes(workspace.totalIncludedBytes)}", "Total size: ${formatBytes(workspace.totalIncludedBytes)}"), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -75,7 +75,7 @@ fun FileTreePreviewSection(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "已拦截 ${workspace.oversizedFiles.size} 个超过 GitHub 单文件 100MB 限制的文件，上传时将自动跳过。",
+                        text = _i18n.t("已拦截 ${workspace.oversizedFiles.size} 个超过 GitHub 单文件 100MB 限制的文件，上传时将自动跳过。", "Blocked ${workspace.oversizedFiles.size} file(s) exceeding GitHub's 100MB limit; they will be skipped."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
@@ -96,7 +96,7 @@ fun FileTreePreviewSection(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(_i18n.t("去除顶层冗余文件夹"), style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                "剥离顶层目录 \"${workspace.detectedRootFolderName}/\"",
+                                _i18n.t("剥离顶层目录 \"${workspace.detectedRootFolderName}/\"", "Strip top-level folder \"${workspace.detectedRootFolderName}/\""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -147,7 +147,7 @@ fun FileTreePreviewSection(
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
                 Text(
-                    text = "目录树预览 (${workspace.processedFiles.size} 项)",
+                    text = _i18n.t("目录树预览 (${workspace.processedFiles.size} 项)", "Tree Preview (${workspace.processedFiles.size} items)"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -199,7 +199,7 @@ fun FileTreePreviewSection(
                 if (workspace.processedFiles.size > 200) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "… 还有 ${workspace.processedFiles.size - 200} 个文件未展开显示",
+                        text = _i18n.t("… 还有 ${workspace.processedFiles.size - 200} 个文件未展开显示", "… ${workspace.processedFiles.size - 200} more files not shown"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

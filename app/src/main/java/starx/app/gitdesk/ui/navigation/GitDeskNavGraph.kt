@@ -80,6 +80,7 @@ import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
 import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.theme.LocalIsMiuixStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -224,7 +225,7 @@ class RootViewModel @Inject constructor(
         updateDownloadJob = viewModelScope.launch {
             _isDownloadingUpdate.value = true
             _updateDownloadProgress.value = null
-            _updateDownloadProgressText.value = "正在连接下载…"
+            _updateDownloadProgressText.value = I18nCatalog.t("正在连接下载…", "Connecting to download…")
             _updateDownloadError.value = null
             val fileName = "GitDesk-v${info.latestVersion}.apk"
             gitHubRepository.downloadReleaseApkToCache(
@@ -237,7 +238,7 @@ class RootViewModel @Inject constructor(
                         val pct = ((ratio ?: 0f) * 100).toInt()
                         String.format("%.2f MB / %.2f MB (%d%%)", read / 1048576.0, total / 1048576.0, pct)
                     } else {
-                        String.format("已下载 %.2f MB", read / 1048576.0)
+                        String.format(I18nCatalog.t("已下载 %.2f MB", "Downloaded %.2f MB"), read / 1048576.0)
                     }
                 }
             ).fold(
@@ -250,7 +251,7 @@ class RootViewModel @Inject constructor(
                 onFailure = { e ->
                     if (e is CancellationException) return@fold
                     _isDownloadingUpdate.value = false
-                    _updateDownloadError.value = e.message ?: "下载更新失败"
+                    _updateDownloadError.value = e.message ?: I18nCatalog.t("下载更新失败", "Failed to download update")
                 }
             )
         }
@@ -446,7 +447,7 @@ fun GitDeskRoot(
                     NavigationBarItem(
                         selected = pagerState.currentPage == idx,
                         onClick = { scope.launch { pagerState.animateScrollToPage(idx) } },
-                        icon = { Icon(tab.icon(), contentDescription = tab.label) },
+                        icon = { Icon(tab.icon(), contentDescription = strings.bottomTabLabel(tab)) },
                         label = { Text(strings.bottomTabLabel(tab)) },
                         colors = if (isMiuix) {
                             NavigationBarItemDefaults.colors(

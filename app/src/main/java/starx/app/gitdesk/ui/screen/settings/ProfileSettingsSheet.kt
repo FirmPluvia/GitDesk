@@ -145,7 +145,7 @@ fun ProfileSettingsSheet(
                                     )
                                     if (profile != null) {
                                         Text(
-                                            text = "关注者 ${profile.followers} • 正在关注 ${profile.following} • 公开仓库 ${profile.publicRepos}",
+                                            text = _i18n.t("关注者 ${profile.followers} • 正在关注 ${profile.following} • 公开仓库 ${profile.publicRepos}", "Followers ${profile.followers} • Following ${profile.following} • Public repos ${profile.publicRepos}"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -223,7 +223,7 @@ fun ProfileSettingsSheet(
                     val emailText = profile?.email?.ifBlank { null } ?: account?.email
                     if (!emailText.isNullOrBlank()) {
                         Text(
-                            text = "公开邮箱：$emailText",
+                            text = _i18n.t("公开邮箱：$emailText", "Public email: $emailText"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

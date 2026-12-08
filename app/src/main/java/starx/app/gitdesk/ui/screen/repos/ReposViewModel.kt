@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 
 data class ReposUiState(
     val listScope: RepoListScope = RepoListScope.MY_REPOS,
@@ -188,7 +189,7 @@ class ReposViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = err.message ?: "加载仓库失败")
+                        it.copy(isLoading = false, errorMessage = err.message ?: I18nCatalog.t("加载仓库失败", "Failed to load repositories"))
                     }
                 }
             )
@@ -216,7 +217,7 @@ class ReposViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = err.message ?: "加载 Starred 仓库失败")
+                        it.copy(isLoading = false, errorMessage = err.message ?: I18nCatalog.t("加载 Starred 仓库失败", "Failed to load starred repositories"))
                     }
                 }
             )
@@ -251,7 +252,7 @@ class ReposViewModel @Inject constructor(
                         it.copy(
                             isLoadingNotifications = false,
                             notifications = if (it.notifications.isEmpty() && cached.isNotEmpty()) cached else it.notifications,
-                            notificationsError = if (cached.isNotEmpty()) "网络不可用，已展示离线缓存通知" else (err.message ?: "获取通知失败")
+                            notificationsError = if (cached.isNotEmpty()) I18nCatalog.t("网络不可用，已展示离线缓存通知", "Network unavailable; showing cached notifications") else (err.message ?: I18nCatalog.t("获取通知失败", "Failed to load notifications"))
                         )
                     }
                 }
@@ -351,7 +352,7 @@ class ReposViewModel @Inject constructor(
         licenseTemplate: String?
     ) {
         if (name.isBlank()) {
-            _uiState.update { it.copy(createRepoError = "请输入仓库名称") }
+            _uiState.update { it.copy(createRepoError = I18nCatalog.t("请输入仓库名称", "Please enter repository name")) }
             return
         }
         viewModelScope.launch {
@@ -371,7 +372,7 @@ class ReposViewModel @Inject constructor(
                     loadRepos()
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isCreatingRepo = false, createRepoError = err.message ?: "创建失败") }
+                    _uiState.update { it.copy(isCreatingRepo = false, createRepoError = err.message ?: I18nCatalog.t("创建失败", "Failed to create repository")) }
                 }
             )
         }
@@ -401,7 +402,7 @@ class ReposViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: "加载设置失败")
+                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: I18nCatalog.t("加载设置失败", "Failed to load settings"))
                     }
                 }
             )
@@ -422,14 +423,14 @@ class ReposViewModel @Inject constructor(
                         it.copy(
                             repoDetail = updated,
                             isSavingSettings = false,
-                            settingsMessage = "仓库设置已保存"
+                            settingsMessage = I18nCatalog.t("仓库设置已保存", "Repository settings saved")
                         )
                     }
                     loadRepos()
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: "保存失败")
+                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: I18nCatalog.t("保存失败", "Failed to save"))
                     }
                 }
             )
@@ -449,7 +450,7 @@ class ReposViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: "删除失败")
+                        it.copy(isSavingSettings = false, settingsMessage = err.message ?: I18nCatalog.t("删除失败", "Failed to delete"))
                     }
                 }
             )

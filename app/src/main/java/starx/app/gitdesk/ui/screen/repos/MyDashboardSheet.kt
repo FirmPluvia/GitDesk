@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import androidx.compose.foundation.clickable
@@ -102,7 +103,7 @@ class MyDashboardViewModel @Inject constructor(
                 DashboardTab.ACTIVITY_FEED -> {
                     val login = authRepository.activeAccount.firstOrNull()?.login
                     if (login.isNullOrBlank()) {
-                        _uiState.update { it.copy(isLoading = false, errorMessage = "请先登录 GitHub 账号") }
+                        _uiState.update { it.copy(isLoading = false, errorMessage = I18nCatalog.t("请先登录 GitHub 账号", "Please sign in to GitHub first")) }
                         return@launch
                     }
                     gitHubRepository.listReceivedEvents(login).fold(
@@ -110,7 +111,7 @@ class MyDashboardViewModel @Inject constructor(
                             _uiState.update { it.copy(activities = list, isLoading = false) }
                         },
                         onFailure = { err ->
-                            _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "加载动态流失败") }
+                            _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: I18nCatalog.t("加载动态流失败", "Failed to load activity feed")) }
                         }
                     )
                 }
@@ -124,7 +125,7 @@ class MyDashboardViewModel @Inject constructor(
                 _uiState.update { it.copy(items = list, isLoading = false) }
             },
             onFailure = { err ->
-                _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "加载待办失败") }
+                _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: I18nCatalog.t("加载待办失败", "Failed to load items")) }
             }
         )
     }
@@ -172,7 +173,7 @@ fun MyDashboardSheet(
                     FilterChip(
                         selected = state.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
-                        label = { Text(tab.label) }
+                        label = { Text(_i18n.t(tab.label)) }
                     )
                 }
             }
@@ -293,7 +294,7 @@ fun MyDashboardSheet(
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = "@${item.authorLogin} • 评论 ${item.commentsCount} • 更新于 ${item.updatedAt.take(10)}",
+                                            text = _i18n.t("@${item.authorLogin} • 评论 ${item.commentsCount} • 更新于 ${item.updatedAt.take(10)}", "@${item.authorLogin} • ${item.commentsCount} comments • Updated ${item.updatedAt.take(10)}"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

@@ -468,13 +468,13 @@ fun RepoDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "当前查看: ${activeTab.label}",
+                        text = _i18n.t("当前查看: ${activeTab.label}", "Current tab: ${strings.repoTabLabel(activeTab)}"),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
                     TextButton(onClick = { viewModel.selectTab(visibleTabs.first()) }) {
-                        Text("返回${visibleTabs.first().label}")
+                        Text(_i18n.t("返回${visibleTabs.first().label}", "Back to ${strings.repoTabLabel(visibleTabs.first())}"))
                     }
                 }
                 HorizontalDivider()
@@ -497,7 +497,7 @@ fun RepoDetailScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "正在下载：${state.activeDownloadLabel}",
+                                    text = _i18n.t("正在下载：${state.activeDownloadLabel}", "Downloading: ${state.activeDownloadLabel}"),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -910,7 +910,7 @@ fun RepoDetailScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(onClick = { headExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text("源: $headBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(_i18n.t("源: $headBranch", "Source: $headBranch"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             DropdownMenu(expanded = headExpanded, onDismissRequest = { headExpanded = false }) {
                                 branchNames.forEach { b ->
@@ -921,7 +921,7 @@ fun RepoDetailScreen(
                         Text("→")
                         Box(modifier = Modifier.weight(1f)) {
                             OutlinedButton(onClick = { baseExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                                Text("目标: $baseBranch", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(_i18n.t("目标: $baseBranch", "Target: $baseBranch"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             DropdownMenu(expanded = baseExpanded, onDismissRequest = { baseExpanded = false }) {
                                 branchNames.forEach { b ->
@@ -1150,7 +1150,7 @@ fun RepoDetailScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${logLines.size} 行日志",
+                                text = _i18n.t("${logLines.size} 行日志", "${logLines.size} log lines"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1436,7 +1436,7 @@ private fun CommitDetailSheet(
                     )
                 }
                 Text(
-                    text = "变更 ${detail.files.size} 个文件：+${detail.additions} / -${detail.deletions}",
+                    text = _i18n.t("变更 ${detail.files.size} 个文件：+${detail.additions} / -${detail.deletions}", "${detail.files.size} changed files: +${detail.additions} / -${detail.deletions}"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -1547,7 +1547,7 @@ private fun ChangedFileDiffCard(
                 Text(
                     text = buildString {
                         append("${file.status} +${file.additions}/-${file.deletions}")
-                        if (inlineComments.isNotEmpty()) append(" • ${inlineComments.size}评")
+                        if (inlineComments.isNotEmpty()) append(_i18n.t(" • ${inlineComments.size}评", " • ${inlineComments.size}c"))
                     },
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
@@ -1743,11 +1743,11 @@ private fun IssuesTabContent(
                 FilterChip(
                     selected = true,
                     onClick = { selectedLabel = null },
-                    label = { Text("标签: $activeLabel") },
+                    label = { Text(_i18n.t("标签: $activeLabel", "Label: $activeLabel")) },
                     trailingIcon = { Icon(Icons.Default.Close, contentDescription = _i18n.t("清除筛选"), modifier = Modifier.size(14.dp)) }
                 )
                 Text(
-                    text = "${displayedIssues.size} 条",
+                    text = _i18n.t("${displayedIssues.size} 条", "${displayedIssues.size} items"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1775,7 +1775,7 @@ private fun IssuesTabContent(
                                     }
                                 }
                             }
-                            Text("${issue.authorLogin} • ${issue.commentsCount} 条评论 • ${issue.createdAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(_i18n.t("${issue.authorLogin} • ${issue.commentsCount} 条评论 • ${issue.createdAt.take(10)}", "${issue.authorLogin} • ${issue.commentsCount} comments • ${issue.createdAt.take(10)}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1940,7 +1940,7 @@ private fun IssueDetailSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("#${issue.number} ${issue.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("状态: ${issue.state} • 作者: ${issue.authorLogin}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(_i18n.t("状态: ${issue.state} • 作者: ${issue.authorLogin}", "State: ${issue.state} • Author: ${issue.authorLogin}"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (issue.body.isNotBlank()) MarkdownText(markdown = issue.body, repoWebBaseUrl = repoWebBaseUrl, onLinkClick = onLinkClick, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onToggleState) {
@@ -1959,7 +1959,7 @@ private fun IssueDetailSheet(
                 }
             }
             HorizontalDivider()
-            Text("评论 (${comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(_i18n.t("评论 (${comments.size})", "Comments (${comments.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             comments.forEach { c ->
                 EnhancedCommentCard(
                     comment = c,
@@ -2021,7 +2021,7 @@ private fun IssueDetailSheet(
         var body by remember { mutableStateOf(issue.body) }
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
-            title = { Text("编辑 Issue #${issue.number}") },
+            title = { Text(_i18n.t("编辑 Issue #${issue.number}", "Edit Issue #${issue.number}")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(_i18n.t("标题")) }, modifier = Modifier.fillMaxWidth())
@@ -2089,7 +2089,7 @@ private fun PullRequestDetailSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} 文件)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(_i18n.t("${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} 文件)", "${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} files)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             if (pr.body.isNotBlank()) MarkdownText(markdown = pr.body, repoWebBaseUrl = repoWebBaseUrl, onLinkClick = onLinkClick, modifier = Modifier.fillMaxWidth())
 
             if (pr.state == "open" && !pr.isMerged) {
@@ -2105,7 +2105,7 @@ private fun PullRequestDetailSheet(
                 Button(onClick = { onMerge(mergeMethod) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.AutoMirrored.Filled.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("合并 Pull Request ($mergeMethod)")
+                    Text(_i18n.t("合并 Pull Request ($mergeMethod)", "Merge Pull Request ($mergeMethod)"))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { showReviewDialog = true }, modifier = Modifier.weight(1f)) {
@@ -2135,7 +2135,7 @@ private fun PullRequestDetailSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("变更文件 (${files.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(_i18n.t("变更文件 (${files.size})", "Changed Files (${files.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     TextButton(
                         onClick = { onAiSummarizePr(pr, files) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -2158,7 +2158,7 @@ private fun PullRequestDetailSheet(
             }
 
             HorizontalDivider()
-            Text("评论 (${comments.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(_i18n.t("评论 (${comments.size})", "Comments (${comments.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             comments.forEach { c ->
                 EnhancedCommentCard(
                     comment = c,
@@ -2261,7 +2261,7 @@ private fun PullRequestDetailSheet(
         var reviewBody by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showReviewDialog = false },
-            title = { Text("PR #${pr.number} 代码审查 (Review)") },
+            title = { Text(_i18n.t("PR #${pr.number} 代码审查 (Review)", "PR #${pr.number} Review")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

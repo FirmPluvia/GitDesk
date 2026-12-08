@@ -15,6 +15,7 @@ import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.TrendingRange
 import starx.app.gitdesk.domain.repository.GitHubRepository
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -112,7 +113,7 @@ class ExploreViewModel @Inject constructor(
                         }
                         .onFailure { e ->
                             _uiState.update {
-                                it.copy(isLoading = false, errorMessage = e.message ?: "加载热门趋势失败")
+                                it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("加载热门趋势失败", "Failed to load trending"))
                             }
                         }
                 }
@@ -129,7 +130,7 @@ class ExploreViewModel @Inject constructor(
                         }
                         .onFailure { e ->
                             _uiState.update {
-                                it.copy(isLoading = false, errorMessage = e.message ?: "搜索仓库失败")
+                                it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("搜索仓库失败", "Failed to search repositories"))
                             }
                         }
                 }
@@ -144,7 +145,7 @@ class ExploreViewModel @Inject constructor(
                         }
                         .onFailure { e ->
                             _uiState.update {
-                                it.copy(isLoading = false, errorMessage = e.message ?: "搜索用户失败")
+                                it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("搜索用户失败", "Failed to search users"))
                             }
                         }
                 }
@@ -155,7 +156,7 @@ class ExploreViewModel @Inject constructor(
                         it.copy(
                             codeResults = emptyList(),
                             isLoading = false,
-                            errorMessage = "请输入代码关键词（如 Jetpack Compose、Retrofit）"
+                            errorMessage = I18nCatalog.t("请输入代码关键词（如 Jetpack Compose、Retrofit）", "Enter code keywords (e.g. Jetpack Compose, Retrofit)")
                         )
                     }
                     return
@@ -168,7 +169,7 @@ class ExploreViewModel @Inject constructor(
                         }
                         .onFailure { e ->
                             _uiState.update {
-                                it.copy(isLoading = false, errorMessage = e.message ?: "搜索代码失败")
+                                it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("搜索代码失败", "Failed to search code"))
                             }
                         }
                 }
@@ -275,7 +276,7 @@ class ExploreViewModel @Inject constructor(
                 }
                 .onFailure { e ->
                     _uiState.update {
-                        it.copy(isLoadingUserRepos = false, errorMessage = e.message ?: "加载用户仓库失败")
+                        it.copy(isLoadingUserRepos = false, errorMessage = e.message ?: I18nCatalog.t("加载用户仓库失败", "Failed to load user repositories"))
                     }
                 }
         }
@@ -300,7 +301,7 @@ class ExploreViewModel @Inject constructor(
                         it.copy(
                             forkingRepoFullName = null,
                             forkedRepo = forked,
-                            statusMessage = "已 Fork 至 ${forked.fullName}"
+                            statusMessage = I18nCatalog.t("已 Fork 至 ${forked.fullName}", "Forked to ${forked.fullName}")
                         )
                     }
                 }
@@ -308,7 +309,7 @@ class ExploreViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             forkingRepoFullName = null,
-                            errorMessage = e.message ?: "Fork 失败"
+                            errorMessage = e.message ?: I18nCatalog.t("Fork 失败", "Fork failed")
                         )
                     }
                 }
@@ -328,12 +329,12 @@ class ExploreViewModel @Inject constructor(
                         }
                         s.copy(
                             starredRepoNames = nextSet,
-                            statusMessage = if (currentlyStarred) "已取消 Star ${repo.fullName}" else "已 Star ${repo.fullName}"
+                            statusMessage = if (currentlyStarred) I18nCatalog.t("已取消 Star ${repo.fullName}", "Unstarred ${repo.fullName}") else I18nCatalog.t("已 Star ${repo.fullName}", "Starred ${repo.fullName}")
                         )
                     }
                 }
                 .onFailure { e ->
-                    _uiState.update { it.copy(errorMessage = e.message ?: "Star 操作失败") }
+                    _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("Star 操作失败", "Star action failed")) }
                 }
         }
     }

@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import androidx.compose.foundation.clickable
@@ -89,19 +90,19 @@ class AiSettingsViewModel @Inject constructor(
     fun save(config: AiAssistantConfig) {
         storage.saveConfig(config)
         _isError.value = false
-        _statusMessage.value = "AI 配置已加密保存"
+        _statusMessage.value = I18nCatalog.t("AI 配置已加密保存", "AI settings encrypted & saved")
     }
 
     fun saveAsPreset(name: String, baseUrl: String, apiKey: String, model: String) {
         storage.savePreset(name, baseUrl, apiKey, model)
         _isError.value = false
-        _statusMessage.value = "已保存预设「${name.trim().ifBlank { model }}」"
+        _statusMessage.value = I18nCatalog.t("已保存预设「${name.trim().ifBlank { model }}」", "Saved preset \"${name.trim().ifBlank { model }}\"")
     }
 
     fun applyPreset(presetId: String) {
         val applied = storage.applyPreset(presetId) ?: return
         _isError.value = false
-        _statusMessage.value = "已切换至预设「${applied.name}」"
+        _statusMessage.value = I18nCatalog.t("已切换至预设「${applied.name}」", "Switched to preset \"${applied.name}\"")
     }
 
     fun deletePreset(presetId: String) {
@@ -117,12 +118,12 @@ class AiSettingsViewModel @Inject constructor(
                 onSuccess = { reply ->
                     _isTesting.value = false
                     _isError.value = false
-                    _statusMessage.value = "连接成功！模型响应：$reply"
+                    _statusMessage.value = I18nCatalog.t("连接成功！模型响应：$reply", "Connected! Model reply: $reply")
                 },
                 onFailure = { err ->
                     _isTesting.value = false
                     _isError.value = true
-                    _statusMessage.value = err.message ?: "连接失败"
+                    _statusMessage.value = err.message ?: I18nCatalog.t("连接失败", "Connection failed")
                 }
             )
         }
@@ -356,7 +357,7 @@ fun AiSettingsSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = if (isActive) "${preset.name}（当前）" else preset.name,
+                                        text = if (isActive) _i18n.t("${preset.name}（当前）", "${preset.name} (Active)") else preset.name,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface

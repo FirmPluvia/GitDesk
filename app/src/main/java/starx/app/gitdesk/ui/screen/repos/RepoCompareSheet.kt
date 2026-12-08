@@ -147,7 +147,7 @@ fun RepoCompareSheet(
                 enabled = !isComparing && baseRef.isNotBlank() && headRef.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (isComparing) _i18n.t("对比中…") else "开始对比 ($baseRef ... $headRef)")
+                Text(if (isComparing) _i18n.t("对比中…") else _i18n.t("开始对比 ($baseRef ... $headRef)", "Compare ($baseRef ... $headRef)"))
             }
 
             if (isComparing) {
@@ -164,13 +164,13 @@ fun RepoCompareSheet(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "状态：${compareResult.status}（领先 ${compareResult.aheadBy} / 落后 ${compareResult.behindBy}）",
+                            text = _i18n.t("状态：${compareResult.status}（领先 ${compareResult.aheadBy} / 落后 ${compareResult.behindBy}）", "Status: ${compareResult.status} (ahead ${compareResult.aheadBy} / behind ${compareResult.behindBy})"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "共 ${compareResult.totalCommits} 次提交 • ${compareResult.files.size} 个变更文件",
+                            text = _i18n.t("共 ${compareResult.totalCommits} 次提交 • ${compareResult.files.size} 个变更文件", "${compareResult.totalCommits} commits • ${compareResult.files.size} changed files"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -178,7 +178,7 @@ fun RepoCompareSheet(
                 }
 
                 if (compareResult.commits.isNotEmpty()) {
-                    Text("提交记录 (${compareResult.commits.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(_i18n.t("提交记录 (${compareResult.commits.size})", "Commits (${compareResult.commits.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     compareResult.commits.take(30).forEach { c ->
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -196,7 +196,7 @@ fun RepoCompareSheet(
 
                 if (compareResult.files.isNotEmpty()) {
                     HorizontalDivider()
-                    Text("变更文件 (${compareResult.files.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(_i18n.t("变更文件 (${compareResult.files.size})", "Changed Files (${compareResult.files.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     compareResult.files.forEach { file ->
                         CompareDiffCard(file = file)
                     }

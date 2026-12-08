@@ -82,10 +82,10 @@ fun LanguageSettingsSheet(
                 onImportCustomJson(raw).getOrThrow()
             }.onSuccess { count ->
                 isError = false
-                feedbackMessage = "已成功导入 $count 条自定义翻译并实时生效"
+                feedbackMessage = I18nCatalog.t("已成功导入 $count 条自定义翻译并实时生效", "Imported $count custom translations and applied")
             }.onFailure { err ->
                 isError = true
-                feedbackMessage = "导入失败：${err.message ?: "JSON 格式错误"}"
+                feedbackMessage = I18nCatalog.t("导入失败：${err.message ?: "JSON 格式错误"}", "Import failed: ${err.message ?: "Invalid JSON"}")
             }
         }
     }
@@ -101,10 +101,10 @@ fun LanguageSettingsSheet(
                 } ?: error(_i18n.t("无法写入目标文件"))
             }.onSuccess {
                 isError = false
-                feedbackMessage = "已导出翻译模板（共 ${strings.entries.size} 项键名），编辑任意键值后即可导入覆盖"
+                feedbackMessage = I18nCatalog.t("已导出翻译模板（共 ${strings.entries.size} 项键名），编辑任意键值后即可导入覆盖", "Exported translation template (${strings.entries.size} keys)")
             }.onFailure { err ->
                 isError = true
-                feedbackMessage = "导出失败：${err.message ?: "写入异常"}"
+                feedbackMessage = I18nCatalog.t("导出失败：${err.message ?: "写入异常"}", "Export failed: ${err.message ?: "Write error"}")
             }
         }
     }
@@ -203,7 +203,7 @@ fun LanguageSettingsSheet(
                     ) {
                         Text(
                             text = if (customOverridesCount > 0) {
-                                "当前已加载 $customOverridesCount 条自定义翻译覆盖（优先级最高，实时生效）"
+                                _i18n.t("当前已加载 $customOverridesCount 条自定义翻译覆盖（优先级最高，实时生效）", "$customOverridesCount custom translation overrides loaded (highest priority)")
                             } else {
                                 _i18n.t("支持局部覆盖：导出模板 JSON 后，只保留并修改你想替换的词汇再导入即可，也支持导入完整第三方语言包。")
                             },

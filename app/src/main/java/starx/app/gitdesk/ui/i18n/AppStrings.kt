@@ -18,6 +18,8 @@ class AppStrings(
 
     fun t(zh: String): String = if (isChinese) zh else (zhToEnTranslations[zh] ?: zh)
 
+    fun t(zh: String, en: String): String = if (isChinese) zh else en
+
     // Terms
     val termActions get() = get("term.actions")
     val termIssues get() = get("term.issues")
@@ -88,6 +90,14 @@ val LocalStrings = staticCompositionLocalOf {
 }
 
 object I18nCatalog {
+
+    @Volatile
+    var currentIsChinese: Boolean = true
+        private set
+
+    fun t(zh: String): String = if (currentIsChinese) zh else (zhToEnTranslations[zh] ?: zh)
+
+    fun t(zh: String, en: String): String = if (currentIsChinese) zh else en
 
     val termKeys: List<String> = listOf(
         "term.actions",
@@ -660,6 +670,7 @@ object I18nCatalog {
             AppLanguage.EN -> false
             AppLanguage.SYSTEM -> systemIsChinese
         }
+        currentIsChinese = useChinese
         val merged = LinkedHashMap<String, String>(if (useChinese) zhBase else enBase)
         if (useChinese && fullChineseTerms) {
             merged.putAll(zhFullTermsOverlay)

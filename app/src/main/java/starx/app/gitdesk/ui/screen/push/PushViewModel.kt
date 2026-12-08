@@ -22,6 +22,7 @@ import starx.app.gitdesk.domain.model.PushRequest
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.domain.repository.GitHubRepository
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.service.PushTaskManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,7 +122,7 @@ class PushViewModel @Inject constructor(
                     lastSafTreeName = ws.sourceName
                     _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) }
                 },
-                onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取文件夹失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: I18nCatalog.t("读取文件夹失败", "Failed to read folder")) } }
             )
         }
     }
@@ -131,7 +132,7 @@ class PushViewModel @Inject constructor(
             _uiState.update { it.copy(isPreparing = true, errorMessage = null) }
             stagingManager.prepareFromSafArchive(uri).fold(
                 onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
-                onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "解压失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: I18nCatalog.t("解压失败", "Failed to extract archive")) } }
             )
         }
     }
@@ -199,7 +200,7 @@ class PushViewModel @Inject constructor(
         viewModelScope.launch {
             stagingManager.prepareFromBuiltInPaths(paths).fold(
                 onSuccess = { ws -> _uiState.update { it.copy(isPreparing = false, workspace = ws, diffSummary = null) } },
-                onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: "读取失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isPreparing = false, errorMessage = e.message ?: I18nCatalog.t("读取失败", "Failed to read files")) } }
             )
         }
     }
@@ -251,7 +252,7 @@ class PushViewModel @Inject constructor(
                 page++
             }
             if (firstError != null) {
-                _uiState.update { it.copy(isLoadingRepos = false, errorMessage = firstError.message ?: "获取仓库列表失败") }
+                _uiState.update { it.copy(isLoadingRepos = false, errorMessage = firstError.message ?: I18nCatalog.t("获取仓库列表失败", "Failed to load repositories")) }
             } else {
                 val deduped = allRepos.distinctBy { it.id }
                 val firstRepo = _uiState.value.selectedRepo ?: deduped.firstOrNull()
@@ -304,7 +305,7 @@ class PushViewModel @Inject constructor(
                     loadBranchesForRepo(newRepo)
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isCreatingRepo = false, createRepoError = err.message ?: "创建失败") }
+                    _uiState.update { it.copy(isCreatingRepo = false, createRepoError = err.message ?: I18nCatalog.t("创建失败", "Failed to create repository")) }
                 }
             )
         }
@@ -373,7 +374,7 @@ class PushViewModel @Inject constructor(
         } ?: state.workspace?.includedFiles?.take(80)?.joinToString("\n") { "FILE: ${it.relativePath}" }.orEmpty()
 
         if (summaryText.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "请先选择本地文件或分析 Diff 后再生成提交信息") }
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("请先选择本地文件或分析 Diff 后再生成提交信息", "Select local files or analyze Diff before generating a commit message")) }
             return
         }
         viewModelScope.launch {
@@ -387,7 +388,7 @@ class PushViewModel @Inject constructor(
                     _uiState.update { it.copy(commitMessage = generated, isGeneratingCommitMsg = false) }
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isGeneratingCommitMsg = false, errorMessage = err.message ?: "AI 生成提交信息失败") }
+                    _uiState.update { it.copy(isGeneratingCommitMsg = false, errorMessage = err.message ?: I18nCatalog.t("AI 生成提交信息失败", "Failed to generate AI commit message")) }
                 }
             )
         }
@@ -399,7 +400,7 @@ class PushViewModel @Inject constructor(
         val ws = state.workspace ?: return
         val targetBranch = if (state.createNewBranch) state.newBranchName.trim() else state.baseBranch
         if (targetBranch.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "请输入目标分支名") }
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("请输入目标分支名", "Please enter target branch name")) }
             return
         }
         viewModelScope.launch {
@@ -415,7 +416,7 @@ class PushViewModel @Inject constructor(
                 workspace = ws
             ).fold(
                 onSuccess = { diff -> _uiState.update { it.copy(isAnalyzingDiff = false, diffSummary = diff) } },
-                onFailure = { err -> _uiState.update { it.copy(isAnalyzingDiff = false, errorMessage = err.message ?: "Diff 分析失败") } }
+                onFailure = { err -> _uiState.update { it.copy(isAnalyzingDiff = false, errorMessage = err.message ?: I18nCatalog.t("Diff 分析失败", "Diff analysis failed")) } }
             )
         }
     }
@@ -426,7 +427,7 @@ class PushViewModel @Inject constructor(
         val ws = state.workspace ?: return
         val targetBranch = if (state.createNewBranch) state.newBranchName.trim() else state.baseBranch
         if (targetBranch.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "请输入目标分支名") }
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("请输入目标分支名", "Please enter target branch name")) }
             return
         }
         val commitMsg = state.commitMessage.trim().ifBlank { "feat: sync files via GitDesk" }
@@ -531,7 +532,7 @@ class PushViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 isPreparing = false,
-                                errorMessage = "无法自动读取收藏目录（${e.message ?: "权限已失效"}），请重新选择目录"
+                                errorMessage = I18nCatalog.t("无法自动读取收藏目录（${e.message ?: "权限已失效"}），请重新选择目录", "Unable to read pinned folder (${e.message ?: "permission expired"}), please reselect it")
                             )
                         }
                     }

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 
 data class SecretsUiState(
     val owner: String = "",
@@ -94,7 +95,7 @@ class SecretsViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = err.message ?: "获取 Secrets 失败（请确认 Token 具备 Secrets 权限）"
+                            errorMessage = err.message ?: I18nCatalog.t("获取 Secrets 失败（请确认 Token 具备 Secrets 权限）", "Failed to load Secrets (ensure Token has Secrets permission)")
                         )
                     }
                 }
@@ -141,7 +142,7 @@ class SecretsViewModel @Inject constructor(
         val template = templates.value.firstOrNull { it.id == s.selectedTemplateId }
             ?: templates.value.firstOrNull()
         if (template == null) {
-            _uiState.update { it.copy(errorMessage = "请先选择或创建一个签名密钥模板") }
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("请先选择或创建一个签名密钥模板", "Please select or create a signing template first")) }
             return
         }
 
@@ -153,7 +154,7 @@ class SecretsViewModel @Inject constructor(
         ).filter { (name, value) -> name.isNotBlank() && value.isNotBlank() }
 
         if (entries.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "没有可写入的有效密钥字段") }
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("没有可写入的有效密钥字段", "No valid secret fields to write")) }
             return
         }
 
@@ -166,7 +167,7 @@ class SecretsViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = "写入 $name 失败: ${res.exceptionOrNull()?.message ?: "未知错误"}"
+                            errorMessage = I18nCatalog.t("写入 $name 失败: ${res.exceptionOrNull()?.message ?: "未知错误"}", "Failed to write $name: ${res.exceptionOrNull()?.message ?: "Unknown error"}")
                         )
                     }
                     return@launch
@@ -176,7 +177,7 @@ class SecretsViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     isSubmitting = false,
-                    statusMessage = "已加密并写入 $successCount 项签名 Secret"
+                    statusMessage = I18nCatalog.t("已加密并写入 $successCount 项签名 Secret", "Encrypted & wrote $successCount signing secret(s)")
                 )
             }
             loadSecrets(s.owner, s.repoName)
@@ -187,7 +188,7 @@ class SecretsViewModel @Inject constructor(
         val s = _uiState.value
         val trimmedName = name.trim()
         if (trimmedName.isBlank() || value.isEmpty()) {
-            _uiState.update { it.copy(errorMessage = "Secret 名称与值不能为空") }
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("Secret 名称与值不能为空", "Secret name and value are required")) }
             return
         }
         viewModelScope.launch {
@@ -195,13 +196,13 @@ class SecretsViewModel @Inject constructor(
             gitHubRepository.upsertRepoSecret(s.owner, s.repoName, trimmedName, value)
                 .onSuccess {
                     _uiState.update {
-                        it.copy(isSubmitting = false, statusMessage = "已保存 Secret: $trimmedName")
+                        it.copy(isSubmitting = false, statusMessage = I18nCatalog.t("已保存 Secret: $trimmedName", "Saved Secret: $trimmedName"))
                     }
                     loadSecrets(s.owner, s.repoName)
                 }
                 .onFailure { err ->
                     _uiState.update {
-                        it.copy(isSubmitting = false, errorMessage = err.message ?: "保存 Secret 失败")
+                        it.copy(isSubmitting = false, errorMessage = err.message ?: I18nCatalog.t("保存 Secret 失败", "Failed to save Secret"))
                     }
                 }
         }
@@ -214,13 +215,13 @@ class SecretsViewModel @Inject constructor(
             gitHubRepository.deleteRepoSecret(s.owner, s.repoName, name)
                 .onSuccess {
                     _uiState.update {
-                        it.copy(isSubmitting = false, statusMessage = "已删除 Secret: $name")
+                        it.copy(isSubmitting = false, statusMessage = I18nCatalog.t("已删除 Secret: $name", "Deleted Secret: $name"))
                     }
                     loadSecrets(s.owner, s.repoName)
                 }
                 .onFailure { err ->
                     _uiState.update {
-                        it.copy(isSubmitting = false, errorMessage = err.message ?: "删除 Secret 失败")
+                        it.copy(isSubmitting = false, errorMessage = err.message ?: I18nCatalog.t("删除 Secret 失败", "Failed to delete Secret"))
                     }
                 }
         }
@@ -250,7 +251,7 @@ class SecretsViewModel @Inject constructor(
         val s = _uiState.value
         val trimmed = name.trim()
         if (trimmed.isBlank()) {
-            _uiState.update { it.copy(errorMessage = "Variable 名称不能为空") }
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("Variable 名称不能为空", "Variable name is required")) }
             return
         }
         viewModelScope.launch {
@@ -261,10 +262,10 @@ class SecretsViewModel @Inject constructor(
                 gitHubRepository.createRepoVariable(s.owner, s.repoName, trimmed, value)
             }
             result.onSuccess {
-                _uiState.update { it.copy(isSubmitting = false, statusMessage = "已保存 Variable: $trimmed") }
+                _uiState.update { it.copy(isSubmitting = false, statusMessage = I18nCatalog.t("已保存 Variable: $trimmed", "Saved Variable: $trimmed")) }
                 loadVariables(s.owner, s.repoName)
             }.onFailure { err ->
-                _uiState.update { it.copy(isSubmitting = false, errorMessage = err.message ?: "保存 Variable 失败") }
+                _uiState.update { it.copy(isSubmitting = false, errorMessage = err.message ?: I18nCatalog.t("保存 Variable 失败", "Failed to save Variable")) }
             }
         }
     }
@@ -275,11 +276,11 @@ class SecretsViewModel @Inject constructor(
             _uiState.update { it.copy(isSubmitting = true, statusMessage = null, errorMessage = null) }
             gitHubRepository.deleteRepoVariable(s.owner, s.repoName, name)
                 .onSuccess {
-                    _uiState.update { it.copy(isSubmitting = false, statusMessage = "已删除 Variable: $name") }
+                    _uiState.update { it.copy(isSubmitting = false, statusMessage = I18nCatalog.t("已删除 Variable: $name", "Deleted Variable: $name")) }
                     loadVariables(s.owner, s.repoName)
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isSubmitting = false, errorMessage = err.message ?: "删除 Variable 失败") }
+                    _uiState.update { it.copy(isSubmitting = false, errorMessage = err.message ?: I18nCatalog.t("删除 Variable 失败", "Failed to delete Variable")) }
                 }
         }
     }

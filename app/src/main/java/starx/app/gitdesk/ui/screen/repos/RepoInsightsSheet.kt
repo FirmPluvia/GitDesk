@@ -269,7 +269,7 @@ fun RepoInsightsSheet(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(_i18n.t("16 周前"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("单周最高 $maxVal 次", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(_i18n.t("单周最高 $maxVal 次", "Peak $maxVal/wk"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(_i18n.t("本周"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
@@ -279,7 +279,7 @@ fun RepoInsightsSheet(
                     // 3. Top Contributors
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Top 贡献者 (${state.contributors.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(_i18n.t("Top 贡献者 (${state.contributors.size})", "Top Contributors (${state.contributors.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             if (state.contributors.isEmpty()) {
                                 Text(_i18n.t("暂无贡献者数据"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             } else {

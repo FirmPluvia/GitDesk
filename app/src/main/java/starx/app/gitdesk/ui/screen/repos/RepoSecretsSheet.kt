@@ -375,7 +375,7 @@ fun RepoSecretsSheet(
                 item {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "仓库现有 Secrets (${state.secrets.size})",
+                        text = _i18n.t("仓库现有 Secrets (${state.secrets.size})", "Repository Secrets (${state.secrets.size})"),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -417,7 +417,7 @@ fun RepoSecretsSheet(
                                     )
                                     if (secret.updatedAt.isNotBlank()) {
                                         Text(
-                                            text = "更新于 ${secret.updatedAt.take(10)}",
+                                            text = _i18n.t("更新于 ${secret.updatedAt.take(10)}", "Updated ${secret.updatedAt.take(10)}"),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -453,7 +453,7 @@ fun RepoSecretsSheet(
                 showCreateSecretDialog = false
                 editingSecretName = null
             },
-            title = { Text(if (isEdit) "更新 Secret: $editingSecretName" else _i18n.t("新建 Repository Secret")) },
+            title = { Text(if (isEdit) _i18n.t("更新 Secret: $editingSecretName", "Update Secret: $editingSecretName") else _i18n.t("新建 Repository Secret")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -504,7 +504,7 @@ fun RepoSecretsSheet(
         AlertDialog(
             onDismissRequest = { deletingSecret = null },
             title = { Text(_i18n.t("删除 Secret")) },
-            text = { Text("确认删除仓库 Secret「${target.name}」吗？相关 Workflow 将无法读取该密钥。") },
+            text = { Text(_i18n.t("确认删除仓库 Secret「${target.name}」吗？相关 Workflow 将无法读取该密钥。", "Delete repository secret \"${target.name}\"? Workflows will no longer be able to read it.")) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -534,7 +534,7 @@ fun RepoSecretsSheet(
                 showCreateVarDialog = false
                 editingVariable = null
             },
-            title = { Text(if (isEdit) "编辑 Variable: ${editingVariable?.name}" else _i18n.t("新建 Actions Variable")) },
+            title = { Text(if (isEdit) _i18n.t("编辑 Variable: ${editingVariable?.name}", "Edit Variable: ${editingVariable?.name}") else _i18n.t("新建 Actions Variable")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
@@ -579,7 +579,7 @@ fun RepoSecretsSheet(
         AlertDialog(
             onDismissRequest = { deletingVariable = null },
             title = { Text(_i18n.t("删除 Variable")) },
-            text = { Text("确认删除环境变量「${target.name}」吗？") },
+            text = { Text(_i18n.t("确认删除环境变量「${target.name}」吗？", "Delete variable \"${target.name}\"?")) },
             confirmButton = {
                 Button(
                     onClick = {

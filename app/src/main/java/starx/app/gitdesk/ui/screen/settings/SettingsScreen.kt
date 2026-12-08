@@ -153,10 +153,10 @@ fun SettingsScreen(
                             val scopeSummary = when {
                                 account.scopes.isEmpty() -> _i18n.t("Fine-grained / 默认")
                                 account.scopes.size <= 2 -> account.scopes.joinToString(", ")
-                                else -> "${account.scopes.take(2).joinToString(", ")} 等 ${account.scopes.size} 项"
+                                else -> _i18n.t("${account.scopes.take(2).joinToString(", ")} 等 ${account.scopes.size} 项", "${account.scopes.take(2).joinToString(", ")} +${account.scopes.size - 2} more")
                             }
                             Text(
-                                text = "@${account.login} • 权限: $scopeSummary",
+                                text = _i18n.t("@${account.login} • 权限: $scopeSummary", "@${account.login} • Scopes: $scopeSummary"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -302,7 +302,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings["settings.custom_ui_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "顶栏/底栏/概览顺序、显隐开关、主题与代码字号 (${uiConfig.themeMode.label})",
+                            text = _i18n.t("顶栏/底栏/概览顺序、显隐开关、主题与代码字号 (${uiConfig.themeMode.label})", "Top/bottom/overview order, visibility, theme & code font (${_i18n.t(uiConfig.themeMode.label)})"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -327,7 +327,7 @@ fun SettingsScreen(
                         val modeDesc = buildString {
                             append(uiConfig.appLanguage.label)
                             if (uiConfig.fullChineseTerms) append(_i18n.t(" • 全量中文"))
-                            if (customTranslations.isNotEmpty()) append(" • 自定义 ${customTranslations.size} 项")
+                            if (customTranslations.isNotEmpty()) append(_i18n.t(" • 自定义 ${customTranslations.size} 项", " • ${customTranslations.size} custom"))
                         }
                         Text(
                             text = modeDesc,
@@ -355,7 +355,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings["settings.secret_templates_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "已保存 ${secretTemplates.size} 套 .jks/.keystore 签名模板，可在仓库一键加密写入",
+                            text = _i18n.t("已保存 ${secretTemplates.size} 套 .jks/.keystore 签名模板，可在仓库一键加密写入", "${secretTemplates.size} saved .jks/.keystore signing templates"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -384,8 +384,8 @@ fun SettingsScreen(
                                 }
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(strategy.label, style = MaterialTheme.typography.bodyMedium)
-                                Text(strategy.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(_i18n.t(strategy.label), style = MaterialTheme.typography.bodyMedium)
+                                Text(_i18n.t(strategy.description), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -409,7 +409,7 @@ fun SettingsScreen(
                         Text(strings["settings.download_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         val proxyTag = if (uiConfig.enableDownloadProxy) _i18n.t("加速已开启") else _i18n.t("直连")
                         Text(
-                            text = "${uiConfig.downloadDirDisplayName.ifBlank { "Download/GitDesk" }} • ${uiConfig.releaseApkBehavior.label} • $proxyTag",
+                            text = "${uiConfig.downloadDirDisplayName.ifBlank { "Download/GitDesk" }} • ${_i18n.t(uiConfig.releaseApkBehavior.label)} • $proxyTag",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -462,7 +462,7 @@ fun SettingsScreen(
                     Column {
                         Text(strings["settings.cache_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "当前占用：${formatBytes(cacheSizeBytes)}",
+                            text = _i18n.t("当前占用：${formatBytes(cacheSizeBytes)}", "Used: ${formatBytes(cacheSizeBytes)}"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -521,7 +521,7 @@ fun SettingsScreen(
                                         viewModel.updateUiConfig { it.copy(backgroundCheckIntervalMinutes = mins) }
                                         BackgroundMonitorScheduler.syncSchedule(settingsContext, true, mins)
                                     },
-                                    label = { Text("${mins} 分钟") }
+                                    label = { Text(_i18n.t("${mins} 分钟", "${mins}m")) }
                                 )
                             }
                         }
@@ -551,7 +551,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(strings["settings.about_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} · FirmPluvia · 检查更新与项目地址",
+                            text = _i18n.t("v${BuildConfig.VERSION_NAME} · FirmPluvia · 检查更新与项目地址", "v${BuildConfig.VERSION_NAME} · FirmPluvia · Check updates & repo"),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall,

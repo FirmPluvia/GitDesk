@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 
 data class LoginUiState(
     val selectedTab: Int = 0,
@@ -69,7 +70,7 @@ class LoginViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = err.message ?: "登录失败")
+                        it.copy(isLoading = false, errorMessage = err.message ?: I18nCatalog.t("登录失败", "Sign-in failed"))
                     }
                 }
             )

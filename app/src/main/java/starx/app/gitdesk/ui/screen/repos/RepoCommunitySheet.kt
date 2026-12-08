@@ -155,7 +155,7 @@ fun RepoCommunitySheet(
                                             Spacer(modifier = Modifier.width(12.dp))
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(c.login, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                                Text("${c.contributions} 次提交", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                                Text(_i18n.t("${c.contributions} 次提交", "${c.contributions} commits"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                             }
                                         }
                                     }
@@ -217,7 +217,7 @@ fun RepoCommunitySheet(
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(f.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                                Text("分支: ${f.defaultBranch} • 更新于 ${f.updatedAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text(_i18n.t("分支: ${f.defaultBranch} • 更新于 ${f.updatedAt.take(10)}", "Branch: ${f.defaultBranch} • Updated ${f.updatedAt.take(10)}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             }
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFE3B341), modifier = Modifier.size(14.dp))

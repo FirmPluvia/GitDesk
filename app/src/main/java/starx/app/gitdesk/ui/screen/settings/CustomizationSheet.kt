@@ -322,7 +322,7 @@ fun CustomizationSheet(
                                 FilterChip(
                                     selected = config.themeStyle == style,
                                     onClick = { onUpdateConfig { it.copy(themeStyle = style) } },
-                                    label = { Text(style.label) }
+                                    label = { Text(_i18n.t(style.label)) }
                                 )
                             }
                         }
@@ -332,7 +332,7 @@ fun CustomizationSheet(
                                 FilterChip(
                                     selected = config.themeMode == mode,
                                     onClick = { onUpdateConfig { it.copy(themeMode = mode) } },
-                                    label = { Text(mode.label) }
+                                    label = { Text(_i18n.t(mode.label)) }
                                 )
                             }
                         }
@@ -369,7 +369,7 @@ fun CustomizationSheet(
                                 }
                             )
                         }
-                        Text("代码阅读器字体大小: ${config.codeFontSizeSp} sp", style = MaterialTheme.typography.bodyMedium)
+                        Text(_i18n.t("代码阅读器字体大小: ${config.codeFontSizeSp} sp", "Code viewer font size: ${config.codeFontSizeSp} sp"), style = MaterialTheme.typography.bodyMedium)
                         Slider(
                             value = config.codeFontSizeSp.toFloat(),
                             onValueChange = { value ->

@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.explore
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
@@ -128,7 +129,7 @@ class UserProfileViewModel @Inject constructor(
                         it.copy(
                             repos = repos,
                             isLoading = false,
-                            errorMessage = e.message ?: "加载用户主页失败"
+                            errorMessage = e.message ?: I18nCatalog.t("加载用户主页失败", "Failed to load profile")
                         )
                     }
                 }
@@ -155,7 +156,7 @@ class UserProfileViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isTogglingFollow = false, errorMessage = e.message ?: "操作失败") }
+                    _uiState.update { it.copy(isTogglingFollow = false, errorMessage = e.message ?: I18nCatalog.t("操作失败", "Action failed")) }
                 }
             )
         }
@@ -255,7 +256,7 @@ fun UserProfileSheet(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Text(
-                                                text = "关注者 ${profile.followers} • 关注中 ${profile.following} • 仓库 ${profile.publicRepos}",
+                                                text = _i18n.t("关注者 ${profile.followers} • 关注中 ${profile.following} • 仓库 ${profile.publicRepos}", "Followers ${profile.followers} • Following ${profile.following} • Repos ${profile.publicRepos}"),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -333,7 +334,7 @@ fun UserProfileSheet(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(_i18n.t("近 12 周公开活跃度"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                        Text("$totalEvents 次事件", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                        Text(_i18n.t("$totalEvents 次事件", "$totalEvents events"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     }
                                     val weeks = remember(state.heatmap) { state.heatmap.chunked(7) }
                                     Row(
@@ -370,7 +371,7 @@ fun UserProfileSheet(
                     // Tabs: Repos / Followers / Following
                     item {
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            listOf("仓库 (${state.repos.size})", "关注者 (${state.followers.size})", "关注中 (${state.following.size})")
+                            listOf(_i18n.t("仓库 (${state.repos.size})", "Repos (${state.repos.size})"), _i18n.t("关注者 (${state.followers.size})", "Followers (${state.followers.size})"), _i18n.t("关注中 (${state.following.size})", "Following (${state.following.size})"))
                                 .forEachIndexed { idx, label ->
                                     SegmentedButton(
                                         selected = selectedTab == idx,

@@ -153,7 +153,7 @@ fun BuiltInFileBrowserSheet(
                         ) {
                             FileSortOrder.entries.forEach { order ->
                                 DropdownMenuItem(
-                                    text = { Text(order.label) },
+                                    text = { Text(_i18n.t(order.label)) },
                                     trailingIcon = {
                                         if (sortOrder == order) {
                                             Icon(Icons.Default.Check, contentDescription = null)
@@ -326,7 +326,7 @@ fun BuiltInFileBrowserSheet(
                     enabled = selectedPaths.isNotEmpty(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("确认选择 (${selectedPaths.size})")
+                    Text(_i18n.t("确认选择 (${selectedPaths.size})", "Confirm (${selectedPaths.size})"))
                 }
             }
         }

@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -115,10 +116,10 @@ class RepoAccessWebhooksViewModel @Inject constructor(
             _uiState.update { it.copy(errorMessage = null, statusMessage = null) }
             gitHubRepository.addCollaborator(s.owner, s.repo, username.trim(), permission).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(statusMessage = "已发送协作者邀请给 @${username.trim()}") }
+                    _uiState.update { it.copy(statusMessage = I18nCatalog.t("已发送协作者邀请给 @${username.trim()}", "Invited @${username.trim()} as collaborator")) }
                     refresh()
                 },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "添加协作者失败") } }
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("添加协作者失败", "Failed to add collaborator")) } }
             )
         }
     }
@@ -129,10 +130,10 @@ class RepoAccessWebhooksViewModel @Inject constructor(
             _uiState.update { it.copy(errorMessage = null, statusMessage = null) }
             gitHubRepository.removeCollaborator(s.owner, s.repo, username).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(statusMessage = "已移除协作者 @$username") }
+                    _uiState.update { it.copy(statusMessage = I18nCatalog.t("已移除协作者 @$username", "Removed collaborator @$username")) }
                     refresh()
                 },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "移除协作者失败") } }
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("移除协作者失败", "Failed to remove collaborator")) } }
             )
         }
     }
@@ -144,10 +145,10 @@ class RepoAccessWebhooksViewModel @Inject constructor(
             _uiState.update { it.copy(errorMessage = null, statusMessage = null) }
             gitHubRepository.createWebhook(s.owner, s.repo, url.trim(), events.ifEmpty { listOf("push") }).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(statusMessage = "已创建 Webhook") }
+                    _uiState.update { it.copy(statusMessage = I18nCatalog.t("已创建 Webhook", "Webhook created")) }
                     refresh()
                 },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "创建 Webhook 失败") } }
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("创建 Webhook 失败", "Failed to create webhook")) } }
             )
         }
     }
@@ -158,10 +159,10 @@ class RepoAccessWebhooksViewModel @Inject constructor(
             _uiState.update { it.copy(errorMessage = null, statusMessage = null) }
             gitHubRepository.deleteWebhook(s.owner, s.repo, hookId).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(statusMessage = "已删除 Webhook") }
+                    _uiState.update { it.copy(statusMessage = I18nCatalog.t("已删除 Webhook", "Webhook deleted")) }
                     refresh()
                 },
-                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: "删除 Webhook 失败") } }
+                onFailure = { e -> _uiState.update { it.copy(errorMessage = e.message ?: I18nCatalog.t("删除 Webhook 失败", "Failed to delete webhook")) } }
             )
         }
     }
@@ -199,7 +200,7 @@ fun RepoAccessWebhooksSheet(
         )
 
         TabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("协作者 (${state.collaborators.size})") })
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text(_i18n.t("协作者 (${state.collaborators.size})", "Collaborators (${state.collaborators.size})")) })
             Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Webhooks (${state.webhooks.size})") })
         }
 
@@ -233,7 +234,7 @@ fun RepoAccessWebhooksSheet(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(collab.login, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("权限：${collab.roleName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(_i18n.t("权限：${collab.roleName}", "Role: ${collab.roleName}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 IconButton(onClick = { viewModel.removeCollaborator(collab.login) }) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = _i18n.t("移除"), tint = MaterialTheme.colorScheme.error)
@@ -261,7 +262,7 @@ fun RepoAccessWebhooksSheet(
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(hook.url.ifBlank { hook.name }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        "${if (hook.active) "已启用" else "已停用"} • 事件: ${hook.events.joinToString(", ")}",
+                                        _i18n.t("${if (hook.active) "已启用" else "已停用"} • 事件: ${hook.events.joinToString(", ")}", "${if (hook.active) "Active" else "Inactive"} • Events: ${hook.events.joinToString(", ")}"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

@@ -62,7 +62,7 @@ fun MarkdownEditorField(
                 )
             }
             Text(
-                text = "${value.length} 字",
+                text = _i18n.t("${value.length} 字", "${value.length} chars"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

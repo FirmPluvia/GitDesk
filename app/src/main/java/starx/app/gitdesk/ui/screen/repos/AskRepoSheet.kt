@@ -88,6 +88,7 @@ import starx.app.gitdesk.data.remote.AiChatMessage
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import starx.app.gitdesk.ui.components.MarkdownText
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import javax.inject.Inject
 
@@ -136,7 +137,7 @@ class AskRepoViewModel @Inject constructor(
                     _uiState.update { it.copy(availableFiles = paths, isLoadingFiles = false) }
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(isLoadingFiles = false, errorMessage = err.message ?: "加载文件列表失败") }
+                    _uiState.update { it.copy(isLoadingFiles = false, errorMessage = err.message ?: I18nCatalog.t("加载文件列表失败", "Failed to load file list")) }
                 }
         }
     }
@@ -163,7 +164,7 @@ class AskRepoViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             loadingFilePath = null,
-                            errorMessage = err.message ?: "读取文件失败：$path"
+                            errorMessage = err.message ?: I18nCatalog.t("读取文件失败：$path", "Failed to read file: $path")
                         )
                     }
                 }
@@ -234,7 +235,7 @@ class AskRepoViewModel @Inject constructor(
                         s.copy(
                             messages = mutable,
                             isStreaming = false,
-                            errorMessage = err.message ?: "AI 问答失败"
+                            errorMessage = err.message ?: I18nCatalog.t("AI 问答失败")
                         )
                     }
                 }
@@ -526,9 +527,9 @@ fun AskRepoSheet(
                             )
                             Text(
                                 text = if (!readmeText.isNullOrBlank()) {
-                                    "已载入 $branch 分支 README 上下文"
+                                    _i18n.t("已载入 $branch 分支 README 上下文", "Loaded README context for $branch")
                                 } else {
-                                    "已载入仓库基础信息（当前分支：$branch）"
+                                    _i18n.t("已载入仓库基础信息（当前分支：$branch）", "Loaded repository info (branch: $branch)")
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -636,7 +637,7 @@ fun AskRepoSheet(
         }
         AlertDialog(
             onDismissRequest = { showFilePickerDialog = false },
-            title = { Text("附加源码上下文（${state.attachedFiles.size}/3）") },
+            title = { Text(_i18n.t("附加源码上下文（${state.attachedFiles.size}/3）", "Attach Source Context (${state.attachedFiles.size}/3)")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(

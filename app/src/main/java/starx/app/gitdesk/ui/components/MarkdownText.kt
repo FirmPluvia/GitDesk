@@ -722,9 +722,9 @@ private fun MarkdownTable(
             ) {
                 Text(
                     text = if (visibleCount < totalRows) {
-                        "已显示 $visibleCount / $totalRows 行"
+                        _i18n.t("已显示 $visibleCount / $totalRows 行", "Showing $visibleCount / $totalRows rows")
                     } else {
-                        "共 $totalRows 行 · ${block.colCount} 列"
+                        _i18n.t("共 $totalRows 行 · ${block.colCount} 列", "$totalRows rows · ${block.colCount} cols")
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -744,7 +744,7 @@ private fun MarkdownTable(
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = if (remaining <= TABLE_LOAD_MORE_STEP) "展开剩余 $remaining 行" else "加载更多 +$step",
+                                text = if (remaining <= TABLE_LOAD_MORE_STEP) _i18n.t("展开剩余 $remaining 行", "Show remaining $remaining rows") else _i18n.t("加载更多 +$step", "Load more +$step"),
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -908,7 +908,7 @@ private fun FullScreenTableSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${filteredRows.size} / ${block.rows.size} 行 · ${block.colCount} 列",
+                            text = _i18n.t("${filteredRows.size} / ${block.rows.size} 行 · ${block.colCount} 列", "${filteredRows.size} / ${block.rows.size} rows · ${block.colCount} cols"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -980,7 +980,7 @@ private fun FullScreenTableSheet(
                                 for (colIdx in 0 until block.colCount) {
                                     val cell = row.getOrElse(colIdx) { "" }
                                     if (cell.isBlank() && colIdx > 0) continue
-                                    val header = block.headers.getOrElse(colIdx) { "列 ${colIdx + 1}" }
+                                    val header = block.headers.getOrElse(colIdx) { _i18n.t("列 ${colIdx + 1}", "Col ${colIdx + 1}") }
                                     if (colIdx == 0) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -1077,7 +1077,7 @@ private fun FullScreenTableSheet(
                                 contentAlignment = Alignment.Center
                             ) {
                                 TextButton(onClick = { tableRenderLimit += 100 }) {
-                                    Text("继续加载更多行（当前 $displayLimit / ${filteredRows.size}）")
+                                    Text(_i18n.t("继续加载更多行（当前 $displayLimit / ${filteredRows.size}）", "Load more rows ($displayLimit / ${filteredRows.size})"))
                                 }
                             }
                         }

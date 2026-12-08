@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
@@ -250,13 +251,13 @@ private fun NotificationCard(
 }
 
 private fun formatReason(reason: String): String = when (reason.lowercase()) {
-    "mention" -> "@提及"
-    "review_requested" -> "待审核"
-    "assign" -> "指派"
-    "author" -> "我的主题"
-    "comment" -> "新评论"
-    "ci_activity" -> "CI 活动"
-    "state_change" -> "状态变更"
-    "subscribed" -> "已订阅"
-    else -> reason.ifBlank { "通知" }
+    "mention" -> I18nCatalog.t("@提及")
+    "review_requested" -> I18nCatalog.t("待审核")
+    "assign" -> I18nCatalog.t("指派")
+    "author" -> I18nCatalog.t("我的主题")
+    "comment" -> I18nCatalog.t("新评论")
+    "ci_activity" -> I18nCatalog.t("CI 活动")
+    "state_change" -> I18nCatalog.t("状态变更")
+    "subscribed" -> I18nCatalog.t("已订阅")
+    else -> reason.ifBlank { I18nCatalog.t("通知") }
 }

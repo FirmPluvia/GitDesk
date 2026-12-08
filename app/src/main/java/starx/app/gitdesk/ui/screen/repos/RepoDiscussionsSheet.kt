@@ -76,6 +76,7 @@ import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import starx.app.gitdesk.ui.components.MarkdownEditorField
 import starx.app.gitdesk.ui.components.MarkdownText
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import javax.inject.Inject
 
@@ -122,7 +123,7 @@ class RepoDiscussionsViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "获取 Discussions 失败") }
+                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("获取 Discussions 失败", "Failed to load discussions")) }
                 }
             )
         }
@@ -151,7 +152,7 @@ class RepoDiscussionsViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isLoadingMore = false, errorMessage = e.message ?: "加载更多失败") }
+                    _uiState.update { it.copy(isLoadingMore = false, errorMessage = e.message ?: I18nCatalog.t("加载更多失败", "Failed to load more")) }
                 }
             )
         }
@@ -179,7 +180,7 @@ class RepoDiscussionsViewModel @Inject constructor(
                     selectDiscussion(created)
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isCreating = false, errorMessage = e.message ?: "发布讨论失败") }
+                    _uiState.update { it.copy(isCreating = false, errorMessage = e.message ?: I18nCatalog.t("发布讨论失败", "Failed to publish discussion")) }
                 }
             )
         }
@@ -191,7 +192,7 @@ class RepoDiscussionsViewModel @Inject constructor(
         viewModelScope.launch {
             gitHubRepository.listDiscussionComments(s.owner, s.repo, discussion.number).fold(
                 onSuccess = { list -> _uiState.update { it.copy(comments = list, isLoading = false) } },
-                onFailure = { e -> _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "获取评论失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("获取评论失败", "Failed to load comments")) } }
             )
         }
     }
@@ -227,7 +228,7 @@ class RepoDiscussionsViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isReplying = false, errorMessage = e.message ?: "发表回复失败") }
+                    _uiState.update { it.copy(isReplying = false, errorMessage = e.message ?: I18nCatalog.t("发表回复失败", "Failed to post reply")) }
                 }
             )
         }
@@ -267,7 +268,7 @@ class RepoDiscussionsViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isUpdatingState = false, errorMessage = e.message ?: "更新答案状态失败") }
+                    _uiState.update { it.copy(isUpdatingState = false, errorMessage = e.message ?: I18nCatalog.t("更新答案状态失败", "Failed to update answer status")) }
                 }
             )
         }
@@ -294,7 +295,7 @@ class RepoDiscussionsViewModel @Inject constructor(
                     }
                 },
                 onFailure = { e ->
-                    _uiState.update { it.copy(isUpdatingState = false, errorMessage = e.message ?: "更新讨论状态失败") }
+                    _uiState.update { it.copy(isUpdatingState = false, errorMessage = e.message ?: I18nCatalog.t("更新讨论状态失败", "Failed to update discussion status")) }
                 }
             )
         }

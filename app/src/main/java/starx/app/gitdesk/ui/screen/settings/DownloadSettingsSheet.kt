@@ -115,7 +115,7 @@ fun DownloadSettingsSheet(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "当前目录：${config.downloadDirDisplayName.ifBlank { "Download/GitDesk" }}",
+                            text = _i18n.t("当前目录：${config.downloadDirDisplayName.ifBlank { "Download/GitDesk" }}", "Current folder: ${config.downloadDirDisplayName.ifBlank { "Download/GitDesk" }}"),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
@@ -166,8 +166,8 @@ fun DownloadSettingsSheet(
                                     onClick = { onUpdateConfig { it.copy(releaseApkBehavior = mode) } }
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(mode.label, style = MaterialTheme.typography.bodyMedium)
-                                    Text(mode.description, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(_i18n.t(mode.label), style = MaterialTheme.typography.bodyMedium)
+                                    Text(_i18n.t(mode.description), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }

@@ -19,6 +19,7 @@ import starx.app.gitdesk.domain.model.RepoTreeItem
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import javax.inject.Inject
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 
 data class CodeBrowserUiState(
     val owner: String = "",
@@ -134,7 +135,7 @@ class CodeBrowserViewModel @Inject constructor(
             _uiState.update { it.copy(showFileHistory = true, isLoadingFileHistory = true, fileHistory = emptyList(), errorMessage = null) }
             gitHubRepository.listFileCommits(s.owner, s.repoName, s.branch, file.path).fold(
                 onSuccess = { list -> _uiState.update { it.copy(fileHistory = list, isLoadingFileHistory = false) } },
-                onFailure = { e -> _uiState.update { it.copy(isLoadingFileHistory = false, errorMessage = e.message ?: "获取文件历史失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isLoadingFileHistory = false, errorMessage = e.message ?: I18nCatalog.t("获取文件历史失败", "Failed to load file history")) } }
             )
         }
     }
@@ -164,13 +165,13 @@ class CodeBrowserViewModel @Inject constructor(
             ).fold(
                 onSuccess = {
                     _uiState.update {
-                        it.copy(isSaving = false, statusMessage = "已上传并提交 $fullPath")
+                        it.copy(isSaving = false, statusMessage = I18nCatalog.t("已上传并提交 $fullPath", "Uploaded & committed $fullPath"))
                     }
                     loadDirectory(s.currentPath)
                 },
                 onFailure = { e ->
                     _uiState.update {
-                        it.copy(isSaving = false, errorMessage = e.message ?: "上传文件失败")
+                        it.copy(isSaving = false, errorMessage = e.message ?: I18nCatalog.t("上传文件失败", "Failed to upload file"))
                     }
                 }
             )
@@ -199,14 +200,14 @@ class CodeBrowserViewModel @Inject constructor(
                             isSaving = false,
                             openFile = null,
                             isEditMode = false,
-                            statusMessage = "已移动/重命名为 $cleanNew"
+                            statusMessage = I18nCatalog.t("已移动/重命名为 $cleanNew", "Moved/renamed to $cleanNew")
                         )
                     }
                     loadDirectory(s.currentPath)
                 },
                 onFailure = { e ->
                     _uiState.update {
-                        it.copy(isSaving = false, errorMessage = e.message ?: "重命名/移动失败")
+                        it.copy(isSaving = false, errorMessage = e.message ?: I18nCatalog.t("重命名/移动失败", "Failed to rename/move"))
                     }
                 }
             )
@@ -240,7 +241,7 @@ class CodeBrowserViewModel @Inject constructor(
                 },
                 onFailure = { err ->
                     _uiState.update {
-                        it.copy(isLoadingTree = false, errorMessage = err.message ?: "加载文件索引失败")
+                        it.copy(isLoadingTree = false, errorMessage = err.message ?: I18nCatalog.t("加载文件索引失败", "Failed to load file index"))
                     }
                 }
             )
@@ -277,12 +278,12 @@ class CodeBrowserViewModel @Inject constructor(
                             it.copy(
                                 entries = cached,
                                 isLoading = false,
-                                statusMessage = "当前为离线缓存目录（网络不可用）"
+                                statusMessage = I18nCatalog.t("当前为离线缓存目录（网络不可用）", "Showing offline cached directory (network unavailable)")
                             )
                         }
                     } else {
                         _uiState.update {
-                            it.copy(entries = emptyList(), isLoading = false, errorMessage = err.message ?: "加载目录失败")
+                            it.copy(entries = emptyList(), isLoading = false, errorMessage = err.message ?: I18nCatalog.t("加载目录失败", "Failed to load directory"))
                         }
                     }
                 }
@@ -336,11 +337,11 @@ class CodeBrowserViewModel @Inject constructor(
                                 redoStack = emptyList(),
                                 isEditMode = false,
                                 isLoading = false,
-                                statusMessage = "当前为离线缓存文件（网络不可用）"
+                                statusMessage = I18nCatalog.t("当前为离线缓存文件（网络不可用）", "Showing offline cached file (network unavailable)")
                             )
                         }
                     } else {
-                        _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: "读取文件失败") }
+                        _uiState.update { it.copy(isLoading = false, errorMessage = err.message ?: I18nCatalog.t("读取文件失败", "Failed to read file")) }
                     }
                 }
             )
@@ -452,7 +453,7 @@ class CodeBrowserViewModel @Inject constructor(
                             isEditMode = false,
                             undoStack = emptyList(),
                             redoStack = emptyList(),
-                            statusMessage = "已提交更改 (${sha.take(7)})"
+                            statusMessage = I18nCatalog.t("已提交更改 (${sha.take(7)})", "Committed changes (${sha.take(7)})")
                         )
                     }
                     gitHubRepository.getFileContent(state.owner, state.repoName, file.path, state.branch)
@@ -466,7 +467,7 @@ class CodeBrowserViewModel @Inject constructor(
                         }
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: "提交失败") }
+                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: I18nCatalog.t("提交失败", "Failed to commit")) }
                 }
             )
         }
@@ -493,13 +494,13 @@ class CodeBrowserViewModel @Inject constructor(
                         it.copy(
                             isSaving = false,
                             allFilePaths = emptyList(),
-                            statusMessage = "已创建 $cleanName"
+                            statusMessage = I18nCatalog.t("已创建 $cleanName", "Created $cleanName")
                         )
                     }
                     loadDirectory(state.currentPath)
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: "创建文件失败") }
+                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: I18nCatalog.t("创建文件失败", "Failed to create file")) }
                 }
             )
         }
@@ -525,13 +526,13 @@ class CodeBrowserViewModel @Inject constructor(
                             openFile = null,
                             isEditMode = false,
                             allFilePaths = emptyList(),
-                            statusMessage = "已删除 ${file.name}"
+                            statusMessage = I18nCatalog.t("已删除 ${file.name}", "Deleted ${file.name}")
                         )
                     }
                     loadDirectory(state.currentPath)
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: "删除文件失败") }
+                    _uiState.update { it.copy(isSaving = false, errorMessage = err.message ?: I18nCatalog.t("删除文件失败", "Failed to delete file")) }
                 }
             )
         }

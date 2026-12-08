@@ -207,7 +207,7 @@ fun PushScreen(
                                 onClick = { viewModel.setPickerMode(mode) },
                                 shape = SegmentedButtonDefaults.itemShape(index, PickerMode.entries.size)
                             ) {
-                                Text(mode.label, maxLines = 1)
+                                Text(_i18n.t(mode.label), maxLines = 1)
                             }
                         }
                     }
@@ -451,7 +451,7 @@ private fun TargetAndDiffSection(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "基准分支: ${state.baseBranch}",
+                        text = _i18n.t("基准分支: ${state.baseBranch}", "Base branch: ${state.baseBranch}"),
                         modifier = Modifier.weight(1f)
                     )
                     Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -511,8 +511,8 @@ private fun TargetAndDiffSection(
                         onClick = { onSelectStrategy(strategy) }
                     )
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(strategy.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        Text(strategy.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(_i18n.t(strategy.label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Text(_i18n.t(strategy.description), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -575,18 +575,18 @@ private fun TargetAndDiffSection(
                     Text(_i18n.t("变更预览 (Diff Summary)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     if (changedItems.isNotEmpty()) {
                         TextButton(onClick = { showChangedDetails = !showChangedDetails }) {
-                            Text(if (showChangedDetails) _i18n.t("收起明细") else "展开明细 (${changedItems.size})")
+                            Text(if (showChangedDetails) _i18n.t("收起明细") else _i18n.t("展开明细 (${changedItems.size})", "Show details (${changedItems.size})"))
                         }
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("新增: ${diff.addedCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    Text("修改: ${diff.modifiedCount}", style = MaterialTheme.typography.bodySmall)
-                    Text("删除: ${diff.deletedCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    Text("未变: ${diff.unchangedCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(_i18n.t("新增: ${diff.addedCount}", "Added: ${diff.addedCount}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    Text(_i18n.t("修改: ${diff.modifiedCount}", "Modified: ${diff.modifiedCount}"), style = MaterialTheme.typography.bodySmall)
+                    Text(_i18n.t("删除: ${diff.deletedCount}", "Deleted: ${diff.deletedCount}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Text(_i18n.t("未变: ${diff.unchangedCount}", "Unchanged: ${diff.unchangedCount}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(
-                    text = "需上传 ${diff.uploadItems.size} 个 Blob（共 ${formatBytes(diff.totalUploadBytes)}）",
+                    text = _i18n.t("需上传 ${diff.uploadItems.size} 个 Blob（共 ${formatBytes(diff.totalUploadBytes)}）", "${diff.uploadItems.size} blob(s) to upload (${formatBytes(diff.totalUploadBytes)})"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -607,7 +607,7 @@ private fun TargetAndDiffSection(
                     }
                     if (changedItems.size > 80) {
                         Text(
-                            text = "…其余 ${changedItems.size - 80} 个变更文件已折叠",
+                            text = _i18n.t("…其余 ${changedItems.size - 80} 个变更文件已折叠", "… ${changedItems.size - 80} more changed files collapsed"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

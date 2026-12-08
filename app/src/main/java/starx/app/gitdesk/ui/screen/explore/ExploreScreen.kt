@@ -217,7 +217,7 @@ fun ExploreScreen(
                             DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
                                 ExploreSortOrder.entries.forEach { order ->
                                     DropdownMenuItem(
-                                        text = { Text(order.label) },
+                                        text = { Text(_i18n.t(order.label)) },
                                         onClick = {
                                             sortMenuExpanded = false
                                             viewModel.selectSortOrder(order)
@@ -278,7 +278,7 @@ fun ExploreScreen(
                     FilterChip(
                         selected = state.searchType == type,
                         onClick = { viewModel.selectSearchType(type) },
-                        label = { Text(type.label) }
+                        label = { Text(_i18n.t(type.label)) }
                     )
                 }
             }
@@ -292,7 +292,7 @@ fun ExploreScreen(
                         FilterChip(
                             selected = state.trendingRange == range,
                             onClick = { viewModel.selectTrendingRange(range) },
-                            label = { Text("${range.label}热门") }
+                            label = { Text(_i18n.t("${range.label}热门", "${_i18n.t(range.label)} Trending")) }
                         )
                     }
                 }
@@ -307,7 +307,7 @@ fun ExploreScreen(
                         FilterChip(
                             selected = state.selectedLanguage == lang,
                             onClick = { viewModel.selectLanguage(lang) },
-                            label = { Text(lang) }
+                            label = { Text(if (lang == "全部") _i18n.t("全部") else lang) }
                         )
                     }
                 }

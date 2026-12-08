@@ -80,7 +80,7 @@ fun TasksContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("同步任务记录 (${tasks.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(_i18n.t("同步任务记录 (${tasks.size})", "Sync Tasks (${tasks.size})"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = viewModel::clearHistory) {
                     Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -152,14 +152,14 @@ private fun TaskCard(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "分支: ${task.branch} • ${task.strategy.label}",
+                        text = _i18n.t("分支: ${task.branch} • ${task.strategy.label}", "Branch: ${task.branch} • ${_i18n.t(task.strategy.label)}"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 AssistChip(
                     onClick = {},
-                    label = { Text(task.stage.label) }
+                    label = { Text(_i18n.t(task.stage.label)) }
                 )
             }
 
@@ -179,13 +179,13 @@ private fun TaskCard(
                     text = if (task.totalUploadCount > 0) {
                         "Blob: ${task.processedCount}/${task.totalUploadCount} (${task.progressPercent}%)"
                     } else {
-                        "进度: ${task.progressPercent}%"
+                        _i18n.t("进度: ${task.progressPercent}%", "Progress: ${task.progressPercent}%")
                     },
                     style = MaterialTheme.typography.labelMedium
                 )
                 if (task.rateLimitRemaining != null) {
                     Text(
-                        text = "API RateLimit 剩余: ${task.rateLimitRemaining}",
+                        text = _i18n.t("API RateLimit 剩余: ${task.rateLimitRemaining}", "API RateLimit remaining: ${task.rateLimitRemaining}"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -194,7 +194,7 @@ private fun TaskCard(
 
             if (task.commitSha != null) {
                 Text(
-                    text = "原子 Commit: ${task.commitSha}",
+                    text = _i18n.t("原子 Commit: ${task.commitSha}", "Atomic Commit: ${task.commitSha}"),
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.primary
@@ -221,7 +221,7 @@ private fun TaskCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (expandedLogs) _i18n.t("收起日志") else "查看日志 (${task.logs.size})")
+                    Text(if (expandedLogs) _i18n.t("收起日志") else _i18n.t("查看日志 (${task.logs.size})", "View logs (${task.logs.size})"))
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

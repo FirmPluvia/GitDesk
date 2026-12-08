@@ -142,6 +142,7 @@ import starx.app.gitdesk.ui.components.MarkdownText
 import starx.app.gitdesk.ui.components.MdBlock
 import starx.app.gitdesk.ui.components.markdownReadmeItems
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
@@ -409,7 +410,7 @@ internal fun ReleasesTabContent(
                                                         true
                                                     }.getOrDefault(false)
                                                     if (!opened) {
-                                                        onReportError("无法打开浏览器下载：$url")
+                                                        onReportError(I18nCatalog.t("无法打开浏览器下载：$url", "Unable to open browser download: $url"))
                                                     }
                                                 }
                                             )

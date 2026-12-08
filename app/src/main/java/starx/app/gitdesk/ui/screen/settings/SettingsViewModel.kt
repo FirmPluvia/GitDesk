@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -144,7 +145,7 @@ class SettingsViewModel @Inject constructor(
                 }
                 .onFailure { e ->
                     _isLoadingProfile.value = false
-                    _profileErrorMessage.value = e.message ?: "获取个人资料失败"
+                    _profileErrorMessage.value = e.message ?: I18nCatalog.t("获取个人资料失败", "Failed to fetch profile")
                 }
         }
     }
@@ -158,12 +159,12 @@ class SettingsViewModel @Inject constructor(
                 .onSuccess { p ->
                     _userProfile.value = p
                     _isSavingProfile.value = false
-                    _profileStatusMessage.value = "个人资料已更新"
+                    _profileStatusMessage.value = I18nCatalog.t("个人资料已更新", "Profile updated")
                     authRepository.refreshActiveAccount()
                 }
                 .onFailure { e ->
                     _isSavingProfile.value = false
-                    _profileErrorMessage.value = e.message ?: "保存个人资料失败"
+                    _profileErrorMessage.value = e.message ?: I18nCatalog.t("保存个人资料失败", "Failed to save profile")
                 }
         }
     }
@@ -177,14 +178,14 @@ class SettingsViewModel @Inject constructor(
                     _isCheckingUpdate.value = false
                     if (info.hasUpdate) {
                         _pendingUpdate.value = info
-                        _updateStatusMessage.value = "发现新版本 v${info.latestVersion}"
+                        _updateStatusMessage.value = I18nCatalog.t("发现新版本 v${info.latestVersion}", "New version v${info.latestVersion} available")
                     } else {
-                        _updateStatusMessage.value = "当前已是最新版本 (v${info.currentVersion})"
+                        _updateStatusMessage.value = I18nCatalog.t("当前已是最新版本 (v${info.currentVersion})", "Already on latest version (v${info.currentVersion})")
                     }
                 }
                 .onFailure { e ->
                     _isCheckingUpdate.value = false
-                    _updateStatusMessage.value = "检查更新失败: ${e.message ?: "网络异常"}"
+                    _updateStatusMessage.value = I18nCatalog.t("检查更新失败: ${e.message ?: "网络异常"}", "Update check failed: ${e.message ?: "Network error"}")
                 }
         }
     }
@@ -195,7 +196,7 @@ class SettingsViewModel @Inject constructor(
         updateDownloadJob = viewModelScope.launch {
             _isDownloadingUpdate.value = true
             _updateDownloadProgress.value = null
-            _updateDownloadProgressText.value = "正在连接下载…"
+            _updateDownloadProgressText.value = I18nCatalog.t("正在连接下载…", "Connecting to download…")
             _updateDownloadError.value = null
             val fileName = "GitDesk-v${info.latestVersion}.apk"
             gitHubRepository.downloadReleaseApkToCache(
@@ -208,7 +209,7 @@ class SettingsViewModel @Inject constructor(
                         val pct = ((ratio ?: 0f) * 100).toInt()
                         String.format("%.2f MB / %.2f MB (%d%%)", read / 1048576.0, total / 1048576.0, pct)
                     } else {
-                        String.format("已下载 %.2f MB", read / 1048576.0)
+                        String.format(I18nCatalog.t("已下载 %.2f MB", "Downloaded %.2f MB"), read / 1048576.0)
                     }
                 }
             ).fold(
@@ -221,7 +222,7 @@ class SettingsViewModel @Inject constructor(
                 onFailure = { e ->
                     if (e is CancellationException) return@fold
                     _isDownloadingUpdate.value = false
-                    _updateDownloadError.value = e.message ?: "下载更新失败"
+                    _updateDownloadError.value = e.message ?: I18nCatalog.t("下载更新失败", "Failed to download update")
                 }
             )
         }

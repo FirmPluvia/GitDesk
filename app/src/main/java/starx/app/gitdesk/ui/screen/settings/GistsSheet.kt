@@ -1,6 +1,7 @@
 package starx.app.gitdesk.ui.screen.settings
 
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
+import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import android.content.Intent
 import android.net.Uri
@@ -99,7 +100,7 @@ class GistsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             gitHubRepository.listMyGists().fold(
                 onSuccess = { list -> _uiState.update { it.copy(gists = list, isLoading = false) } },
-                onFailure = { e -> _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "加载 Gists 失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("加载 Gists 失败", "Failed to load Gists")) } }
             )
         }
     }
@@ -109,7 +110,7 @@ class GistsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             gitHubRepository.getGistDetail(gist.id).fold(
                 onSuccess = { detail -> _uiState.update { it.copy(selectedGist = detail, isLoading = false) } },
-                onFailure = { e -> _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: "读取 Gist 失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isLoading = false, errorMessage = e.message ?: I18nCatalog.t("读取 Gist 失败", "Failed to read Gist")) } }
             )
         }
     }
@@ -123,10 +124,10 @@ class GistsViewModel @Inject constructor(
             _uiState.update { it.copy(isSubmitting = true, statusMessage = null, errorMessage = null) }
             gitHubRepository.createGist(description, filename, content, isPublic).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(isSubmitting = false, statusMessage = "已创建 Gist") }
+                    _uiState.update { it.copy(isSubmitting = false, statusMessage = I18nCatalog.t("已创建 Gist", "Gist created")) }
                     loadGists()
                 },
-                onFailure = { e -> _uiState.update { it.copy(isSubmitting = false, errorMessage = e.message ?: "创建 Gist 失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isSubmitting = false, errorMessage = e.message ?: I18nCatalog.t("创建 Gist 失败", "Failed to create Gist")) } }
             )
         }
     }
@@ -136,10 +137,10 @@ class GistsViewModel @Inject constructor(
             _uiState.update { it.copy(isSubmitting = true, statusMessage = null, errorMessage = null) }
             gitHubRepository.updateGist(gistId, description, filename, content).fold(
                 onSuccess = { updated ->
-                    _uiState.update { it.copy(isSubmitting = false, selectedGist = updated, statusMessage = "已更新 Gist") }
+                    _uiState.update { it.copy(isSubmitting = false, selectedGist = updated, statusMessage = I18nCatalog.t("已更新 Gist", "Gist updated")) }
                     loadGists()
                 },
-                onFailure = { e -> _uiState.update { it.copy(isSubmitting = false, errorMessage = e.message ?: "更新 Gist 失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isSubmitting = false, errorMessage = e.message ?: I18nCatalog.t("更新 Gist 失败", "Failed to update Gist")) } }
             )
         }
     }
@@ -149,10 +150,10 @@ class GistsViewModel @Inject constructor(
             _uiState.update { it.copy(isSubmitting = true, statusMessage = null, errorMessage = null) }
             gitHubRepository.deleteGist(gistId).fold(
                 onSuccess = {
-                    _uiState.update { it.copy(isSubmitting = false, selectedGist = null, statusMessage = "已删除 Gist") }
+                    _uiState.update { it.copy(isSubmitting = false, selectedGist = null, statusMessage = I18nCatalog.t("已删除 Gist", "Gist deleted")) }
                     loadGists()
                 },
-                onFailure = { e -> _uiState.update { it.copy(isSubmitting = false, errorMessage = e.message ?: "删除 Gist 失败") } }
+                onFailure = { e -> _uiState.update { it.copy(isSubmitting = false, errorMessage = e.message ?: I18nCatalog.t("删除 Gist 失败", "Failed to delete Gist")) } }
             )
         }
     }
@@ -258,7 +259,7 @@ fun GistsSheet(
                                         Text(gist.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                     Text(
-                                        text = "${gist.files.size} 个文件 • 更新于 ${gist.updatedAt.take(10)}",
+                                        text = _i18n.t("${gist.files.size} 个文件 • 更新于 ${gist.updatedAt.take(10)}", "${gist.files.size} file(s) • Updated ${gist.updatedAt.take(10)}"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -417,7 +418,7 @@ fun GistsSheet(
         AlertDialog(
             onDismissRequest = { deletingGist = null },
             title = { Text(_i18n.t("删除 Gist")) },
-            text = { Text("确认删除该 Gist（${target.files.firstOrNull()?.filename ?: target.id}）吗？") },
+            text = { Text(_i18n.t("确认删除该 Gist（${target.files.firstOrNull()?.filename ?: target.id}）吗？", "Delete Gist (${target.files.firstOrNull()?.filename ?: target.id})?")) },
             confirmButton = {
                 Button(
                     onClick = {
