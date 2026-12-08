@@ -503,12 +503,17 @@ fun GitDeskRoot(
             }
         }
     } else {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
             HorizontalPager(
                 state = pagerState,
                 userScrollEnabled = uiConfig.enableBottomBarSwipe,
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
                     .liquidGlassBackdrop(backdropState)
             ) { page ->
                 Box(modifier = Modifier.fillMaxSize()) {
