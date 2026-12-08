@@ -8,7 +8,7 @@ plugins {
 }
 
 base {
-    archivesName.set("GitDesk-v2.9.0")
+    archivesName.set("GitDesk-v2.9.1")
 }
 
 android {
@@ -19,8 +19,8 @@ android {
         applicationId = "starx.app.gitdesk"
         minSdk = 26
         targetSdk = 35
-        versionCode = 27
-        versionName = "2.9.0"
+        versionCode = 28
+        versionName = "2.9.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
