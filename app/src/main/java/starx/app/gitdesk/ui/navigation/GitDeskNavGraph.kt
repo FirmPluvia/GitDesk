@@ -513,8 +513,10 @@ fun GitDeskRoot(
                 userScrollEnabled = uiConfig.enableBottomBarSwipe,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .liquidGlassBackdrop(backdropState)
+                    .liquidGlassBackdrop(
+                        state = backdropState,
+                        backgroundColor = MaterialTheme.colorScheme.background
+                    )
             ) { page ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (tabs[page]) {

@@ -63,6 +63,7 @@ fun rememberLiquidGlassBackdropState(): LiquidGlassBackdropState {
  */
 fun Modifier.liquidGlassBackdrop(
     state: LiquidGlassBackdropState,
+    backgroundColor: Color = Color.Transparent,
     enabled: Boolean = true
 ): Modifier {
     if (!enabled) return this
@@ -72,6 +73,9 @@ fun Modifier.liquidGlassBackdrop(
         }
         .drawWithContent {
             state.graphicsLayer.record {
+                if (backgroundColor.alpha > 0f) {
+                    drawRect(backgroundColor)
+                }
                 this@drawWithContent.drawContent()
             }
             drawLayer(state.graphicsLayer)
@@ -119,13 +123,14 @@ half4 main(float2 fragCoord) {
     half4 colG = content.eval(uvG);
     half4 colB = content.eval(uvB);
 
+    half alpha = colG.a;
     half3 rgb = half3(colR.r, colG.g, colB.b);
 
-    // Subtle specular rim sheen
-    float edgeHighlight = smoothstep(3.5, 0.0, rimDepth) * 0.14;
-    rgb += half3(edgeHighlight);
+    // Subtle specular rim sheen respecting premultiplied alpha
+    float edgeHighlight = smoothstep(3.5, 0.0, rimDepth) * 0.12 * alpha;
+    rgb = clamp(rgb + half3(edgeHighlight), half3(0.0), half3(alpha));
 
-    return half4(rgb, colG.a);
+    return half4(rgb, alpha);
 }
 """
 
@@ -273,8 +278,15 @@ fun LiquidGlassSurface(
                     .drawWithContent {
                         val dx = -(surfaceOriginInRoot.x - backdropState.originInRoot.x)
                         val dy = -(surfaceOriginInRoot.y - backdropState.originInRoot.y)
-                        translate(left = dx, top = dy) {
-                            drawLayer(backdropState.graphicsLayer)
+                        androidx.compose.ui.graphics.drawscope.clipRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height
+                        ) {
+                            translate(left = dx, top = dy) {
+                                drawLayer(backdropState.graphicsLayer)
+                            }
                         }
                     }
             )
