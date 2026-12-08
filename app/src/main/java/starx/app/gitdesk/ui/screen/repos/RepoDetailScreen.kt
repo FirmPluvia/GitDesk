@@ -1187,7 +1187,7 @@ fun RepoDetailScreen(
                             },
                             enabled = !state.isLoadingJobFullLog && logLines.isNotEmpty()
                         ) {
-                            Icon(Icons.Default.Share, contentDescription = "分享/导出日志")
+                            Icon(Icons.Default.Share, contentDescription = LocalStrings.current["actions.share_log"])
                         }
                         IconButton(
                             onClick = { clipboard.setText(AnnotatedString(logLines.joinToString("\n"))) },
@@ -1338,7 +1338,7 @@ private fun CommitsTabContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("提交记录 (${commits.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("${LocalStrings.current["commits.title"]} (${commits.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             IconButton(
                 onClick = onRefresh,
                 enabled = !isLoading,
@@ -1372,7 +1372,7 @@ private fun CommitsTabContent(
                     enabled = !isLoadingMore,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (isLoadingMore) "正在加载更多…" else "加载更多提交")
+                    Text(if (isLoadingMore) "正在加载更多…" else LocalStrings.current["commits.load_more"])
                 }
             }
         }
@@ -1881,7 +1881,7 @@ private fun PullRequestsTabContent(
                             enabled = !state.isLoadingMorePrs,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(if (state.isLoadingMorePrs) "正在加载更多…" else "加载更多 PR")
+                            Text(if (state.isLoadingMorePrs) "正在加载更多…" else LocalStrings.current["pr.load_more"])
                         }
                     }
                 }

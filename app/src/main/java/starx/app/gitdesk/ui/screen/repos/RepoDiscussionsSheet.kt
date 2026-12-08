@@ -355,7 +355,7 @@ fun RepoDiscussionsSheet(
                             onClick = viewModel::toggleDiscussionClosed,
                             enabled = !state.isUpdatingState
                         ) {
-                            Text(if (active.isClosed) "重新打开" else "关闭讨论")
+                            Text(if (active.isClosed) LocalStrings.current["disc.reopen"] else LocalStrings.current["disc.close"])
                         }
                     }
                     if (active.url.isNotBlank()) {
@@ -422,7 +422,7 @@ fun RepoDiscussionsSheet(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("搜索讨论标题、内容或作者") },
+                        placeholder = { Text(LocalStrings.current["disc.search_hint"]) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -447,7 +447,7 @@ fun RepoDiscussionsSheet(
                             FilterChip(
                                 selected = selectedCategory == null,
                                 onClick = { selectedCategory = null },
-                                label = { Text("全部") }
+                                label = { Text(LocalStrings.current["disc.all"]) }
                             )
                             availableCategories.forEach { catName ->
                                 val isPicked = selectedCategory.equals(catName, ignoreCase = true)
@@ -474,7 +474,7 @@ fun RepoDiscussionsSheet(
                                     OutlinedButton(onClick = { showCreateDialog = true }) {
                                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        Text("发起新讨论")
+                                        Text(LocalStrings.current["disc.new"])
                                     }
                                 }
                             }
@@ -515,14 +515,14 @@ fun RepoDiscussionsSheet(
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 if (disc.isAnswered) {
                                                     DiscussionStatusBadge(
-                                                        text = "已解决",
+                                                        text = LocalStrings.current["disc.answered"],
                                                         bgColor = Color(0xFF16A34A).copy(alpha = 0.14f),
                                                         contentColor = Color(0xFF16A34A)
                                                     )
                                                 }
                                                 if (disc.isClosed) {
                                                     DiscussionStatusBadge(
-                                                        text = "已关闭",
+                                                        text = LocalStrings.current["disc.closed"],
                                                         bgColor = MaterialTheme.colorScheme.surfaceVariant,
                                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
@@ -550,9 +550,9 @@ fun RepoDiscussionsSheet(
                                             if (state.isLoadingMore) {
                                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                                 Spacer(modifier = Modifier.width(8.dp))
-                                                Text("加载中…")
+                                                Text(LocalStrings.current["common.loading"])
                                             } else {
-                                                Text("加载更多讨论")
+                                                Text(LocalStrings.current["disc.load_more"])
                                             }
                                         }
                                     }
@@ -587,14 +587,14 @@ fun RepoDiscussionsSheet(
                     )
                     if (active.isAnswered) {
                         DiscussionStatusBadge(
-                            text = "已解决",
+                            text = LocalStrings.current["disc.answered"],
                             bgColor = Color(0xFF16A34A).copy(alpha = 0.14f),
                             contentColor = Color(0xFF16A34A)
                         )
                     }
                     if (active.isClosed) {
                         DiscussionStatusBadge(
-                            text = "已关闭",
+                            text = LocalStrings.current["disc.closed"],
                             bgColor = MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -665,7 +665,7 @@ fun RepoDiscussionsSheet(
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = if (c.isAnswer) "取消采纳" else "采纳为答案",
+                                                text = if (c.isAnswer) LocalStrings.current["disc.unmark_answer"] else LocalStrings.current["disc.mark_answer"],
                                                 style = MaterialTheme.typography.labelSmall
                                             )
                                         }
@@ -676,7 +676,7 @@ fun RepoDiscussionsSheet(
                                     ) {
                                         Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("回复", style = MaterialTheme.typography.labelSmall)
+                                        Text(LocalStrings.current["disc.reply"], style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
 
@@ -752,7 +752,7 @@ fun RepoDiscussionsSheet(
                             active.isClosed -> "讨论已关闭"
                             state.isReplying -> "发送中…"
                             replyingToComment != null -> "发送楼中楼回复"
-                            else -> "发表回复"
+                            else -> LocalStrings.current["disc.send_reply"]
                         }
                     )
                 }
@@ -768,7 +768,7 @@ fun RepoDiscussionsSheet(
         }
         AlertDialog(
             onDismissRequest = { if (!state.isCreating) showCreateDialog = false },
-            title = { Text("发起新讨论") },
+            title = { Text(LocalStrings.current["disc.new"]) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),

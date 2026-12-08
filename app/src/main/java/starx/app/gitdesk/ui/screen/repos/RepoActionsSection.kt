@@ -173,6 +173,7 @@ internal fun ActionsTabContent(
     onOpenSecrets: () -> Unit,
     onLoadMore: () -> Unit = {}
 ) {
+    val strings = LocalStrings.current
     var selectedFilter by remember(state.repo?.fullName) { mutableStateOf(ActionRunFilter.ALL) }
     var runSearchQuery by remember(state.repo?.fullName) { mutableStateOf("") }
     var showAllWorkflowsSheet by remember { mutableStateOf(false) }
@@ -220,7 +221,7 @@ internal fun ActionsTabContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("工作流 (${state.workflows.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("${strings["actions.workflows"]} (${state.workflows.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -231,7 +232,7 @@ internal fun ActionsTabContent(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 modifier = Modifier.height(34.dp)
                             ) {
-                                Text("查看全部 (${state.workflows.size})", style = MaterialTheme.typography.labelMedium)
+                                Text("${strings["actions.view_all"]} (${state.workflows.size})", style = MaterialTheme.typography.labelMedium)
                             }
                         }
                         IconButton(
@@ -252,7 +253,7 @@ internal fun ActionsTabContent(
                         onClick = { showAllWorkflowsSheet = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("查看全部工作流 (${state.workflows.size})")
+                        Text("${strings["actions.view_all_workflows"]} (${state.workflows.size})")
                     }
                 }
             }
@@ -265,7 +266,7 @@ internal fun ActionsTabContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("最近运行记录 (${filteredRuns.size}/${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("${strings["actions.recent_runs"]} (${filteredRuns.size}/${state.workflowRuns.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (state.workflows.isEmpty()) {
                     IconButton(onClick = onRefresh, modifier = Modifier.size(34.dp)) {
                         Icon(Icons.Default.Refresh, contentDescription = "刷新", modifier = Modifier.size(18.dp))
@@ -279,7 +280,7 @@ internal fun ActionsTabContent(
                 OutlinedTextField(
                     value = runSearchQuery,
                     onValueChange = { runSearchQuery = it },
-                    placeholder = { Text("搜索工作流名称、分支或触发者") },
+                    placeholder = { Text(strings["actions.search_runs"]) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (runSearchQuery.isNotEmpty()) {
@@ -305,10 +306,10 @@ internal fun ActionsTabContent(
                 val successCount = state.workflowRuns.count { it.status == "completed" && it.conclusion == "success" }
                 val failedCount = state.workflowRuns.count { it.status == "completed" && it.conclusion != "success" }
                 listOf(
-                    ActionRunFilter.ALL to "全部 $allCount",
-                    ActionRunFilter.IN_PROGRESS to "进行中 $inProgressCount",
-                    ActionRunFilter.SUCCESS to "成功 $successCount",
-                    ActionRunFilter.FAILED to "失败 $failedCount"
+                    ActionRunFilter.ALL to "${strings["actions.filter_all"]} $allCount",
+                    ActionRunFilter.IN_PROGRESS to "${strings["actions.filter_running"]} $inProgressCount",
+                    ActionRunFilter.SUCCESS to "${strings["actions.filter_success"]} $successCount",
+                    ActionRunFilter.FAILED to "${strings["actions.filter_failed"]} $failedCount"
                 ).forEach { (filter, label) ->
                     val selected = selectedFilter == filter
                     Surface(
@@ -344,10 +345,10 @@ internal fun ActionsTabContent(
         }
 
         if (state.workflowRuns.isEmpty()) {
-            item { Text("暂无 Actions 运行记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(strings["actions.no_runs"], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else if (filteredRuns.isEmpty()) {
             item(key = "actions_filtered_empty") {
-                Text("当前分类下暂无运行记录", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings["actions.no_matching_runs"], style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.hasMoreActions) {
                 item(key = "actions_load_more_empty") {
@@ -364,9 +365,9 @@ internal fun ActionsTabContent(
                             if (state.isLoadingMoreActions) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("加载中…")
+                                Text(strings["common.loading"])
                             } else {
-                                Text("加载更多运行记录")
+                                Text(strings["actions.load_more_runs"])
                             }
                         }
                     }
@@ -403,9 +404,9 @@ internal fun ActionsTabContent(
                             if (state.isLoadingMoreActions) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("加载中…")
+                                Text(strings["common.loading"])
                             } else {
-                                Text("加载更多运行记录")
+                                Text(strings["actions.load_more_runs"])
                             }
                         }
                     }
@@ -442,7 +443,7 @@ private fun WorkflowSummaryCard(
             OutlinedButton(onClick = onDispatch) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("运行")
+                Text(LocalStrings.current["actions.run"])
             }
         }
     }
@@ -471,7 +472,7 @@ private fun AllWorkflowsSheet(
                 ),
                 title = {
                     Text(
-                        text = "全部工作流 (${workflows.size})",
+                        text = "${LocalStrings.current["actions.all_workflows"]} (${workflows.size})",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -490,7 +491,7 @@ private fun AllWorkflowsSheet(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("搜索工作流名称或路径") },
+                placeholder = { Text(LocalStrings.current["actions.search_workflows"]) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
@@ -834,7 +835,7 @@ internal fun WorkflowDispatchDialog(
             Button(
                 onClick = { onConfirm(selectedRef, values.toMap()) },
                 enabled = allValid
-            ) { Text("运行") }
+            ) { Text(LocalStrings.current["actions.run"]) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消") }

@@ -70,6 +70,7 @@ import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.domain.model.RepoReleaseAsset
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import java.io.File
 import javax.inject.Inject
 
@@ -438,7 +439,7 @@ fun ReleaseWizardSheet(
                 ),
                 title = {
                     Column {
-                        Text("一键发版向导", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(LocalStrings.current["wizard.title"], style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text("$owner/$repoName · $branch", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
@@ -507,7 +508,7 @@ fun ReleaseWizardSheet(
                             checked = createTagEnabled,
                             onCheckedChange = { createTagEnabled = it },
                             enabled = !state.isRunning,
-                            label = "自动创建并推送 Tag (v${versionName.trim().removePrefix("v").removePrefix("V")})"
+                            label = "${LocalStrings.current["wizard.auto_tag"]} (v${versionName.trim().removePrefix("v").removePrefix("V")})"
                         )
                         if (state.detected != null) {
                             WizardCheckboxRow(
@@ -521,13 +522,13 @@ fun ReleaseWizardSheet(
                             checked = trackActions,
                             onCheckedChange = { trackActions = it },
                             enabled = !state.isRunning && createTagEnabled,
-                            label = "打标签后自动追踪 Actions 构建并准备 APK 直装"
+                            label = LocalStrings.current["wizard.track_actions"]
                         )
                         WizardCheckboxRow(
                             checked = isPrerelease,
                             onCheckedChange = { isPrerelease = it },
                             enabled = !state.isRunning && createTagEnabled,
-                            label = "设为预览发布 (Pre-release)"
+                            label = LocalStrings.current["wizard.prerelease"]
                         )
                     }
 
@@ -543,7 +544,7 @@ fun ReleaseWizardSheet(
                         } else {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("AI 自动生成 Release Notes")
+                            Text(LocalStrings.current["wizard.ai_notes"])
                         }
                     }
 
@@ -596,7 +597,7 @@ fun ReleaseWizardSheet(
                         } else {
                             Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("一键启动发版流程")
+                            Text(LocalStrings.current["wizard.start"])
                         }
                     }
 

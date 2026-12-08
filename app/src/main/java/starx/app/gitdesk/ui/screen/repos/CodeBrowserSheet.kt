@@ -296,7 +296,7 @@ fun CodeBrowserSheet(
                             ) {
                                 Icon(
                                     Icons.Default.CreateNewFolder,
-                                    contentDescription = "新建文件夹",
+                                    contentDescription = LocalStrings.current["code.new_folder"],
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -1221,7 +1221,7 @@ fun CodeBrowserSheet(
                     },
                     enabled = fileName.isNotBlank()
                 ) {
-                    Text("创建并提交")
+                    Text(LocalStrings.current["code.create_commit"])
                 }
             },
             dismissButton = {
@@ -1235,13 +1235,13 @@ fun CodeBrowserSheet(
         var commitMsg by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showNewFolderDialog = false },
-            title = { Text("在当前目录新建文件夹") },
+            title = { Text(LocalStrings.current["code.new_folder_title"]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = folderName,
                         onValueChange = { folderName = it },
-                        label = { Text("文件夹名（如 docs/assets）") },
+                        label = { Text(LocalStrings.current["code.new_folder_hint"]) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1264,7 +1264,7 @@ fun CodeBrowserSheet(
                     },
                     enabled = folderName.trim().trim('/').isNotEmpty()
                 ) {
-                    Text("创建并提交")
+                    Text(LocalStrings.current["code.create_commit"])
                 }
             },
             dismissButton = {

@@ -197,7 +197,7 @@ internal fun ReleasesTabContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("版本发布 (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("${LocalStrings.current["releases.title"]} (${state.releases.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (state.isOwner) {
                     OutlinedButton(
@@ -207,7 +207,7 @@ internal fun ReleasesTabContent(
                     ) {
                         Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("一键发版", style = MaterialTheme.typography.labelMedium)
+                        Text(LocalStrings.current["releases.one_click"], style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
                         onClick = onOpenCreate,
@@ -492,9 +492,9 @@ internal fun ReleasesTabContent(
                                 if (state.isLoadingMoreReleases) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("加载中…")
+                                    Text(LocalStrings.current["common.loading"])
                                 } else {
-                                    Text("加载更多 Release")
+                                    Text(LocalStrings.current["releases.load_more"])
                                 }
                             }
                         }
@@ -530,7 +530,7 @@ internal fun ReleasesTabContent(
         var alsoDeleteTag by remember(target.id) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { deletingRelease = null },
-            title = { Text("删除 Release") },
+            title = { Text(LocalStrings.current["releases.delete_title"]) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("确认删除 Release「${target.name.ifBlank { target.tagName }}」吗？此操作不可撤销。")
@@ -546,7 +546,7 @@ internal fun ReleasesTabContent(
                                 onCheckedChange = { alsoDeleteTag = it }
                             )
                             Text(
-                                text = "同时删除 Tag (${target.tagName})",
+                                text = "${LocalStrings.current["releases.also_delete_tag"]} (${target.tagName})",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
