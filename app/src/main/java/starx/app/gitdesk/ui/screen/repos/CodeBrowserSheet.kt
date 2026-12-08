@@ -61,6 +61,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.automirrored.filled.WrapText
@@ -153,6 +154,7 @@ fun CodeBrowserSheet(
     val codeScope = rememberCoroutineScope()
     var showCommitDialog by remember { mutableStateOf(false) }
     var showNewFileDialog by remember { mutableStateOf(false) }
+    var showNewFolderDialog by remember { mutableStateOf(false) }
     var showDeleteFileDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var pendingUploadUri by remember { mutableStateOf<Uri?>(null) }
@@ -285,6 +287,16 @@ fun CodeBrowserSheet(
                                 Icon(
                                     Icons.Default.UploadFile,
                                     contentDescription = "上传本地文件",
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = { showNewFolderDialog = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.CreateNewFolder,
+                                    contentDescription = "新建文件夹",
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -1214,6 +1226,49 @@ fun CodeBrowserSheet(
             },
             dismissButton = {
                 TextButton(onClick = { showNewFileDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showNewFolderDialog) {
+        var folderName by remember { mutableStateOf("") }
+        var commitMsg by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showNewFolderDialog = false },
+            title = { Text("在当前目录新建文件夹") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = folderName,
+                        onValueChange = { folderName = it },
+                        label = { Text("文件夹名（如 docs/assets）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = commitMsg,
+                        onValueChange = { commitMsg = it },
+                        label = { Text("Commit Message（可选）") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleanFolder = folderName.trim().trim('/')
+                        showNewFolderDialog = false
+                        val msg = commitMsg.trim().ifBlank { "chore: create folder $cleanFolder" }
+                        viewModel.createNewFile("$cleanFolder/.gitkeep", "", msg)
+                    },
+                    enabled = folderName.trim().trim('/').isNotEmpty()
+                ) {
+                    Text("创建并提交")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewFolderDialog = false }) { Text("取消") }
             }
         )
     }

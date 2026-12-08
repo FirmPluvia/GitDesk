@@ -899,7 +899,16 @@ class RepoDetailViewModel @Inject constructor(
             if (found != null) {
                 openIssueDetail(found)
             } else {
-                selectTab(RepoTabId.ISSUES)
+                val prFound = st.pullRequests.firstOrNull { it.number == number }
+                    ?: gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, "open", page = 1).getOrDefault(emptyList())
+                        .firstOrNull { it.number == number }
+                    ?: gitHubRepository.listPullRequests(repo.ownerLogin, repo.name, "closed", page = 1).getOrDefault(emptyList())
+                        .firstOrNull { it.number == number }
+                if (prFound != null) {
+                    openPrDetail(prFound)
+                } else {
+                    selectTab(RepoTabId.ISSUES)
+                }
             }
         }
     }

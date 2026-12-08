@@ -1812,7 +1812,7 @@ internal fun parseBlocks(
 }
 
 private val inlineRegex = Regex(
-    """(\[!\[[^\]]*\]\($BALANCED_URL_PATTERN\)\]\($BALANCED_URL_PATTERN\)|!?\[[^\]]*\]\($BALANCED_URL_PATTERN(?:\s+"[^"]*")?\)|`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*|https?://[^\s<>]+)"""
+    """(\[!\[[^\]]*\]\($BALANCED_URL_PATTERN\)\]\($BALANCED_URL_PATTERN\)|!?\[[^\]]*\]\($BALANCED_URL_PATTERN(?:\s+"[^"]*")?\)|`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\n]+\*|https?://[^\s<>]+|(?<![A-Za-z0-9_#/])#\d{1,7}\b)"""
 )
 
 private fun AnnotatedString.Builder.pushResolvedLink(
@@ -1886,6 +1886,13 @@ private fun AnnotatedString.Builder.appendInlineMarkdown(
             }
             token.startsWith("http://") || token.startsWith("https://") -> {
                 pushResolvedLink(token, linkStyles, onLinkClick, onExternalFallback)
+                append(token)
+                pop()
+            }
+            token.startsWith("#") && repoWebBaseUrl != null -> {
+                val repoRoot = repoWebBaseUrl.substringBefore("/blob/").trimEnd('/')
+                val issueUrl = "$repoRoot/issues/${token.removePrefix("#")}"
+                pushResolvedLink(issueUrl, linkStyles, onLinkClick, onExternalFallback)
                 append(token)
                 pop()
             }

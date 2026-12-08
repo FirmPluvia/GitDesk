@@ -279,7 +279,7 @@ internal fun ActionsTabContent(
                 OutlinedTextField(
                     value = runSearchQuery,
                     onValueChange = { runSearchQuery = it },
-                    placeholder = { Text("按工作流名称、分支或触发者筛选") },
+                    placeholder = { Text("搜索工作流名称、分支或触发者") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (runSearchQuery.isNotEmpty()) {

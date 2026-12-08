@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -122,6 +123,7 @@ class ReleaseWizardViewModel @Inject constructor(
         versionName: String,
         versionCode: Int?,
         shouldBumpFile: Boolean,
+        createTag: Boolean = true,
         trackActionsAndApk: Boolean,
         isPrerelease: Boolean = false
     ) {
@@ -196,6 +198,12 @@ class ReleaseWizardViewModel @Inject constructor(
                 appendLog("✓ 使用当前提交 (${targetCommitSha.take(7)})")
             }
 
+            if (!createTag) {
+                appendLog("已跳过自动打标签，版本流程完成")
+                _uiState.update { it.copy(isRunning = false, currentStage = "已完成版本提交", finished = true) }
+                return@launch
+            }
+
             // 2. Create tag
             appendLog("2/4 创建标签 $tagName…", "2/4 推送标签 $tagName")
             gitHubRepository.createTag(owner, repo, tagName, targetCommitSha).onFailure { err ->
@@ -262,36 +270,41 @@ class ReleaseWizardViewModel @Inject constructor(
             delay(3_000)
             val releases = gitHubRepository.listReleases(owner, repo).getOrNull().orEmpty()
             val targetRel = releases.firstOrNull { it.tagName == tagName }
-            if (isPrerelease) {
-                if (targetRel != null) {
-                    if (!targetRel.isPrerelease) {
-                        gitHubRepository.updateRelease(
-                            owner = owner,
-                            repo = repo,
-                            releaseId = targetRel.id,
-                            tagName = tagName,
-                            name = targetRel.name.ifBlank { tagName },
-                            body = targetRel.body,
-                            isPrerelease = true
-                        ).onSuccess {
-                            appendLog("✓ 已将 Release $tagName 设为预览发布 (Pre-release)")
-                        }.onFailure { err ->
-                            appendLog("⚠ 设置预览发布失败：${err.message}")
-                        }
-                    }
-                } else {
-                    gitHubRepository.createRelease(
+            val aiNotes = _uiState.value.generatedReleaseNotes.trim()
+            if (targetRel != null) {
+                val needPrereleaseUpdate = isPrerelease && !targetRel.isPrerelease
+                val needNotesUpdate = aiNotes.isNotBlank() && aiNotes != targetRel.body.trim()
+                if (needPrereleaseUpdate || needNotesUpdate) {
+                    val nextBody = if (needNotesUpdate) {
+                        if (targetRel.body.isBlank()) aiNotes else "$aiNotes\n\n---\n\n${targetRel.body}"
+                    } else targetRel.body
+                    gitHubRepository.updateRelease(
                         owner = owner,
                         repo = repo,
+                        releaseId = targetRel.id,
                         tagName = tagName,
-                        name = tagName,
-                        body = _uiState.value.generatedReleaseNotes,
-                        isPrerelease = true
+                        name = targetRel.name.ifBlank { tagName },
+                        body = nextBody,
+                        isPrerelease = if (isPrerelease) true else targetRel.isPrerelease
                     ).onSuccess {
-                        appendLog("✓ 已创建预览发布 Release $tagName")
+                        if (needNotesUpdate) appendLog("✓ 已将 AI Release Notes 写入 Release $tagName")
+                        if (needPrereleaseUpdate) appendLog("✓ 已将 Release $tagName 设为预览发布 (Pre-release)")
                     }.onFailure { err ->
-                        appendLog("⚠ 创建预览发布失败：${err.message}")
+                        appendLog("⚠ 更新 Release 信息失败：${err.message}")
                     }
+                }
+            } else if (isPrerelease || aiNotes.isNotBlank()) {
+                gitHubRepository.createRelease(
+                    owner = owner,
+                    repo = repo,
+                    tagName = tagName,
+                    name = tagName,
+                    body = aiNotes,
+                    isPrerelease = isPrerelease
+                ).onSuccess {
+                    appendLog("✓ 已创建 Release $tagName" + if (isPrerelease) " (Pre-release)" else "")
+                }.onFailure { err ->
+                    appendLog("⚠ 创建 Release 失败：${err.message}")
                 }
             }
             val apkAsset = targetRel?.assets?.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
@@ -408,6 +421,7 @@ fun ReleaseWizardSheet(
     var versionCodeText by remember(state.detected) {
         mutableStateOf(state.detected?.suggestedVersionCode?.toString().orEmpty())
     }
+    var createTagEnabled by remember { mutableStateOf(true) }
     var bumpVersionFile by remember(state.detected) { mutableStateOf(state.detected != null) }
     var trackActions by remember { mutableStateOf(true) }
     var isPrerelease by remember { mutableStateOf(false) }
@@ -488,21 +502,33 @@ fun ReleaseWizardSheet(
                         )
                     }
 
-                    if (state.detected != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = bumpVersionFile, onCheckedChange = { bumpVersionFile = it }, enabled = !state.isRunning)
-                            Text("自动修改并提交 ${state.detected!!.filePath}", style = MaterialTheme.typography.bodySmall)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WizardCheckboxRow(
+                            checked = createTagEnabled,
+                            onCheckedChange = { createTagEnabled = it },
+                            enabled = !state.isRunning,
+                            label = "自动创建并推送 Tag (v${versionName.trim().removePrefix("v").removePrefix("V")})"
+                        )
+                        if (state.detected != null) {
+                            WizardCheckboxRow(
+                                checked = bumpVersionFile,
+                                onCheckedChange = { bumpVersionFile = it },
+                                enabled = !state.isRunning,
+                                label = "自动修改并提交 ${state.detected!!.filePath}"
+                            )
                         }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = trackActions, onCheckedChange = { trackActions = it }, enabled = !state.isRunning)
-                        Text("打标签后自动追踪 Actions 构建并准备 APK 直装", style = MaterialTheme.typography.bodySmall)
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = isPrerelease, onCheckedChange = { isPrerelease = it }, enabled = !state.isRunning)
-                        Text("设为预览发布 (Pre-release)", style = MaterialTheme.typography.bodySmall)
+                        WizardCheckboxRow(
+                            checked = trackActions,
+                            onCheckedChange = { trackActions = it },
+                            enabled = !state.isRunning && createTagEnabled,
+                            label = "打标签后自动追踪 Actions 构建并准备 APK 直装"
+                        )
+                        WizardCheckboxRow(
+                            checked = isPrerelease,
+                            onCheckedChange = { isPrerelease = it },
+                            enabled = !state.isRunning && createTagEnabled,
+                            label = "设为预览发布 (Pre-release)"
+                        )
                     }
 
                     OutlinedButton(
@@ -555,6 +581,7 @@ fun ReleaseWizardSheet(
                                 versionName = versionName,
                                 versionCode = versionCodeText.toIntOrNull(),
                                 shouldBumpFile = bumpVersionFile,
+                                createTag = createTagEnabled,
                                 trackActionsAndApk = trackActions,
                                 isPrerelease = isPrerelease
                             )
@@ -626,5 +653,35 @@ fun ReleaseWizardSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WizardCheckboxRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    label: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
     }
 }
