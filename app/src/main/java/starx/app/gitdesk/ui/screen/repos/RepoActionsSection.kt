@@ -531,7 +531,7 @@ private fun AllWorkflowsSheet(
                 },
                 actions = {
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = strings["common.refresh"])
+                        Icon(Icons.Default.Refresh, contentDescription = LocalStrings.current["common.refresh"])
                     }
                 }
             )
