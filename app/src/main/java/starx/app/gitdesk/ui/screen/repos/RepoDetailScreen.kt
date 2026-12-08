@@ -197,51 +197,6 @@ fun RepoDetailScreen(
 
     val predictiveBackModifier = rememberPredictiveBackModifier(
         onBack = {
-            val selectTabInApp: (RepoTabId) -> Unit = { targetTab ->
-                val idx = visibleTabs.indexOf(targetTab)
-                if (idx >= 0) {
-                    pagerScope.launch { pagerState.animateScrollToPage(idx) }
-                }
-                viewModel.selectTab(targetTab)
-            }
-            val handleGitHubLink: (String) -> Boolean = { url ->
-                when (val target = parseGitHubInAppTarget(url, repo.ownerLogin, repo.name, state.activeBranch)) {
-                    is RepoInAppTarget.Tab -> {
-                        selectTabInApp(target.tab)
-                        true
-                    }
-                    RepoInAppTarget.Discussions -> {
-                        discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
-                        showDiscussionsSheet = true
-                        true
-                    }
-                    is RepoInAppTarget.CodePath -> {
-                        onOpenCodeBrowser(repo, target.branch, state.branches, target.path, target.isFile)
-                        true
-                    }
-                    is RepoInAppTarget.Commit -> {
-                        viewModel.openCommitDetail(target.sha)
-                        true
-                    }
-                    is RepoInAppTarget.Compare -> {
-                        viewModel.loadBranchesAndTags()
-                        viewModel.compareRefs(target.base, target.head)
-                        showCompareSheet = true
-                        true
-                    }
-                    is RepoInAppTarget.ExternalRepo -> {
-                        viewModel.openExternalRepo(target.owner, target.repo, target.tab)
-                        true
-                    }
-                    is RepoInAppTarget.UserProfile -> {
-                        userProfileViewModel.openUser(target.username)
-                        showUserProfileSheet = true
-                        true
-                    }
-                    null -> false
-                }
-            }
-
             if (isActiveTabHiddenInTopBar) {
                 viewModel.selectTab(visibleTabs.first())
             } else {
@@ -535,6 +490,51 @@ fun RepoDetailScreen(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                 )
+            }
+
+            val selectTabInApp: (RepoTabId) -> Unit = { targetTab ->
+                val idx = visibleTabs.indexOf(targetTab)
+                if (idx >= 0) {
+                    pagerScope.launch { pagerState.animateScrollToPage(idx) }
+                }
+                viewModel.selectTab(targetTab)
+            }
+            val handleGitHubLink: (String) -> Boolean = { url ->
+                when (val target = parseGitHubInAppTarget(url, repo.ownerLogin, repo.name, state.activeBranch)) {
+                    is RepoInAppTarget.Tab -> {
+                        selectTabInApp(target.tab)
+                        true
+                    }
+                    RepoInAppTarget.Discussions -> {
+                        discussionsViewModel.openRepo(repo.ownerLogin, repo.name)
+                        showDiscussionsSheet = true
+                        true
+                    }
+                    is RepoInAppTarget.CodePath -> {
+                        onOpenCodeBrowser(repo, target.branch, state.branches, target.path, target.isFile)
+                        true
+                    }
+                    is RepoInAppTarget.Commit -> {
+                        viewModel.openCommitDetail(target.sha)
+                        true
+                    }
+                    is RepoInAppTarget.Compare -> {
+                        viewModel.loadBranchesAndTags()
+                        viewModel.compareRefs(target.base, target.head)
+                        showCompareSheet = true
+                        true
+                    }
+                    is RepoInAppTarget.ExternalRepo -> {
+                        viewModel.openExternalRepo(target.owner, target.repo, target.tab)
+                        true
+                    }
+                    is RepoInAppTarget.UserProfile -> {
+                        userProfileViewModel.loadUser(target.username)
+                        showUserProfileSheet = true
+                        true
+                    }
+                    null -> false
+                }
             }
 
             if (isActiveTabHiddenInTopBar) {
