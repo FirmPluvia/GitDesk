@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -278,7 +279,7 @@ fun LiquidGlassSurface(
                     .drawWithContent {
                         val dx = -(surfaceOriginInRoot.x - backdropState.originInRoot.x)
                         val dy = -(surfaceOriginInRoot.y - backdropState.originInRoot.y)
-                        androidx.compose.ui.graphics.drawscope.clipRect(
+                        clipRect(
                             left = 0f,
                             top = 0f,
                             right = size.width,
