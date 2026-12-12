@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.components.FriendlyErrorCard
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Bookmark
@@ -433,10 +434,10 @@ fun ReposScreen(
                     }
                     state.errorMessage != null && state.repos.isEmpty() -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = state.errorMessage!!,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(24.dp)
+                            FriendlyErrorCard(
+                                errorMessage = state.errorMessage!!,
+                                onRetry = viewModel::refreshCurrentScope,
+                                onLoginClick = onLoginClick
                             )
                         }
                     }

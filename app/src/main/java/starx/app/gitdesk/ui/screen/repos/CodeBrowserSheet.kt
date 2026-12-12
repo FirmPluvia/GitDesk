@@ -1,5 +1,8 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import androidx.compose.material3.Surface
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Link
 import android.widget.Toast
 import starx.app.gitdesk.ui.components.CompactSearchBar

@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.explore
 
+import starx.app.gitdesk.ui.components.FriendlyErrorCard
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Bookmark
 import starx.app.gitdesk.ui.components.RepoListSkeleton
@@ -415,6 +416,13 @@ fun ExploreScreen(
                             RepoListSkeleton(
                                 contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding)
                             )
+                        } else if (state.repos.isEmpty() && !state.isLoading && state.errorMessage != null) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                FriendlyErrorCard(
+                                    errorMessage = state.errorMessage!!,
+                                    onRetry = viewModel::search
+                                )
+                            }
                         } else if (state.repos.isEmpty() && !state.isLoading) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(_i18n.t("暂无匹配的公开仓库"), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -615,9 +623,9 @@ fun ExploreScreen(
 private fun ExploreRepoCard(
     repo: GitHubRepo,
     isStarred: Boolean,
-    isBookmarked: Boolean,
+    isBookmarked: Boolean = false,
     isForking: Boolean,
-    onToggleBookmark: () -> Unit,
+    onToggleBookmark: () -> Unit = {},
     onClick: () -> Unit,
     onStar: () -> Unit,
     onFork: () -> Unit,

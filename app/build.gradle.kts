@@ -128,6 +128,7 @@ dependencies {
     implementation(libs.commons.compress)
     implementation(libs.tukaani.xz)
     implementation(libs.coil.compose)
+    implementation(libs.coil.svg)
 
     // Libsodium SealedBox for GitHub Actions Secrets encryption
     implementation("com.goterl:lazysodium-android:5.2.0@aar")

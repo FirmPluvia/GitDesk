@@ -20,9 +20,9 @@ import starx.app.gitdesk.domain.model.LiquidGlassStyle
 import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.domain.model.ThemeStyle
 
-val LocalIsMiuixStyle = compositionLocalOf { false }
+val LocalIsMiuixStyle = compositionLocalOf { true }
 val LocalIsDarkTheme = compositionLocalOf { false }
-val LocalLiquidGlassMode = compositionLocalOf { LiquidGlassMode.OFF }
+val LocalLiquidGlassMode = compositionLocalOf { LiquidGlassMode.LIQUID }
 val LocalLiquidGlassStyle = compositionLocalOf { LiquidGlassStyle.BALANCED }
 val LocalFloatingBottomBarPadding = compositionLocalOf { 0.dp }
 
@@ -124,9 +124,9 @@ private val DefaultShapes = Shapes()
 @Composable
 fun GitDeskTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
+    themeStyle: ThemeStyle = ThemeStyle.MIUIX,
     dynamicColor: Boolean = true,
-    liquidGlassMode: LiquidGlassMode = LiquidGlassMode.OFF,
+    liquidGlassMode: LiquidGlassMode = LiquidGlassMode.LIQUID,
     liquidGlassStyle: LiquidGlassStyle = LiquidGlassStyle.BALANCED,
     content: @Composable () -> Unit
 ) {

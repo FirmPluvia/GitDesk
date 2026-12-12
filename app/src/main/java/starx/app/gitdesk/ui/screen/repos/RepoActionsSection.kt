@@ -170,6 +170,7 @@ private enum class ActionRunFilter {
     ALL, IN_PROGRESS, SUCCESS, FAILED
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ActionsTabContent(
     state: RepoDetailUiState,

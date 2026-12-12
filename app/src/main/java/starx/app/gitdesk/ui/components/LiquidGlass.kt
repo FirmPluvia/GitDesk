@@ -3,7 +3,9 @@ package starx.app.gitdesk.ui.components
 import android.graphics.RenderEffect as AndroidRenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -316,6 +319,15 @@ fun LiquidGlassSurface(
     val isDark = LocalIsDarkTheme.current
     val isMiuix = LocalIsMiuixStyle.current
     val density = LocalDensity.current
+    val context = LocalContext.current
+    val isPowerSaveMode = remember(context) {
+        (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+    }
+    val effectiveMode = if (mode == LiquidGlassMode.LIQUID && isPowerSaveMode) {
+        LiquidGlassMode.FROSTED
+    } else {
+        mode
+    }
     val optics = remember(style, isDark) { opticsFor(style, isDark) }
     var surfaceOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
@@ -337,7 +349,7 @@ fun LiquidGlassSurface(
     }
 
     val composeRenderEffect = remember(
-        mode,
+        effectiveMode,
         style,
         isDark,
         surfaceSize,
@@ -351,8 +363,8 @@ fun LiquidGlassSurface(
         lensBoost
     ) {
         when {
-            mode == LiquidGlassMode.OFF -> null
-            mode == LiquidGlassMode.LIQUID &&
+            effectiveMode == LiquidGlassMode.OFF -> null
+            effectiveMode == LiquidGlassMode.LIQUID &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 runtimeShader != null &&
                 surfaceSize.width > 0 &&
