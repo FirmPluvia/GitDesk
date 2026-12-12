@@ -146,6 +146,7 @@ import starx.app.gitdesk.ui.components.parseRepoInAppTarget
 import starx.app.gitdesk.ui.components.markdownReadmeItems
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
 import starx.app.gitdesk.ui.screen.explore.UserProfileViewModel
@@ -198,10 +199,11 @@ internal fun OverviewTabContent(
             1 // ov_readme_header
     }
 
+    val floatingBottomPadding = LocalFloatingBottomBarPadding.current
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (!repo.description.isNullOrBlank()) {

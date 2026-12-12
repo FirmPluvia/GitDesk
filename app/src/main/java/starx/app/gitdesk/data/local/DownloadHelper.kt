@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.currentCoroutineContext
@@ -17,6 +18,59 @@ import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+
+data class SavedDownloadFile(
+    val displayPath: String,
+    val fileName: String,
+    val mimeType: String,
+    val uriString: String
+)
+
+object DownloadMimeHelper {
+    private val knownExtensions = mapOf(
+        "apk" to "application/vnd.android.package-archive",
+        "zip" to "application/zip",
+        "tar" to "application/x-tar",
+        "gz" to "application/gzip",
+        "tgz" to "application/gzip",
+        "7z" to "application/x-7z-compressed",
+        "rar" to "application/vnd.rar",
+        "pdf" to "application/pdf",
+        "png" to "image/png",
+        "jpg" to "image/jpeg",
+        "jpeg" to "image/jpeg",
+        "webp" to "image/webp",
+        "gif" to "image/gif",
+        "svg" to "image/svg+xml",
+        "mp4" to "video/mp4",
+        "mkv" to "video/x-matroska",
+        "mp3" to "audio/mpeg",
+        "wav" to "audio/wav",
+        "json" to "application/json",
+        "xml" to "application/xml",
+        "txt" to "text/plain",
+        "md" to "text/markdown",
+        "log" to "text/plain",
+        "csv" to "text/csv",
+        "html" to "text/html",
+        "kt" to "text/plain",
+        "java" to "text/plain",
+        "py" to "text/plain",
+        "js" to "text/plain",
+        "ts" to "text/plain",
+        "yml" to "text/plain",
+        "yaml" to "text/plain"
+    )
+
+    fun guessMimeType(fileName: String, fallback: String = "application/octet-stream"): String {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        if (ext.isBlank()) return fallback
+        knownExtensions[ext]?.let { return it }
+        return runCatching {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: fallback
+    }
+}
 
 object DownloadProxyHelper {
     const val DEFAULT_PROXY_URL = "https://gh.dpik.top/"
@@ -92,27 +146,37 @@ object DownloadFileWriter {
         config: UiCustomizationConfig,
         totalBytes: Long = -1L,
         onProgress: (bytesRead: Long, totalBytes: Long) -> Unit = { _, _ -> }
-    ): String {
+    ): SavedDownloadFile {
         val safeName = fileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val resolvedMime = if (mimeType.isBlank() || mimeType == "application/octet-stream") {
+            DownloadMimeHelper.guessMimeType(safeName, mimeType.ifBlank { "application/octet-stream" })
+        } else {
+            mimeType
+        }
         val customTreeUriStr = config.downloadDirUri.trim()
 
         // 1. Try user-selected SAF directory first if configured
         if (customTreeUriStr.isNotBlank()) {
-            val customUri = runCatching {
+            val customDoc = runCatching {
                 val treeUri = Uri.parse(customTreeUriStr)
                 val parentDoc = DocumentFile.fromTreeUri(context, treeUri) ?: return@runCatching null
                 parentDoc.findFile(safeName)?.delete()
-                parentDoc.createFile(mimeType, safeName)
+                parentDoc.createFile(resolvedMime, safeName)
             }.getOrNull()
-            if (customUri != null) {
+            if (customDoc != null) {
                 try {
-                    context.contentResolver.openOutputStream(customUri.uri)?.use { out ->
+                    context.contentResolver.openOutputStream(customDoc.uri)?.use { out ->
                         inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, onProgress) }
                     } ?: throw IllegalStateException("无法写入自定义目录文件")
                     val dirLabel = config.downloadDirDisplayName.ifBlank { "自定义目录" }
-                    return "$dirLabel/$safeName"
+                    return SavedDownloadFile(
+                        displayPath = "$dirLabel/$safeName",
+                        fileName = safeName,
+                        mimeType = resolvedMime,
+                        uriString = customDoc.uri.toString()
+                    )
                 } catch (e: Exception) {
-                    runCatching { customUri.delete() }
+                    runCatching { customDoc.delete() }
                     throw e
                 }
             }
@@ -122,7 +186,7 @@ object DownloadFileWriter {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, safeName)
-                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.MIME_TYPE, resolvedMime)
                 put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/GitDesk")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
@@ -140,7 +204,12 @@ object DownloadFileWriter {
                 resolver.delete(uri, null, null)
                 throw e
             }
-            "Download/GitDesk/$safeName"
+            SavedDownloadFile(
+                displayPath = "Download/GitDesk/$safeName",
+                fileName = safeName,
+                mimeType = resolvedMime,
+                uriString = uri.toString()
+            )
         } else {
             @Suppress("DEPRECATION")
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
@@ -154,13 +223,91 @@ object DownloadFileWriter {
                 runCatching { outFile.delete() }
                 throw e
             }
-            "Download/GitDesk/$safeName"
+            val contentUri = runCatching {
+                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
+            }.getOrElse { Uri.fromFile(outFile) }
+            SavedDownloadFile(
+                displayPath = "Download/GitDesk/$safeName",
+                fileName = safeName,
+                mimeType = resolvedMime,
+                uriString = contentUri.toString()
+            )
         }
+    }
+}
+
+object DownloadedFileOpener {
+    fun openFile(context: Context, file: SavedDownloadFile): String? {
+        val uri = runCatching { Uri.parse(file.uriString) }.getOrNull()
+            ?: return "无效的文件路径：${file.displayPath}"
+
+        if (file.fileName.endsWith(".apk", ignoreCase = true) ||
+            file.mimeType.equals("application/vnd.android.package-archive", ignoreCase = true)
+        ) {
+            return ApkInstallerHelper.installApkUri(context, uri, file.fileName)
+        }
+
+        val mime = file.mimeType.ifBlank { DownloadMimeHelper.guessMimeType(file.fileName) }
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+            setDataAndType(uri, mime)
+            clipData = ClipData.newRawUri(file.fileName, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        ApkInstallerHelper.grantUriToHandlers(context, viewIntent, uri)
+
+        val directOpened = runCatching {
+            context.startActivity(viewIntent)
+            true
+        }.getOrDefault(false)
+        if (directOpened) return null
+
+        val chooserOpened = runCatching {
+            val chooser = Intent.createChooser(viewIntent, file.fileName).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+        if (chooserOpened) return null
+
+        val wildcardOpened = runCatching {
+            val anyIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "*/*")
+                clipData = ClipData.newRawUri(file.fileName, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ApkInstallerHelper.grantUriToHandlers(context, anyIntent, uri)
+            val chooser = Intent.createChooser(anyIntent, file.fileName).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        }.getOrDefault(false)
+        if (wildcardOpened) return null
+
+        return "未找到可打开 ${file.fileName} 的应用，文件已保存至 ${file.displayPath}"
     }
 }
 
 object ApkInstallerHelper {
     private const val APK_MIME = "application/vnd.android.package-archive"
+
+    fun buildSavedApkFile(context: Context, apkFile: File): SavedDownloadFile {
+        val uri = runCatching {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+        }.getOrElse { Uri.fromFile(apkFile) }
+        return SavedDownloadFile(
+            displayPath = apkFile.name,
+            fileName = apkFile.name,
+            mimeType = APK_MIME,
+            uriString = uri.toString()
+        )
+    }
 
     fun installApk(context: Context, apkFile: File): String? {
         val contentUri = runCatching {
@@ -168,7 +315,10 @@ object ApkInstallerHelper {
         }.getOrElse {
             return "生成安装包 URI 失败：${it.message}"
         }
+        return installApkUri(context, contentUri, apkFile.name)
+    }
 
+    fun installApkUri(context: Context, contentUri: Uri, fallbackName: String = "app.apk"): String? {
         val viewIntent = Intent(Intent.ACTION_VIEW).apply {
             addCategory(Intent.CATEGORY_DEFAULT)
             setDataAndType(contentUri, APK_MIME)
@@ -211,10 +361,10 @@ object ApkInstallerHelper {
         }.getOrDefault(false)
         if (legacyLaunched) return null
 
-        return "无法唤起安装器，安装包已缓存在 ${apkFile.name}，可在「下载与加速设置」切换为「仅下载文件」后通过文件管理器安装"
+        return "无法唤起安装器，安装包已缓存在 $fallbackName，可在「下载与加速设置」切换为「仅下载文件」后通过文件管理器安装"
     }
 
-    private fun grantUriToHandlers(context: Context, intent: Intent, uri: Uri) {
+    internal fun grantUriToHandlers(context: Context, intent: Intent, uri: Uri) {
         runCatching {
             val pm = context.packageManager
             val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -530,7 +530,13 @@ fun GitDeskRoot(
         }
     } else {
         val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val floatingBottomBarPadding = 86.dp + navBarBottomPadding
+        val density = LocalDensity.current
+        var measuredBottomBarHeightPx by remember { mutableStateOf(0) }
+        val floatingBottomBarPadding = if (measuredBottomBarHeightPx > 0) {
+            with(density) { measuredBottomBarHeightPx.toDp() } + 16.dp
+        } else {
+            108.dp + navBarBottomPadding
+        }
         CompositionLocalProvider(LocalFloatingBottomBarPadding provides floatingBottomBarPadding) {
             Box(
                 modifier = Modifier
@@ -560,22 +566,27 @@ fun GitDeskRoot(
                     }
                 }
 
-                LiquidGlassBottomBar(
-                    tabs = tabs,
-                    currentPage = pagerState.currentPage,
-                    pageOffsetFraction = pagerState.currentPageOffsetFraction,
-                    backdropState = backdropState,
-                    mode = liquidGlassMode,
-                    strings = strings,
-                    onSelectTab = { idx ->
-                        scope.launch { pagerState.animateScrollToPage(idx) }
-                    },
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 20.dp, vertical = 10.dp)
-                        .navigationBarsPadding()
                         .fillMaxWidth()
-                )
+                        .onSizeChanged { measuredBottomBarHeightPx = it.height }
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                ) {
+                    LiquidGlassBottomBar(
+                        tabs = tabs,
+                        currentPage = pagerState.currentPage,
+                        pageOffsetFraction = pagerState.currentPageOffsetFraction,
+                        backdropState = backdropState,
+                        mode = liquidGlassMode,
+                        strings = strings,
+                        onSelectTab = { idx ->
+                            scope.launch { pagerState.animateScrollToPage(idx) }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }

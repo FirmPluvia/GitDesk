@@ -144,6 +144,7 @@ import starx.app.gitdesk.ui.components.MdBlock
 import starx.app.gitdesk.ui.components.markdownReadmeItems
 import starx.app.gitdesk.ui.components.rememberParsedMarkdown
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 import starx.app.gitdesk.ui.screen.push.formatBytes
 import starx.app.gitdesk.ui.screen.explore.UserProfileSheet
 import starx.app.gitdesk.ui.screen.explore.UserProfileViewModel
@@ -198,8 +199,9 @@ internal fun ActionsTabContent(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
     }
+    val floatingBottomPadding = LocalFloatingBottomBarPadding.current
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize()
     ) {

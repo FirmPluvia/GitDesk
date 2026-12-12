@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.automirrored.filled.KeyboardTab
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.filled.Search
@@ -117,6 +118,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.data.local.DownloadedFileOpener
+import starx.app.gitdesk.ui.components.DownloadCompletedCard
 import starx.app.gitdesk.ui.components.AiResultSheet
 import starx.app.gitdesk.ui.components.AiTaskViewModel
 import starx.app.gitdesk.ui.components.MdBlock
@@ -679,26 +682,87 @@ fun CodeBrowserSheet(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Button(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(openFile.downloadUrl)))
-                                }
+                        if (state.isDownloadingFile) {
+                            state.downloadProgress?.let { p ->
+                                LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                            } ?: LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        state.completedDownload?.let { savedFile ->
+                            DownloadCompletedCard(
+                                file = savedFile,
+                                onOpen = {
+                                    val err = DownloadedFileOpener.openFile(context, savedFile)
+                                    if (err != null) viewModel.reportError(err)
+                                },
+                                onDismiss = viewModel::dismissCompletedDownload
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = viewModel::downloadOpenFile,
+                                enabled = !state.isDownloadingFile
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (state.isDownloadingFile) _i18n.t("下载中…", "Downloading…") else _i18n.t("下载原图", "Download"))
                             }
-                        ) {
-                            Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(_i18n.t("在浏览器查看原图"))
+                            OutlinedButton(
+                                onClick = {
+                                    val effectiveUrl = DownloadProxyHelper.applyProxyIfEnabled(openFile.downloadUrl, uiConfig)
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(effectiveUrl)))
+                                    }
+                                }
+                            ) {
+                                Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(_i18n.t("浏览器查看", "Open in browser"))
+                            }
                         }
                     }
                 } else if (openFile.isBinaryOrTooLarge) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
+                    ) {
                         Text(
                             text = _i18n.t("该文件为二进制文件或超过 512 KB，暂不支持在线文本预览与编辑。"),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(24.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(
+                            text = "${openFile.name} • ${formatBytes(openFile.sizeBytes)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (state.isDownloadingFile) {
+                            state.downloadProgress?.let { p ->
+                                LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                            } ?: LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        state.completedDownload?.let { savedFile ->
+                            DownloadCompletedCard(
+                                file = savedFile,
+                                onOpen = {
+                                    val err = DownloadedFileOpener.openFile(context, savedFile)
+                                    if (err != null) viewModel.reportError(err)
+                                },
+                                onDismiss = viewModel::dismissCompletedDownload
+                            )
+                        }
+                        if (!openFile.downloadUrl.isNullOrBlank()) {
+                            Button(
+                                onClick = viewModel::downloadOpenFile,
+                                enabled = !state.isDownloadingFile
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (state.isDownloadingFile) _i18n.t("正在下载…", "Downloading…") else _i18n.t("下载到本地", "Download file"))
+                            }
+                        }
                     }
                 } else if (state.isEditMode) {
                     Column(

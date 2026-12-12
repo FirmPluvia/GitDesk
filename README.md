@@ -12,6 +12,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203%20%2F%20Miuix-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 [![Downloads](https://img.shields.io/github/downloads/FirmPluvia/GitDesk/total?style=flat-square&color=10B981)](https://github.com/FirmPluvia/GitDesk/releases)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=flat-square)](LICENSE)
 
 **[简体中文](#简体中文)** · **[English](#english)** · **[更新日志 / Changelog](CHANGELOG.md)** · **[下载最新 APK](https://github.com/FirmPluvia/GitDesk/releases/latest)**
 

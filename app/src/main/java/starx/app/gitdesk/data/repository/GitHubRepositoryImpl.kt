@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import starx.app.gitdesk.data.local.DownloadFileWriter
+import starx.app.gitdesk.data.local.DownloadMimeHelper
+import starx.app.gitdesk.data.local.SavedDownloadFile
 import starx.app.gitdesk.data.local.copyStreamWithProgress
 import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.data.local.SecretEncryptionHelper
@@ -1007,7 +1009,7 @@ class GitHubRepositoryImpl @Inject constructor(
         artifactId: Long,
         artifactName: String,
         onProgress: (Long, Long) -> Unit
-    ): Result<String> = withContext(Dispatchers.IO) {
+    ): Result<SavedDownloadFile> = withContext(Dispatchers.IO) {
         runCatching {
             val resp = apiService.downloadWorkflowArtifact(owner, repo, artifactId)
             if (!resp.isSuccessful) {
@@ -1435,7 +1437,7 @@ class GitHubRepositoryImpl @Inject constructor(
         downloadUrl: String,
         fileName: String,
         onProgress: (Long, Long) -> Unit
-    ): Result<String> =
+    ): Result<SavedDownloadFile> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val cfg = uiPreferencesStorage.getConfigSync()
@@ -1445,11 +1447,7 @@ class GitHubRepositoryImpl @Inject constructor(
                     throw IllegalStateException(parseError(resp, "下载附件失败"))
                 }
                 val body = resp.body() ?: throw IllegalStateException("附件下载响应为空")
-                val mime = if (fileName.endsWith(".apk", ignoreCase = true)) {
-                    "application/vnd.android.package-archive"
-                } else {
-                    "application/octet-stream"
-                }
+                val mime = DownloadMimeHelper.guessMimeType(fileName)
                 DownloadFileWriter.saveStream(
                     context = context,
                     inputStream = body.byteStream(),
@@ -1737,7 +1735,7 @@ class GitHubRepositoryImpl @Inject constructor(
         repo: String,
         branch: String,
         onProgress: (Long, Long) -> Unit
-    ): Result<String> =
+    ): Result<SavedDownloadFile> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val cfg = uiPreferencesStorage.getConfigSync()

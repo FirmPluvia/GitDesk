@@ -120,7 +120,7 @@ fun DownloadSettingsSheet(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = _i18n.t("适用于 Release 附件、源码 ZIP 与 Actions 构建产物下载。"),
+                            text = _i18n.t("统一适用于所有可下载资源：Release 附件、源码 ZIP、Actions 构建产物、代码浏览器文件与发版向导 APK。", "Applies to all downloadable resources: Release assets, source ZIPs, Actions artifacts, Code Browser files, and Release Wizard APKs."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

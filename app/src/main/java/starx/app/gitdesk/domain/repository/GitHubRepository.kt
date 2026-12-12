@@ -27,6 +27,7 @@ import starx.app.gitdesk.domain.model.RepoIssue
 import starx.app.gitdesk.domain.model.RepoPullRequest
 import starx.app.gitdesk.domain.model.RepoRelease
 import android.net.Uri
+import starx.app.gitdesk.data.local.SavedDownloadFile
 import java.io.File
 import starx.app.gitdesk.domain.model.RepoSecret
 import starx.app.gitdesk.domain.model.RepoVariable
@@ -102,7 +103,7 @@ interface GitHubRepository {
 
     // Actions Artifacts
     suspend fun listWorkflowArtifacts(owner: String, repo: String, runId: Long): Result<List<RepoWorkflowArtifact>>
-    suspend fun downloadWorkflowArtifactToDownloads(owner: String, repo: String, artifactId: Long, artifactName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<String>
+    suspend fun downloadWorkflowArtifactToDownloads(owner: String, repo: String, artifactId: Long, artifactName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<SavedDownloadFile>
 
     // User Profile
     suspend fun getMyProfile(): Result<GitHubUserProfile>
@@ -137,7 +138,7 @@ interface GitHubRepository {
     suspend fun uploadReleaseAsset(owner: String, repo: String, releaseId: Long, fileUri: Uri, fileName: String, mimeType: String): Result<Unit>
     suspend fun deleteReleaseAsset(owner: String, repo: String, assetId: Long): Result<Unit>
     suspend fun downloadReleaseApkToCache(downloadUrl: String, fileName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<File>
-    suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<String>
+    suspend fun downloadReleaseAssetToDownloads(downloadUrl: String, fileName: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<SavedDownloadFile>
 
     // User Profile, Follow & Activity
     suspend fun getUserProfile(username: String): Result<GitHubUserProfile>
@@ -167,7 +168,7 @@ interface GitHubRepository {
 
     // Full Job Logs & Source ZIP
     suspend fun getWorkflowJobFullLog(owner: String, repo: String, jobId: Long): Result<String>
-    suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<String>
+    suspend fun downloadRepoSourceZip(owner: String, repo: String, branch: String, onProgress: (Long, Long) -> Unit = { _, _ -> }): Result<SavedDownloadFile>
 
     // Goal 2: Compare, File History, Comment Edit/Delete/Reactions, PR State, Orgs, Collaborators, Webhooks, Discussions
     suspend fun compareCommits(owner: String, repo: String, base: String, head: String): Result<RepoCompareResult>

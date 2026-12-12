@@ -126,6 +126,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.data.local.DownloadedFileOpener
+import starx.app.gitdesk.ui.components.DownloadCompletedCard
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 import starx.app.gitdesk.data.local.DraftStorage
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.ReleaseApkBehavior
@@ -526,6 +529,17 @@ fun RepoDetailScreen(
                         }
                     }
                 }
+            }
+            state.completedDownload?.let { savedFile ->
+                DownloadCompletedCard(
+                    file = savedFile,
+                    onOpen = {
+                        val err = DownloadedFileOpener.openFile(context, savedFile)
+                        if (err != null) viewModel.reportError(err)
+                    },
+                    onDismiss = viewModel::dismissCompletedDownload,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
             }
             if (state.actionMessage != null) {
                 Text(
@@ -1357,7 +1371,8 @@ private fun CommitsTabContent(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalStrings.current["commits.empty"]) }
             return
         }
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val floatingBottomPadding = LocalFloatingBottomBarPadding.current
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(commits, key = { it.sha }) { c ->
             Card(onClick = { onClickCommit(c) }, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -1758,7 +1773,8 @@ private fun IssuesTabContent(
         } else if (displayedIssues.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(_i18n.t("暂无 Issues")) }
         } else {
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val floatingBottomPadding = LocalFloatingBottomBarPadding.current
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(displayedIssues, key = { it.id }) { issue ->
                     Card(onClick = { onSelectIssue(issue) }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1842,7 +1858,8 @@ private fun PullRequestsTabContent(
         } else if (state.pullRequests.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalStrings.current["pr.empty"]) }
         } else {
-            LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val floatingBottomPadding = LocalFloatingBottomBarPadding.current
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(state.pullRequests, key = { it.id }) { pr ->
                     Card(onClick = { onSelectPr(pr) }, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

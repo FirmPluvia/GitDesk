@@ -63,7 +63,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import android.content.Intent
+import android.net.Uri
 import starx.app.gitdesk.data.local.ApkInstallerHelper
+import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.data.local.DownloadedFileOpener
+import starx.app.gitdesk.data.local.SavedDownloadFile
+import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.domain.model.ReleaseApkBehavior
+import starx.app.gitdesk.ui.components.DownloadCompletedCard
 import starx.app.gitdesk.data.local.DetectedProjectVersion
 import starx.app.gitdesk.data.local.VersionBumpHelper
 import starx.app.gitdesk.data.remote.AiAssistantClient
@@ -85,6 +93,7 @@ data class ReleaseWizardUiState(
     val readyApkAsset: RepoReleaseAsset? = null,
     val isDownloadingApk: Boolean = false,
     val apkDownloadProgress: Float? = null,
+    val completedDownload: SavedDownloadFile? = null,
     val finished: Boolean = false,
     val isGeneratingNotes: Boolean = false,
     val generatedReleaseNotes: String = ""
@@ -93,7 +102,8 @@ data class ReleaseWizardUiState(
 @HiltViewModel
 class ReleaseWizardViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
-    private val aiAssistantClient: AiAssistantClient
+    private val aiAssistantClient: AiAssistantClient,
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReleaseWizardUiState())
@@ -326,32 +336,85 @@ class ReleaseWizardViewModel @Inject constructor(
         }
     }
 
-    fun downloadAndInstallApk(asset: RepoReleaseAsset, onApkReady: (File) -> Unit) {
+    fun dismissCompletedDownload() {
+        _uiState.update { it.copy(completedDownload = null) }
+    }
+
+    fun setCompletedDownload(file: SavedDownloadFile) {
+        _uiState.update { it.copy(completedDownload = file) }
+    }
+
+    fun reportError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
+    }
+
+    fun downloadAndInstallApk(
+        asset: RepoReleaseAsset,
+        onApkReady: (File) -> Unit,
+        onOpenInBrowser: (String) -> Unit
+    ) {
+        val cfg = uiPreferencesStorage.getConfigSync()
+        if (cfg.releaseApkBehavior == ReleaseApkBehavior.OPEN_IN_BROWSER) {
+            val targetUrl = DownloadProxyHelper.applyProxyIfEnabled(asset.downloadUrl, cfg)
+            onOpenInBrowser(targetUrl)
+            return
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(isDownloadingApk = true, apkDownloadProgress = 0f, errorMessage = null) }
-            gitHubRepository.downloadReleaseApkToCache(
-                downloadUrl = asset.downloadUrl,
-                fileName = asset.name,
-                onProgress = { read, total ->
-                    if (total > 0L) {
-                        _uiState.update { it.copy(apkDownloadProgress = (read.toFloat() / total.toFloat()).coerceIn(0f, 1f)) }
+            _uiState.update { it.copy(isDownloadingApk = true, apkDownloadProgress = 0f, completedDownload = null, errorMessage = null) }
+            if (cfg.releaseApkBehavior == ReleaseApkBehavior.DOWNLOAD_ONLY) {
+                gitHubRepository.downloadReleaseAssetToDownloads(
+                    downloadUrl = asset.downloadUrl,
+                    fileName = asset.name,
+                    onProgress = { read, total ->
+                        if (total > 0L) {
+                            _uiState.update { it.copy(apkDownloadProgress = (read.toFloat() / total.toFloat()).coerceIn(0f, 1f)) }
+                        }
                     }
-                }
-            ).fold(
-                onSuccess = { file ->
-                    _uiState.update { it.copy(isDownloadingApk = false, apkDownloadProgress = null) }
-                    onApkReady(file)
-                },
-                onFailure = { err ->
-                    _uiState.update {
-                        it.copy(
-                            isDownloadingApk = false,
-                            apkDownloadProgress = null,
-                            errorMessage = err.message ?: I18nCatalog.t("下载 APK 失败", "Failed to download APK")
-                        )
+                ).fold(
+                    onSuccess = { saved ->
+                        _uiState.update {
+                            it.copy(
+                                isDownloadingApk = false,
+                                apkDownloadProgress = null,
+                                completedDownload = saved
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        _uiState.update {
+                            it.copy(
+                                isDownloadingApk = false,
+                                apkDownloadProgress = null,
+                                errorMessage = err.message ?: I18nCatalog.t("下载 APK 失败", "Failed to download APK")
+                            )
+                        }
                     }
-                }
-            )
+                )
+            } else {
+                gitHubRepository.downloadReleaseApkToCache(
+                    downloadUrl = asset.downloadUrl,
+                    fileName = asset.name,
+                    onProgress = { read, total ->
+                        if (total > 0L) {
+                            _uiState.update { it.copy(apkDownloadProgress = (read.toFloat() / total.toFloat()).coerceIn(0f, 1f)) }
+                        }
+                    }
+                ).fold(
+                    onSuccess = { file ->
+                        _uiState.update { it.copy(isDownloadingApk = false, apkDownloadProgress = null) }
+                        onApkReady(file)
+                    },
+                    onFailure = { err ->
+                        _uiState.update {
+                            it.copy(
+                                isDownloadingApk = false,
+                                apkDownloadProgress = null,
+                                errorMessage = err.message ?: I18nCatalog.t("下载 APK 失败", "Failed to download APK")
+                            )
+                        }
+                    }
+                )
+            }
         }
     }
 
@@ -633,11 +696,31 @@ fun ReleaseWizardSheet(
                                         LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                                     } ?: LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                                 }
+                                state.completedDownload?.let { savedFile ->
+                                    DownloadCompletedCard(
+                                        file = savedFile,
+                                        onOpen = {
+                                            val err = DownloadedFileOpener.openFile(context, savedFile)
+                                            if (err != null) viewModel.reportError(err)
+                                        },
+                                        onDismiss = viewModel::dismissCompletedDownload
+                                    )
+                                }
                                 Button(
                                     onClick = {
-                                        viewModel.downloadAndInstallApk(asset) { apkFile ->
-                                            ApkInstallerHelper.installApk(context, apkFile)
-                                        }
+                                        viewModel.downloadAndInstallApk(
+                                            asset = asset,
+                                            onApkReady = { apkFile ->
+                                                viewModel.setCompletedDownload(ApkInstallerHelper.buildSavedApkFile(context, apkFile))
+                                                val err = ApkInstallerHelper.installApk(context, apkFile)
+                                                if (err != null) viewModel.reportError(err)
+                                            },
+                                            onOpenInBrowser = { url ->
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                }
+                                            }
+                                        )
                                     },
                                     enabled = !state.isDownloadingApk,
                                     modifier = Modifier.fillMaxWidth()

@@ -5,6 +5,7 @@ import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.DownloadProxyHelper
+import starx.app.gitdesk.data.local.SavedDownloadFile
 import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.ExploreUserItem
@@ -241,6 +242,7 @@ data class RepoDetailUiState(
     val activeDownloadLabel: String? = null,
     val downloadProgress: Float? = null,
     val downloadProgressText: String? = null,
+    val completedDownload: SavedDownloadFile? = null,
     // Global feedback
     val actionMessage: String? = null,
     val errorMessage: String? = null
@@ -675,6 +677,14 @@ class RepoDetailViewModel @Inject constructor(
         }
     }
 
+    fun dismissCompletedDownload() {
+        _uiState.update { it.copy(completedDownload = null) }
+    }
+
+    fun setCompletedDownload(file: SavedDownloadFile) {
+        _uiState.update { it.copy(completedDownload = file) }
+    }
+
     fun cancelActiveDownload() {
         activeDownloadJob?.cancel()
         activeDownloadJob = null
@@ -722,6 +732,7 @@ class RepoDetailViewModel @Inject constructor(
                     activeDownloadLabel = artifact.name,
                     downloadProgress = null,
                     downloadProgressText = I18nCatalog.t("准备下载…", "Preparing download…"),
+                    completedDownload = null,
                     errorMessage = null,
                     actionMessage = null
                 )
@@ -733,14 +744,15 @@ class RepoDetailViewModel @Inject constructor(
                 artifactName = artifact.name,
                 onProgress = { read, total -> updateDownloadProgress(artifact.name, read, total) }
             ).fold(
-                onSuccess = { savedPath ->
+                onSuccess = { savedFile ->
                     _uiState.update {
                         it.copy(
                             downloadingArtifactId = null,
                             activeDownloadLabel = null,
                             downloadProgress = null,
                             downloadProgressText = null,
-                            actionMessage = I18nCatalog.t("已下载构建产物到 $savedPath", "Downloaded artifact to $savedPath")
+                            completedDownload = savedFile,
+                            actionMessage = null
                         )
                     }
                 },
@@ -1278,14 +1290,15 @@ class RepoDetailViewModel @Inject constructor(
                     fileName = asset.name,
                     onProgress = { read, total -> updateDownloadProgress(asset.name, read, total) }
                 ).fold(
-                    onSuccess = { savedPath ->
+                    onSuccess = { savedFile ->
                         _uiState.update {
                             it.copy(
                                 downloadingAssetId = null,
                                 activeDownloadLabel = null,
                                 downloadProgress = null,
                                 downloadProgressText = null,
-                                actionMessage = I18nCatalog.t("已下载文件至 $savedPath", "Downloaded file to $savedPath")
+                                completedDownload = savedFile,
+                                actionMessage = null
                             )
                         }
                     },
@@ -1524,14 +1537,15 @@ class RepoDetailViewModel @Inject constructor(
                 branch = branch,
                 onProgress = { read, total -> updateDownloadProgress(label, read, total) }
             ).fold(
-                onSuccess = { savedPath ->
+                onSuccess = { savedFile ->
                     _uiState.update {
                         it.copy(
                             isDownloadingSourceZip = false,
                             activeDownloadLabel = null,
                             downloadProgress = null,
                             downloadProgressText = null,
-                            actionMessage = I18nCatalog.t("源码已下载至 $savedPath", "Source downloaded to $savedPath")
+                            completedDownload = savedFile,
+                            actionMessage = null
                         )
                     }
                 },

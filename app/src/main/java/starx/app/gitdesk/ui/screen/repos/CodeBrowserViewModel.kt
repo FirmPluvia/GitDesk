@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.OfflineCacheStorage
+import starx.app.gitdesk.data.local.SavedDownloadFile
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.domain.model.RepoBranch
@@ -48,7 +49,10 @@ data class CodeBrowserUiState(
     val statusMessage: String? = null,
     val showFileHistory: Boolean = false,
     val isLoadingFileHistory: Boolean = false,
-    val fileHistory: List<RepoCommitSummary> = emptyList()
+    val fileHistory: List<RepoCommitSummary> = emptyList(),
+    val isDownloadingFile: Boolean = false,
+    val downloadProgress: Float? = null,
+    val completedDownload: SavedDownloadFile? = null
 ) {
     val hasUnsavedChanges: Boolean
         get() = openFile != null && isEditMode && editedContent != (openFile.textContent ?: "")
@@ -537,4 +541,59 @@ class CodeBrowserViewModel @Inject constructor(
             )
         }
     }
+
+    fun downloadOpenFile() {
+        val file = _uiState.value.openFile ?: return
+        val url = file.downloadUrl?.takeIf { it.isNotBlank() } ?: run {
+            _uiState.update { it.copy(errorMessage = I18nCatalog.t("该文件暂无可下载链接", "No download URL available for this file")) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isDownloadingFile = true,
+                    downloadProgress = null,
+                    completedDownload = null,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            gitHubRepository.downloadReleaseAssetToDownloads(
+                downloadUrl = url,
+                fileName = file.name,
+                onProgress = { read, total ->
+                    val ratio = if (total > 0L) (read.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                    _uiState.update { it.copy(downloadProgress = ratio) }
+                }
+            ).fold(
+                onSuccess = { saved ->
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingFile = false,
+                            downloadProgress = null,
+                            completedDownload = saved
+                        )
+                    }
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            isDownloadingFile = false,
+                            downloadProgress = null,
+                            errorMessage = e.message ?: I18nCatalog.t("下载文件失败", "Failed to download file")
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun dismissCompletedDownload() {
+        _uiState.update { it.copy(completedDownload = null) }
+    }
+
+    fun reportError(message: String) {
+        _uiState.update { it.copy(errorMessage = message) }
+    }
+
 }
