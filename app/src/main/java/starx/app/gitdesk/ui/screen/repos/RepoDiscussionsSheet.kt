@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.components.CompactSearchBar
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -421,22 +422,11 @@ fun RepoDiscussionsSheet(
                     Text(LocalStrings.current["disc.empty"], color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> Column(modifier = Modifier.fillMaxSize()) {
-                    OutlinedTextField(
+                    CompactSearchBar(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text(LocalStrings.current["disc.search_hint"]) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.clear"])
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                        placeholder = LocalStrings.current["disc.search_hint"],
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                     if (availableCategories.isNotEmpty()) {
                         Row(

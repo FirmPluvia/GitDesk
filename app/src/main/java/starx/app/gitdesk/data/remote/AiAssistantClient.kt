@@ -1,6 +1,10 @@
 package starx.app.gitdesk.data.remote
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -82,7 +86,7 @@ class AiAssistantClient @Inject constructor(
                     trimmed
                 )
         }
-        return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = 1400, onDelta = onDelta)
+        return runPrompt(storage.config.value, systemPrompt, userPrompt, maxTokens = if (mode == ReadmeAiMode.TRANSLATE_ZH) 2400 else 1400, onDelta = onDelta)
     }
 
     suspend fun generateCommitMessage(filePath: String, oldContent: String, newContent: String): Result<String> {
@@ -218,7 +222,12 @@ class AiAssistantClient @Inject constructor(
                 .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
                 .build()
 
-            httpClient.newCall(request).execute().use { resp ->
+            val call = httpClient.newCall(request)
+            val completionHandle = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+                if (cause != null) call.cancel()
+            }
+            try {
+            call.execute().use { resp ->
                 if (!resp.isSuccessful) {
                     val bodyStr = resp.body?.string().orEmpty()
                     val errDetail = runCatching {
@@ -248,7 +257,7 @@ class AiAssistantClient @Inject constructor(
                 val accumulated = StringBuilder()
                 val rawFallback = StringBuilder()
                 val reader = body.charStream().buffered()
-                while (true) {
+                while (currentCoroutineContext().isActive) {
                     val line = reader.readLine() ?: break
                     if (rawFallback.length < 65_536) {
                         rawFallback.appendLine(line)
@@ -280,7 +289,10 @@ class AiAssistantClient @Inject constructor(
                 if (result.isEmpty()) error("AI 未返回有效内容，请检查模型配置或稍后重试")
                 result
             }
-        }
+            } finally {
+                completionHandle?.dispose()
+            }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     private fun parseSseDelta(dataJson: String): String? {

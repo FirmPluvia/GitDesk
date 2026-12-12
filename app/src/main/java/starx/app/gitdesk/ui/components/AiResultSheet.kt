@@ -1,15 +1,16 @@
 package starx.app.gitdesk.ui.components
 
-import starx.app.gitdesk.ui.i18n.I18nCatalog
-import starx.app.gitdesk.ui.i18n.LocalStrings
-
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.data.remote.ReadmeAiMode
+import starx.app.gitdesk.ui.i18n.I18nCatalog
+import starx.app.gitdesk.ui.i18n.LocalStrings
 import javax.inject.Inject
 
 data class AiTaskUiState(
@@ -107,6 +111,7 @@ class AiTaskViewModel @Inject constructor(
 
     fun dismiss() {
         activeJob?.cancel()
+        activeJob = null
         _uiState.value = AiTaskUiState()
     }
 
@@ -114,25 +119,45 @@ class AiTaskViewModel @Inject constructor(
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
             _uiState.value = AiTaskUiState(visible = true, title = title, isLoading = true, isStreaming = true)
+            val buffer = StringBuilder()
+            var lastEmitMs = 0L
+            val lock = Any()
+
             block { chunk ->
-                _uiState.update { cur ->
-                    cur.copy(
-                        isLoading = false,
-                        isStreaming = true,
-                        resultMarkdown = cur.resultMarkdown + chunk
-                    )
+                val snapshot: String? = synchronized(lock) {
+                    buffer.append(chunk)
+                    val now = SystemClock.elapsedRealtime()
+                    if (lastEmitMs == 0L || now - lastEmitMs >= 100L) {
+                        lastEmitMs = now
+                        buffer.toString()
+                    } else {
+                        null
+                    }
+                }
+                if (snapshot != null) {
+                    _uiState.update { cur ->
+                        cur.copy(
+                            isLoading = false,
+                            isStreaming = true,
+                            resultMarkdown = snapshot
+                        )
+                    }
                 }
             }.fold(
                 onSuccess = { fullMd ->
+                    val finalText = synchronized(lock) {
+                        buffer.toString().ifBlank { fullMd }
+                    }
                     _uiState.update { cur ->
                         cur.copy(
                             isLoading = false,
                             isStreaming = false,
-                            resultMarkdown = cur.resultMarkdown.ifBlank { fullMd }
+                            resultMarkdown = finalText
                         )
                     }
                 },
                 onFailure = { err ->
+                    if (err is CancellationException) return@fold
                     _uiState.update { cur ->
                         cur.copy(
                             isLoading = false,
@@ -220,7 +245,8 @@ fun AiResultSheet(
                         )
                     }
                 }
-                else -> {
+                state.isStreaming -> {
+                    // 流式生成期间渲染轻量纯文本，避免每个 token 触发完整 Markdown 解析导致界面卡死
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -228,10 +254,29 @@ fun AiResultSheet(
                             .padding(horizontal = 16.dp, vertical = 8.dp)
                             .padding(bottom = 32.dp)
                     ) {
-                        MarkdownText(
-                            markdown = state.resultMarkdown,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        SelectionContainer {
+                            Text(
+                                text = state.resultMarkdown,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+                else -> {
+                    val (blocks, isParsing) = rememberParsedMarkdown(markdown = state.resultMarkdown)
+                    if (isParsing && blocks.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 36.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            markdownReadmeItems(blocks = blocks)
+                        }
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.components.CompactSearchBar
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import android.net.Uri
@@ -509,15 +510,11 @@ fun CodeBrowserSheet(
             val openFile = state.openFile
             if (openFile == null) {
                 if (state.isGlobalSearchOpen) {
-                    OutlinedTextField(
+                    CompactSearchBar(
                         value = state.globalSearchQuery,
                         onValueChange = viewModel::updateGlobalSearchQuery,
-                        placeholder = { Text(_i18n.t("全局搜索仓库内任意文件路径…")) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                        placeholder = _i18n.t("全局搜索仓库内任意文件路径…"),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                     if (state.isLoadingTree) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -945,11 +942,10 @@ fun CodeBrowserSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    OutlinedTextField(
+                                    CompactSearchBar(
                                         value = state.inFileSearchQuery,
                                         onValueChange = viewModel::updateInFileSearchQuery,
-                                        placeholder = { Text(_i18n.t("在当前文件中查找…")) },
-                                        singleLine = true,
+                                        placeholder = _i18n.t("在当前文件中查找…"),
                                         modifier = Modifier.weight(1f)
                                     )
                                     Text(

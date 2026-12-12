@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.push
 
+import starx.app.gitdesk.ui.components.CompactSearchBar
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
@@ -219,15 +220,11 @@ fun BuiltInFileBrowserSheet(
             // Breadcrumbs
             BreadcrumbBar(currentPath = currentPath, rootPath = internalStoragePath, onNavigate = onNavigate)
 
-            OutlinedTextField(
+            CompactSearchBar(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text(_i18n.t("过滤当前目录文件…")) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                placeholder = _i18n.t("过滤当前目录文件…"),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
 
             Box(modifier = Modifier.weight(1f)) {

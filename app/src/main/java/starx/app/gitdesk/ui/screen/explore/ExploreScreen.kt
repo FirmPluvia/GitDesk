@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.explore
 
+import starx.app.gitdesk.ui.components.CompactSearchBar
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -261,41 +262,35 @@ fun ExploreScreen(
                 }
             )
 
-            OutlinedTextField(
+            CompactSearchBar(
                 value = state.searchQuery,
                 onValueChange = viewModel::updateQuery,
-                placeholder = {
-                    Text(
-                        when (state.searchType) {
-                            ExploreSearchType.REPOS -> strings["explore.search_repos_hint"]
-                            ExploreSearchType.TRENDING -> _i18n.t("筛选热门趋势关键词（可选）…")
-                            ExploreSearchType.USERS -> strings["explore.search_users_hint"]
-                            ExploreSearchType.CODE -> strings["explore.search_code_hint"]
-                        }
-                    )
+                placeholder = when (state.searchType) {
+                    ExploreSearchType.REPOS -> strings["explore.search_repos_hint"]
+                    ExploreSearchType.TRENDING -> _i18n.t("筛选热门趋势关键词（可选）…")
+                    ExploreSearchType.USERS -> strings["explore.search_users_hint"]
+                    ExploreSearchType.CODE -> strings["explore.search_code_hint"]
                 },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    Row {
-                        if (state.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = {
-                                viewModel.updateQuery("")
-                                if (state.searchType == ExploreSearchType.REPOS || state.searchType == ExploreSearchType.TRENDING) viewModel.search()
-                            }) {
-                                Icon(Icons.Default.Clear, contentDescription = _i18n.t("清空"))
-                            }
-                        }
-                        IconButton(onClick = viewModel::search) {
-                            Icon(Icons.Default.Search, contentDescription = _i18n.t("搜索"))
-                        }
-                    }
+                onClear = {
+                    viewModel.updateQuery("")
+                    if (state.searchType == ExploreSearchType.REPOS || state.searchType == ExploreSearchType.TRENDING) viewModel.search()
                 },
-                singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                trailingActions = {
+                    IconButton(
+                        onClick = viewModel::search,
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = _i18n.t("搜索"),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
 
             val historySuggestions = remember(state.searchHistory, state.searchQuery) {

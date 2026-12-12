@@ -108,12 +108,13 @@ fun rememberParsedMarkdown(
     repoWebBaseUrl: String? = null
 ): Pair<List<MdBlock>, Boolean> {
     val fastBlocks = remember(markdown, rawBaseUrl, repoWebBaseUrl) {
-        if (markdown.length <= 4_000) parseBlocks(markdown, rawBaseUrl, repoWebBaseUrl) else null
+        if (markdown.length <= 2_000) parseBlocks(markdown, rawBaseUrl, repoWebBaseUrl) else null
     }
     if (fastBlocks != null) return fastBlocks to false
 
+    var lastBlocks by remember(rawBaseUrl, repoWebBaseUrl) { mutableStateOf<List<MdBlock>>(emptyList()) }
     val asyncState by produceState<Pair<List<MdBlock>, Boolean>>(
-        initialValue = emptyList<MdBlock>() to true,
+        initialValue = lastBlocks to lastBlocks.isEmpty(),
         key1 = markdown,
         key2 = rawBaseUrl,
         key3 = repoWebBaseUrl
@@ -121,6 +122,7 @@ fun rememberParsedMarkdown(
         val parsed = withContext(Dispatchers.Default) {
             parseBlocks(markdown, rawBaseUrl, repoWebBaseUrl)
         }
+        lastBlocks = parsed
         value = parsed to false
     }
     return asyncState
@@ -930,22 +932,11 @@ private fun FullScreenTableSheet(
                 }
             )
 
-            OutlinedTextField(
+            CompactSearchBar(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(strings["table.search_hint"]) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = strings["common.clear"])
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                placeholder = strings["table.search_hint"],
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
 
             if (filteredRows.isEmpty()) {

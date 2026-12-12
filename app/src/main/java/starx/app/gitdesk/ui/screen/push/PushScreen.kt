@@ -73,6 +73,7 @@ import starx.app.gitdesk.data.local.PushPreset
 import starx.app.gitdesk.domain.model.DiffChangeType
 import starx.app.gitdesk.domain.model.PickerMode
 import starx.app.gitdesk.domain.model.SyncStrategy
+import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 import starx.app.gitdesk.ui.screen.repos.CreateRepositoryDialog
@@ -86,6 +87,8 @@ fun PushScreen(
     incomingFileUri: Uri? = null,
     onIncomingFileConsumed: () -> Unit = {},
     onNavigateToTasks: () -> Unit = {},
+    isLoggedIn: Boolean = true,
+    onLoginClick: () -> Unit = {},
     viewModel: PushViewModel = hiltViewModel(),
     tasksViewModel: TasksViewModel = hiltViewModel()
 ) {
@@ -122,15 +125,18 @@ fun PushScreen(
         viewModel.startAtomicPush(onStarted = { pushSectionTab = 1; onNavigateToTasks() })
     }
 
-    BackHandler(enabled = pushSectionTab == 1 || state.wizardStep == PushWizardStep.TARGET_AND_DIFF) {
-        if (pushSectionTab == 1) {
-            pushSectionTab = 0
-        } else {
-            viewModel.backToPreview()
+    val pushBackModifier = rememberPredictiveBackModifier(
+        canGoBack = pushSectionTab == 1 || state.wizardStep == PushWizardStep.TARGET_AND_DIFF,
+        onBack = {
+            if (pushSectionTab == 1) {
+                pushSectionTab = 0
+            } else {
+                viewModel.backToPreview()
+            }
         }
-    }
+    )
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().then(pushBackModifier)) {
         TopAppBar(
             title = {
                 Text(
@@ -153,6 +159,32 @@ fun PushScreen(
                 }
             }
         )
+
+        if (!isLoggedIn) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = _i18n.t("访客模式：推送代码需先登录 GitHub 账号", "Guest mode: sign in to GitHub to push files"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onLoginClick) {
+                        Text(_i18n.t("去登录", "Sign In"))
+                    }
+                }
+            }
+        }
 
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier

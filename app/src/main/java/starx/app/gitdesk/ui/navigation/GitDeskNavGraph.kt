@@ -52,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -346,6 +347,7 @@ fun GitDeskRoot(
     val isMiuix = LocalIsMiuixStyle.current
     val strings = LocalStrings.current
     var showAddAccount by remember { mutableStateOf(false) }
+    var isGuestMode by rememberSaveable { mutableStateOf(false) }
 
     if (isAppLockEnabled && !isAppUnlocked) {
         var lockError by remember { mutableStateOf<String?>(null) }
@@ -402,31 +404,41 @@ fun GitDeskRoot(
         return
     }
 
-    if (activeAccount == null || showAddAccount) {
-        val loginBackMod = if (activeAccount != null && showAddAccount) {
-            rememberPredictiveBackModifier(onBack = { showAddAccount = false })
-        } else {
-            Modifier
-        }
+    if ((activeAccount == null && !isGuestMode) || showAddAccount) {
+        val canDismissLogin = showAddAccount
+        val loginBackMod = rememberPredictiveBackModifier(
+            canGoBack = canDismissLogin,
+            onBack = { showAddAccount = false }
+        )
         Box(modifier = Modifier.fillMaxSize().then(loginBackMod)) {
             LoginScreen(
-                onLoginSuccess = { showAddAccount = false },
-                onCancel = if (activeAccount != null) ({ showAddAccount = false }) else null
+                onLoginSuccess = {
+                    showAddAccount = false
+                    isGuestMode = false
+                },
+                onCancel = if (canDismissLogin) ({ showAddAccount = false }) else null,
+                onSkipLogin = if (activeAccount == null && !showAddAccount) ({ isGuestMode = true }) else null
             )
         }
         return
     }
 
     val tabs = uiConfig.bottomTabOrder
-    val startIdx = remember(uiConfig.startTab, tabs) {
-        tabs.indexOf(uiConfig.startTab).coerceAtLeast(0)
+    val effectiveStartTab = if (activeAccount == null && isGuestMode && tabs.contains(BottomTabId.EXPLORE)) {
+        BottomTabId.EXPLORE
+    } else {
+        uiConfig.startTab
+    }
+    val startIdx = remember(effectiveStartTab, tabs) {
+        tabs.indexOf(effectiveStartTab).coerceAtLeast(0)
     }
     val pagerState = rememberPagerState(initialPage = startIdx, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
 
-    BackHandler(enabled = pagerState.currentPage != startIdx) {
-        scope.launch { pagerState.animateScrollToPage(startIdx) }
-    }
+    val rootTabBackModifier = rememberPredictiveBackModifier(
+        canGoBack = pagerState.currentPage != startIdx,
+        onBack = { scope.launch { pagerState.animateScrollToPage(startIdx) } }
+    )
 
     LaunchedEffect(activeAccount?.id) {
         if (activeAccount != null) {
@@ -514,14 +526,20 @@ fun GitDeskRoot(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .then(rootTabBackModifier)
             ) { page ->
                 Box(modifier = Modifier.fillMaxSize()) {
                     when (tabs[page]) {
-                        BottomTabId.REPOS -> ReposScreen()
+                        BottomTabId.REPOS -> ReposScreen(
+                            isLoggedIn = activeAccount != null,
+                            onLoginClick = { showAddAccount = true }
+                        )
                         BottomTabId.EXPLORE -> ExploreScreen()
                         BottomTabId.PUSH -> PushScreen(
                             incomingFileUri = pendingSharedFileUri,
-                            onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
+                            onIncomingFileConsumed = rootViewModel::consumeSharedFileUri,
+                            isLoggedIn = activeAccount != null,
+                            onLoginClick = { showAddAccount = true }
                         )
                         BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
                     }
@@ -548,6 +566,7 @@ fun GitDeskRoot(
                     userScrollEnabled = uiConfig.enableBottomBarSwipe,
                     modifier = Modifier
                         .fillMaxSize()
+                        .then(rootTabBackModifier)
                         .liquidGlassBackdrop(
                             state = backdropState,
                             backgroundColor = MaterialTheme.colorScheme.background
@@ -555,11 +574,16 @@ fun GitDeskRoot(
                 ) { page ->
                     Box(modifier = Modifier.fillMaxSize()) {
                         when (tabs[page]) {
-                            BottomTabId.REPOS -> ReposScreen()
+                            BottomTabId.REPOS -> ReposScreen(
+                                isLoggedIn = activeAccount != null,
+                                onLoginClick = { showAddAccount = true }
+                            )
                             BottomTabId.EXPLORE -> ExploreScreen()
                             BottomTabId.PUSH -> PushScreen(
                                 incomingFileUri = pendingSharedFileUri,
-                                onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
+                                onIncomingFileConsumed = rootViewModel::consumeSharedFileUri,
+                                isLoggedIn = activeAccount != null,
+                                onLoginClick = { showAddAccount = true }
                             )
                             BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
                         }

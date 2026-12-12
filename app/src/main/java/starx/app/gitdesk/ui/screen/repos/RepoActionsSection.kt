@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.components.CompactSearchBar
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import android.net.Uri
@@ -281,66 +282,11 @@ internal fun ActionsTabContent(
 
         if (state.workflowRuns.isNotEmpty()) {
             item(key = "actions_runs_search") {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.CenterStart
-                        ) {
-                            if (runSearchQuery.isEmpty()) {
-                                Text(
-                                    text = strings["actions.search_runs"],
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            BasicTextField(
-                                value = runSearchQuery,
-                                onValueChange = { runSearchQuery = it },
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodySmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurface
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        if (runSearchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { runSearchQuery = "" },
-                                modifier = Modifier.size(24.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = strings["common.clear"],
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                CompactSearchBar(
+                    value = runSearchQuery,
+                    onValueChange = { runSearchQuery = it },
+                    placeholder = strings["actions.search_runs"]
+                )
             }
         }
 
@@ -537,22 +483,11 @@ private fun AllWorkflowsSheet(
                     }
                 }
             )
-            OutlinedTextField(
+            CompactSearchBar(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text(LocalStrings.current["actions.search_workflows"]) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = LocalStrings.current["common.clear"])
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                placeholder = LocalStrings.current["actions.search_workflows"],
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
             )
             LazyColumn(
                 contentPadding = PaddingValues(16.dp),

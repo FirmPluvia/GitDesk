@@ -38,6 +38,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Button
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -126,6 +130,36 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(strings["settings.section_account"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+            if (accounts.isEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = _i18n.t("当前为访客模式", "Browsing as Guest"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = _i18n.t("登录后可管理个人仓库、推送文件与同步通知", "Sign in to manage repos, push files, and sync notifications"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
 
             accounts.forEach { account ->
                 val isActive = account.id == activeAccount?.id
@@ -366,34 +400,6 @@ fun SettingsScreen(
                 }
             }
 
-            Text(strings["settings.section_sync"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    SyncStrategy.entries.forEach { strategy ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    viewModel.updateUiConfig { it.copy(defaultSyncStrategyName = strategy.name) }
-                                }
-                        ) {
-                            RadioButton(
-                                selected = uiConfig.defaultSyncStrategyName == strategy.name,
-                                onClick = {
-                                    viewModel.updateUiConfig { it.copy(defaultSyncStrategyName = strategy.name) }
-                                }
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(_i18n.t(strategy.label), style = MaterialTheme.typography.bodyMedium)
-                                Text(_i18n.t(strategy.description), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-
             Text(strings["settings.section_file"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(
@@ -419,37 +425,6 @@ fun SettingsScreen(
                         )
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(_i18n.t("默认文件选择器"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.setPickerMode(TokenStorage.PICKER_SAF) }
-                    ) {
-                        RadioButton(
-                            selected = pickerMode == TokenStorage.PICKER_SAF,
-                            onClick = { viewModel.setPickerMode(TokenStorage.PICKER_SAF) }
-                        )
-                        Text(_i18n.t("系统文件选择器 (SAF)"))
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.setPickerMode(TokenStorage.PICKER_BUILTIN) }
-                    ) {
-                        RadioButton(
-                            selected = pickerMode == TokenStorage.PICKER_BUILTIN,
-                            onClick = { viewModel.setPickerMode(TokenStorage.PICKER_BUILTIN) }
-                        )
-                        Text(_i18n.t("App 内置文件管理器"))
-                    }
-
                 }
             }
 
@@ -515,11 +490,19 @@ fun SettingsScreen(
                         )
                     }
                     if (uiConfig.enableBackgroundNotifications) {
+                        var customIntervalText by remember(uiConfig.backgroundCheckIntervalMinutes) {
+                            mutableStateOf(uiConfig.backgroundCheckIntervalMinutes.toString())
+                        }
+                        val parsedCustomMins = customIntervalText.toIntOrNull()
+                        val isCustomValid = parsedCustomMins != null && parsedCustomMins in 15..1440
+                        val hasCustomChanged = isCustomValid && parsedCustomMins != uiConfig.backgroundCheckIntervalMinutes
+
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(15, 30, 60).forEach { mins ->
                                 FilterChip(
                                     selected = uiConfig.backgroundCheckIntervalMinutes == mins,
                                     onClick = {
+                                        customIntervalText = mins.toString()
                                         viewModel.updateUiConfig { it.copy(backgroundCheckIntervalMinutes = mins) }
                                         BackgroundMonitorScheduler.syncSchedule(settingsContext, true, mins)
                                     },
@@ -527,6 +510,45 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = customIntervalText,
+                                onValueChange = { input ->
+                                    val digits = input.filter { it.isDigit() }.take(4)
+                                    customIntervalText = digits
+                                },
+                                label = { Text(_i18n.t("自定义检查间隔（分钟）", "Custom interval (minutes)")) },
+                                suffix = { Text(_i18n.t("分钟", "min")) },
+                                singleLine = true,
+                                isError = customIntervalText.isNotEmpty() && !isCustomValid,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    val safeMins = (parsedCustomMins ?: 30).coerceIn(15, 1440)
+                                    customIntervalText = safeMins.toString()
+                                    viewModel.updateUiConfig { it.copy(backgroundCheckIntervalMinutes = safeMins) }
+                                    BackgroundMonitorScheduler.syncSchedule(settingsContext, true, safeMins)
+                                },
+                                enabled = hasCustomChanged
+                            ) {
+                                Text(_i18n.t("应用", "Apply"))
+                            }
+                        }
+                        Text(
+                            text = if (customIntervalText.isNotEmpty() && !isCustomValid) {
+                                _i18n.t("请输入 15 ~ 1440 之间的整数（Android WorkManager 最低 15 分钟）", "Enter an integer between 15 and 1440 (Android WorkManager min: 15m)")
+                            } else {
+                                _i18n.t("当前轮询间隔：每 ${uiConfig.backgroundCheckIntervalMinutes} 分钟检查一次（最低 15 分钟）", "Current interval: every ${uiConfig.backgroundCheckIntervalMinutes} min (min 15 min)")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (customIntervalText.isNotEmpty() && !isCustomValid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     OutlinedButton(
                         onClick = { BackgroundMonitorScheduler.runOnceNow(settingsContext) },

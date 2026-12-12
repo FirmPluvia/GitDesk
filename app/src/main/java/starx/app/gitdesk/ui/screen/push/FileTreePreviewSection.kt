@@ -23,6 +23,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -144,13 +152,37 @@ fun FileTreePreviewSection(
             }
         }
 
+        var isTreeExpanded by remember(workspace.sourceName) { mutableStateOf(false) }
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = _i18n.t("目录树预览 (${workspace.processedFiles.size} 项)", "Tree Preview (${workspace.processedFiles.size} items)"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isTreeExpanded = !isTreeExpanded },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = _i18n.t("目录树预览 (${workspace.processedFiles.size} 项)", "Tree Preview (${workspace.processedFiles.size} items)"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = if (isTreeExpanded) _i18n.t("点击收起文件列表", "Tap to collapse file list")
+                            else _i18n.t("默认已折叠，点击展开查看文件明细", "Collapsed by default, tap to expand"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = if (isTreeExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (isTreeExpanded) _i18n.t("收起") else _i18n.t("展开"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                AnimatedVisibility(visible = isTreeExpanded) {
+                    Column {
                 Spacer(modifier = Modifier.height(8.dp))
                 workspace.processedFiles.take(200).forEachIndexed { idx, entry ->
                     if (idx > 0) HorizontalDivider(thickness = 0.5.dp)
@@ -203,6 +235,8 @@ fun FileTreePreviewSection(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+                    }
                 }
             }
         }

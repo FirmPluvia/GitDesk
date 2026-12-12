@@ -142,9 +142,7 @@ private data class AiProviderPreset(
 
 private val aiPresets = listOf(
     AiProviderPreset("OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"),
-    AiProviderPreset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat"),
-    AiProviderPreset("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-2.5-flash"),
-    AiProviderPreset("OpenRouter", "https://openrouter.ai/api/v1", "openai/gpt-4o-mini")
+    AiProviderPreset("DeepSeek", "https://api.deepseek.com/v1", "deepseek-chat")
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

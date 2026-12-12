@@ -52,13 +52,14 @@ val LocalEnablePredictiveBack = staticCompositionLocalOf { true }
 fun rememberPredictiveBackModifier(
     enabled: Boolean = LocalEnablePredictiveBack.current,
     registerFallbackBackHandler: Boolean = true,
+    canGoBack: Boolean = true,
     onBack: () -> Unit
 ): Modifier {
     var progress by remember { mutableFloatStateOf(0f) }
     var swipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
 
     if (enabled) {
-        PredictiveBackHandler(enabled = true) { backEvents: Flow<BackEventCompat> ->
+        PredictiveBackHandler(enabled = canGoBack) { backEvents: Flow<BackEventCompat> ->
             try {
                 backEvents.collect { event ->
                     progress = event.progress.coerceIn(0f, 1f)
@@ -71,7 +72,7 @@ fun rememberPredictiveBackModifier(
             }
         }
     } else if (registerFallbackBackHandler) {
-        BackHandler(enabled = true) {
+        BackHandler(enabled = canGoBack) {
             onBack()
         }
     }

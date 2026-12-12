@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.settings
 
+import starx.app.gitdesk.ui.components.CompactSearchBar
 import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
@@ -212,13 +213,10 @@ fun BatchSecretsSyncSheet(
                     enabled = !state.isSyncing,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
+                CompactSearchBar(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text(_i18n.t("搜索仓库名称…")) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = _i18n.t("搜索仓库名称…")
                 )
                 Button(
                     onClick = {

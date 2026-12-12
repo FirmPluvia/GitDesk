@@ -101,6 +101,7 @@ import starx.app.gitdesk.domain.model.UpdateRepoParams
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.SearchHistoryStorage
 import starx.app.gitdesk.domain.model.LiquidGlassMode
+import starx.app.gitdesk.ui.components.CompactSearchBar
 import starx.app.gitdesk.ui.components.LiquidGlassPillButton
 import starx.app.gitdesk.ui.components.SearchHistoryRow
 import starx.app.gitdesk.ui.components.liquidGlassBackdrop
@@ -112,6 +113,8 @@ import starx.app.gitdesk.ui.theme.LocalLiquidGlassMode
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReposScreen(
+    isLoggedIn: Boolean = true,
+    onLoginClick: () -> Unit = {},
     viewModel: ReposViewModel = hiltViewModel(),
     detailViewModel: RepoDetailViewModel = hiltViewModel(),
     codeBrowserViewModel: CodeBrowserViewModel = hiltViewModel(),
@@ -130,6 +133,50 @@ fun ReposScreen(
     var showAccessWebhooksSheet by remember { mutableStateOf(false) }
     var showDashboardSheet by remember { mutableStateOf(false) }
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 720
+
+    if (!isLoggedIn) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = strings["repos.title"],
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = _i18n.t("暂未登录 GitHub 账号", "Not signed in to GitHub"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = _i18n.t(
+                            "登录后即可查看个人仓库、星标项目、通知中心与组织列表",
+                            "Sign in to view your repositories, stars, notifications, and organizations"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(onClick = onLoginClick) {
+                        Text(_i18n.t("登录 GitHub 账号", "Sign In to GitHub"))
+                    }
+                }
+            }
+        }
+        return
+    }
 
     val repoListContent: @Composable (Modifier) -> Unit = { listModifier ->
         Column(modifier = listModifier) {
@@ -236,24 +283,13 @@ fun ReposScreen(
                 }
             }
 
-            OutlinedTextField(
+            CompactSearchBar(
                 value = state.searchQuery,
                 onValueChange = viewModel::updateSearchQuery,
-                placeholder = { Text(strings["repos.search_hint"]) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = _i18n.t("清空", "Clear"))
-                        }
-                    }
-                },
-                singleLine = true,
+                placeholder = strings["repos.search_hint"],
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { viewModel.commitSearchHistory() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
 
             val repoHistorySuggestions = remember(state.searchHistory, state.searchQuery) {
