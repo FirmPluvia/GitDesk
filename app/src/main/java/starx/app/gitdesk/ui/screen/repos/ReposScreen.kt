@@ -16,7 +16,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +44,8 @@ import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -66,6 +76,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +87,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -86,7 +99,16 @@ import starx.app.gitdesk.domain.model.RepoFilter
 import starx.app.gitdesk.domain.model.RepoListScope
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.UpdateRepoParams
+import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.SearchHistoryStorage
+import starx.app.gitdesk.domain.model.LiquidGlassMode
+import starx.app.gitdesk.ui.components.LiquidGlassPillButton
+import starx.app.gitdesk.ui.components.SearchHistoryRow
+import starx.app.gitdesk.ui.components.liquidGlassBackdrop
+import starx.app.gitdesk.ui.components.rememberLiquidGlassBackdropState
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
+import starx.app.gitdesk.ui.theme.LocalLiquidGlassMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -220,10 +242,29 @@ fun ReposScreen(
                 onValueChange = viewModel::updateSearchQuery,
                 placeholder = { Text(strings["repos.search_hint"]) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (state.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                            Icon(Icons.Default.Clear, contentDescription = _i18n.t("清空", "Clear"))
+                        }
+                    }
+                },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { viewModel.commitSearchHistory() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
+            )
+
+            val repoHistorySuggestions = remember(state.searchHistory, state.searchQuery) {
+                SearchHistoryStorage.filterSuggestions(state.searchHistory, state.searchQuery)
+            }
+            SearchHistoryRow(
+                history = repoHistorySuggestions,
+                onSelect = viewModel::applyHistoryQuery,
+                onRemove = viewModel::removeHistoryQuery,
+                onClearAll = viewModel::clearSearchHistory
             )
 
             val availableLanguages = remember(state.repos, state.starredRepos, state.listScope) {
@@ -257,10 +298,26 @@ fun ReposScreen(
                 }
             }
 
+            val floatingBottomPadding = LocalFloatingBottomBarPadding.current
+            val liquidGlassMode = LocalLiquidGlassMode.current
+            val reposListState = rememberLazyListState()
+            val scrollScope = rememberCoroutineScope()
+            val showScrollToTop by remember {
+                derivedStateOf { reposListState.firstVisibleItemIndex >= 4 }
+            }
+            val scrollFabBackdrop = rememberLiquidGlassBackdropState()
+
+            Box(modifier = Modifier.fillMaxSize()) {
             PullToRefreshBox(
                 isRefreshing = state.isLoading,
                 onRefresh = viewModel::refreshCurrentScope,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .liquidGlassBackdrop(
+                        state = scrollFabBackdrop,
+                        backgroundColor = MaterialTheme.colorScheme.background,
+                        enabled = liquidGlassMode != LiquidGlassMode.OFF && showScrollToTop
+                    )
             ) {
                 when {
                     state.errorMessage != null && state.repos.isEmpty() -> {
@@ -279,7 +336,8 @@ fun ReposScreen(
                     }
                     else -> {
                         LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
+                            state = reposListState,
+                            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -289,6 +347,7 @@ fun ReposScreen(
                                     isPinned = repo.id in state.pinnedRepoIds,
                                     onTogglePin = { viewModel.togglePinRepo(repo.id) },
                                     onClick = {
+                                        viewModel.commitSearchHistory()
                                         detailViewModel.openRepo(repo)
                                         activeRepoDetail = repo
                                     }
@@ -309,6 +368,39 @@ fun ReposScreen(
                         }
                     }
                 }
+            }
+
+            AnimatedVisibility(
+                visible = showScrollToTop,
+                enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp + floatingBottomPadding)
+            ) {
+                LiquidGlassPillButton(
+                    backdropState = scrollFabBackdrop,
+                    mode = liquidGlassMode,
+                    onClick = { scrollScope.launch { reposListState.animateScrollToItem(0) } }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = _i18n.t("回到顶部", "Back to top"),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = _i18n.t("顶部", "Top"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             }
         }
     }

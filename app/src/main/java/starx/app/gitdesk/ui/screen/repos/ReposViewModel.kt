@@ -3,6 +3,7 @@ package starx.app.gitdesk.ui.screen.repos
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.OfflineCacheStorage
+import starx.app.gitdesk.data.local.SearchHistoryStorage
 import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.GitHubNotification
 import starx.app.gitdesk.domain.model.GitHubRepo
@@ -30,6 +31,7 @@ data class ReposUiState(
     val filteredRepos: List<GitHubRepo> = emptyList(),
     val pinnedRepoIds: Set<Long> = emptySet(),
     val searchQuery: String = "",
+    val searchHistory: List<String> = emptyList(),
     val selectedFilter: RepoFilter = RepoFilter.ALL,
     val selectedLanguage: String? = null,
     // Notifications
@@ -64,7 +66,8 @@ data class ReposUiState(
 class ReposViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
     private val authRepository: AuthRepository,
-    private val offlineCacheStorage: OfflineCacheStorage
+    private val offlineCacheStorage: OfflineCacheStorage,
+    private val searchHistoryStorage: SearchHistoryStorage
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -73,6 +76,11 @@ class ReposViewModel @Inject constructor(
     val uiState: StateFlow<ReposUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            searchHistoryStorage.repoHistory.collect { history ->
+                _uiState.update { it.copy(searchHistory = history) }
+            }
+        }
         viewModelScope.launch {
             authRepository.activeAccount.collect { account ->
                 if (account != null) {
@@ -287,6 +295,26 @@ class ReposViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun commitSearchHistory() {
+        val q = _uiState.value.searchQuery.trim()
+        if (q.isNotBlank()) {
+            searchHistoryStorage.addRepoQuery(q)
+        }
+    }
+
+    fun applyHistoryQuery(query: String) {
+        updateSearchQuery(query)
+        searchHistoryStorage.addRepoQuery(query)
+    }
+
+    fun removeHistoryQuery(query: String) {
+        searchHistoryStorage.removeRepoQuery(query)
+    }
+
+    fun clearSearchHistory() {
+        searchHistoryStorage.clearRepoHistory()
     }
 
     fun updateSearchQuery(query: String) {

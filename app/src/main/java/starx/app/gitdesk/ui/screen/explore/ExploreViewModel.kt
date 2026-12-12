@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.SearchHistoryStorage
 import starx.app.gitdesk.domain.model.ExploreCodeItem
 import starx.app.gitdesk.domain.model.ExploreSearchType
 import starx.app.gitdesk.domain.model.ExploreSortOrder
@@ -21,6 +22,7 @@ import javax.inject.Inject
 
 data class ExploreUiState(
     val searchQuery: String = "",
+    val searchHistory: List<String> = emptyList(),
     val searchType: ExploreSearchType = ExploreSearchType.REPOS,
     val sortOrder: ExploreSortOrder = ExploreSortOrder.STARS,
     val trendingRange: TrendingRange = TrendingRange.WEEKLY,
@@ -44,7 +46,8 @@ data class ExploreUiState(
 
 @HiltViewModel
 class ExploreViewModel @Inject constructor(
-    private val gitHubRepository: GitHubRepository
+    private val gitHubRepository: GitHubRepository,
+    private val searchHistoryStorage: SearchHistoryStorage
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExploreUiState())
@@ -53,11 +56,29 @@ class ExploreViewModel @Inject constructor(
     val languages = listOf("全部", "Kotlin", "Java", "Python", "TypeScript", "Go", "Rust", "C++")
 
     init {
+        viewModelScope.launch {
+            searchHistoryStorage.exploreHistory.collect { history ->
+                _uiState.update { it.copy(searchHistory = history) }
+            }
+        }
         search()
     }
 
     fun updateQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun applyHistoryQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+        search()
+    }
+
+    fun removeHistoryQuery(query: String) {
+        searchHistoryStorage.removeExploreQuery(query)
+    }
+
+    fun clearSearchHistory() {
+        searchHistoryStorage.clearExploreHistory()
     }
 
     fun selectSearchType(type: ExploreSearchType) {
@@ -98,6 +119,9 @@ class ExploreViewModel @Inject constructor(
     fun search() {
         val s = _uiState.value
         val rawQuery = s.searchQuery.trim()
+        if (rawQuery.isNotBlank()) {
+            searchHistoryStorage.addExploreQuery(rawQuery)
+        }
 
         when (s.searchType) {
             ExploreSearchType.TRENDING -> {

@@ -16,7 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +39,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -53,6 +60,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,7 +86,16 @@ import starx.app.gitdesk.domain.model.ExploreSortOrder
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.TrendingRange
+import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.SearchHistoryStorage
+import starx.app.gitdesk.domain.model.LiquidGlassMode
+import starx.app.gitdesk.ui.components.LiquidGlassPillButton
+import starx.app.gitdesk.ui.components.SearchHistoryRow
+import starx.app.gitdesk.ui.components.liquidGlassBackdrop
+import starx.app.gitdesk.ui.components.rememberLiquidGlassBackdropState
 import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
+import starx.app.gitdesk.ui.theme.LocalLiquidGlassMode
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserSheet
 import starx.app.gitdesk.ui.screen.repos.CodeBrowserViewModel
@@ -105,6 +123,17 @@ fun ExploreScreen(
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
+    val floatingBottomPadding = LocalFloatingBottomBarPadding.current
+    val liquidGlassMode = LocalLiquidGlassMode.current
+    val reposListState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+    val showScrollToTop by remember(state.searchType) {
+        derivedStateOf {
+            (state.searchType == ExploreSearchType.REPOS || state.searchType == ExploreSearchType.TRENDING) &&
+                reposListState.firstVisibleItemIndex >= 4
+        }
+    }
+    val scrollFabBackdrop = rememberLiquidGlassBackdropState()
 
     if (activeRepoDetail != null) {
         RepoDetailScreen(
@@ -176,7 +205,7 @@ fun ExploreScreen(
                 }
             } else {
                 LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -270,6 +299,16 @@ fun ExploreScreen(
                     .padding(horizontal = 16.dp)
             )
 
+            val historySuggestions = remember(state.searchHistory, state.searchQuery) {
+                SearchHistoryStorage.filterSuggestions(state.searchHistory, state.searchQuery)
+            }
+            SearchHistoryRow(
+                history = historySuggestions,
+                onSelect = viewModel::applyHistoryQuery,
+                onRemove = viewModel::removeHistoryQuery,
+                onClearAll = viewModel::clearSearchHistory
+            )
+
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -361,10 +400,17 @@ fun ExploreScreen(
                 }
             }
 
+            Box(modifier = Modifier.fillMaxSize()) {
             PullToRefreshBox(
                 isRefreshing = state.isLoading,
                 onRefresh = viewModel::search,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .liquidGlassBackdrop(
+                        state = scrollFabBackdrop,
+                        backgroundColor = MaterialTheme.colorScheme.background,
+                        enabled = liquidGlassMode != LiquidGlassMode.OFF && showScrollToTop
+                    )
             ) {
                 when (state.searchType) {
                     ExploreSearchType.REPOS, ExploreSearchType.TRENDING -> {
@@ -374,7 +420,8 @@ fun ExploreScreen(
                             }
                         } else {
                             LazyColumn(
-                                contentPadding = PaddingValues(16.dp),
+                                state = reposListState,
+                                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
@@ -420,7 +467,7 @@ fun ExploreScreen(
                             }
                         } else {
                             LazyColumn(
-                                contentPadding = PaddingValues(16.dp),
+                                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
@@ -471,7 +518,7 @@ fun ExploreScreen(
                             }
                         } else {
                             LazyColumn(
-                                contentPadding = PaddingValues(16.dp),
+                                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxSize()
                             ) {
@@ -498,6 +545,39 @@ fun ExploreScreen(
                         }
                     }
                 }
+            }
+
+            AnimatedVisibility(
+                visible = showScrollToTop,
+                enter = fadeIn() + scaleIn(initialScale = 0.85f),
+                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 16.dp + floatingBottomPadding)
+            ) {
+                LiquidGlassPillButton(
+                    backdropState = scrollFabBackdrop,
+                    mode = liquidGlassMode,
+                    onClick = { scrollScope.launch { reposListState.animateScrollToItem(0) } }
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = _i18n.t("回到顶部", "Back to top"),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = _i18n.t("顶部", "Top"),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
             }
         }
     }
