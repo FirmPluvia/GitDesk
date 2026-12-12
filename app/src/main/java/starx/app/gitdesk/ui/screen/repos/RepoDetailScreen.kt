@@ -531,10 +531,11 @@ fun RepoDetailScreen(
                 }
             }
             state.completedDownload?.let { savedFile ->
+                val downloadOpenContext = LocalContext.current
                 DownloadCompletedCard(
                     file = savedFile,
                     onOpen = {
-                        val err = DownloadedFileOpener.openFile(context, savedFile)
+                        val err = DownloadedFileOpener.openFile(downloadOpenContext, savedFile)
                         if (err != null) viewModel.reportError(err)
                     },
                     onDismiss = viewModel::dismissCompletedDownload,
