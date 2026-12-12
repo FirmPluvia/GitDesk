@@ -86,7 +86,8 @@ class MainActivity : ComponentActivity() {
                 themeMode = uiConfig.themeMode,
                 themeStyle = uiConfig.themeStyle,
                 dynamicColor = uiConfig.dynamicColor,
-                liquidGlassMode = uiConfig.liquidGlassMode
+                liquidGlassMode = uiConfig.liquidGlassMode,
+                liquidGlassStyle = uiConfig.liquidGlassStyle
             ) {
                 CompositionLocalProvider(
                     LocalStrings provides appStrings,

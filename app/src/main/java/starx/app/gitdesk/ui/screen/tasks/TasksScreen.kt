@@ -1,6 +1,7 @@
 package starx.app.gitdesk.ui.screen.tasks
 
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
@@ -111,8 +112,9 @@ fun TasksContent(
                 )
             }
         } else {
+            val floatingBottomPadding = LocalFloatingBottomBarPadding.current
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {

@@ -30,6 +30,13 @@ enum class LiquidGlassMode(val label: String) {
 }
 
 @Serializable
+enum class LiquidGlassStyle(val label: String) {
+    CRYSTAL("通透晶莹"),
+    BALANCED("均衡标准"),
+    HIGH_CONTRAST("高对比护眼")
+}
+
+@Serializable
 enum class ReleaseApkBehavior(val label: String, val description: String) {
     DOWNLOAD_AND_INSTALL("下载并自动调起安装", "下载完成后自动调用默认安装器（支持第三方安装器及退回策略）"),
     DOWNLOAD_ONLY("仅下载到指定目录", "不自动调起安装，直接保存至自定义下载目录"),
@@ -83,6 +90,7 @@ data class UiCustomizationConfig(
     val themeStyle: ThemeStyle = ThemeStyle.MATERIAL,
     val dynamicColor: Boolean = true,
     val liquidGlassMode: LiquidGlassMode = LiquidGlassMode.OFF,
+    val liquidGlassStyle: LiquidGlassStyle = LiquidGlassStyle.BALANCED,
     val codeFontSizeSp: Int = 13,
     val codeSoftWrap: Boolean = false,
     val defaultSyncStrategyName: String = SyncStrategy.MERGE_UPDATE.name,

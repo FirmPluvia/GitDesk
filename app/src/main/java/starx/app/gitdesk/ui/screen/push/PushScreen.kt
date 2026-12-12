@@ -74,6 +74,7 @@ import starx.app.gitdesk.domain.model.DiffChangeType
 import starx.app.gitdesk.domain.model.PickerMode
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 import starx.app.gitdesk.ui.screen.repos.CreateRepositoryDialog
 import starx.app.gitdesk.ui.screen.tasks.TasksContent
 import starx.app.gitdesk.ui.screen.tasks.TasksViewModel
@@ -178,6 +179,7 @@ fun PushScreen(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
+        val floatingBottomPadding = LocalFloatingBottomBarPadding.current
         if (pushSectionTab == 1) {
             TasksContent(viewModel = tasksViewModel)
         } else
@@ -185,7 +187,7 @@ fun PushScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (state.errorMessage != null) {

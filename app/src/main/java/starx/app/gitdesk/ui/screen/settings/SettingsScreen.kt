@@ -64,6 +64,7 @@ import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 import starx.app.gitdesk.ui.screen.push.formatBytes
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,11 +117,12 @@ fun SettingsScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(strings["settings.title"], fontWeight = FontWeight.SemiBold) })
 
+        val floatingBottomPadding = LocalFloatingBottomBarPadding.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(strings["settings.section_account"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)

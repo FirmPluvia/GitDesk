@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import starx.app.gitdesk.domain.model.BottomTabId
 import starx.app.gitdesk.domain.model.LiquidGlassMode
+import starx.app.gitdesk.domain.model.LiquidGlassStyle
 import starx.app.gitdesk.domain.model.OverviewItemId
 import starx.app.gitdesk.domain.model.RepoTabId
 import starx.app.gitdesk.domain.model.SyncStrategy
@@ -372,10 +373,34 @@ fun CustomizationSheet(
                                 )
                             }
                         }
+                        if (config.liquidGlassMode != LiquidGlassMode.OFF) {
+                            Text(
+                                _i18n.t("液态玻璃通透度", "Liquid Glass Clarity"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LiquidGlassStyle.entries.forEach { glassStyle ->
+                                    FilterChip(
+                                        selected = config.liquidGlassStyle == glassStyle,
+                                        onClick = { onUpdateConfig { it.copy(liquidGlassStyle = glassStyle) } },
+                                        label = {
+                                            Text(
+                                                when (glassStyle) {
+                                                    LiquidGlassStyle.CRYSTAL -> _i18n.t("通透晶莹", "Crystal")
+                                                    LiquidGlassStyle.BALANCED -> _i18n.t("均衡标准", "Balanced")
+                                                    LiquidGlassStyle.HIGH_CONTRAST -> _i18n.t("高对比护眼", "High Contrast")
+                                                }
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             _i18n.t(
-                                "Android 13+ 启用 AGSL 折射与色散，Android 12 自动降级为磨砂模糊，旧版为半透明遮罩",
-                                "Android 13+ uses AGSL lens refraction & dispersion; Android 12 uses blur; older versions use translucent scrim"
+                                "Android 13+ 启用 AGSL 透镜折射与液滴滑动特效，支持底栏按住滑动切页；Android 12 自动降级为磨砂模糊",
+                                "Android 13+ uses AGSL lens refraction & sliding droplet effects with drag-to-scrub tabs; Android 12 uses blur"
                             ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

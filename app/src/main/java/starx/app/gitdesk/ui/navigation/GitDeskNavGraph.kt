@@ -2,8 +2,14 @@ package starx.app.gitdesk.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +17,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -38,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,15 +97,32 @@ import starx.app.gitdesk.ui.screen.repos.SecretsViewModel
 import starx.app.gitdesk.ui.screen.settings.SettingsScreen
 import starx.app.gitdesk.ui.screen.settings.UpdateAvailableDialog
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import starx.app.gitdesk.domain.model.LiquidGlassMode
+import starx.app.gitdesk.ui.components.LiquidGlassBackdropState
 import starx.app.gitdesk.ui.components.LiquidGlassSurface
 import starx.app.gitdesk.ui.components.liquidGlassBackdrop
 import starx.app.gitdesk.ui.components.rememberLiquidGlassBackdropState
 import starx.app.gitdesk.ui.components.rememberPredictiveBackModifier
+import starx.app.gitdesk.ui.i18n.AppStrings
 import starx.app.gitdesk.ui.i18n.I18nCatalog
 import starx.app.gitdesk.ui.i18n.LocalStrings
+import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
+import starx.app.gitdesk.ui.theme.LocalIsDarkTheme
 import starx.app.gitdesk.ui.theme.LocalIsMiuixStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -503,101 +529,53 @@ fun GitDeskRoot(
             }
         }
     } else {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-        ) {
-            HorizontalPager(
-                state = pagerState,
-                userScrollEnabled = uiConfig.enableBottomBarSwipe,
+        val navBarBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val floatingBottomBarPadding = 86.dp + navBarBottomPadding
+        CompositionLocalProvider(LocalFloatingBottomBarPadding provides floatingBottomBarPadding) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .liquidGlassBackdrop(
-                        state = backdropState,
-                        backgroundColor = MaterialTheme.colorScheme.background
-                    )
-            ) { page ->
-                Box(modifier = Modifier.fillMaxSize()) {
-                    when (tabs[page]) {
-                        BottomTabId.REPOS -> ReposScreen()
-                        BottomTabId.EXPLORE -> ExploreScreen()
-                        BottomTabId.PUSH -> PushScreen(
-                            incomingFileUri = pendingSharedFileUri,
-                            onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
-                        )
-                        BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
-                    }
-                }
-            }
-
-            LiquidGlassSurface(
-                backdropState = backdropState,
-                mode = liquidGlassMode,
-                cornerRadius = 30.dp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 20.dp, vertical = 10.dp)
-                    .navigationBarsPadding()
-                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
             ) {
-                Row(
+                HorizontalPager(
+                    state = pagerState,
+                    userScrollEnabled = uiConfig.enableBottomBarSwipe,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    tabs.forEachIndexed { idx, tab ->
-                        val selected = pagerState.currentPage == idx
-                        val pillBg by animateColorAsState(
-                            targetValue = if (selected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                            } else {
-                                androidx.compose.ui.graphics.Color.Transparent
-                            },
-                            label = "liquidTabBg"
+                        .fillMaxSize()
+                        .liquidGlassBackdrop(
+                            state = backdropState,
+                            backgroundColor = MaterialTheme.colorScheme.background
                         )
-                        val contentColor by animateColorAsState(
-                            targetValue = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            label = "liquidTabColor"
-                        )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
-                                .background(pillBg)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null
-                                ) {
-                                    scope.launch { pagerState.animateScrollToPage(idx) }
-                                }
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(
-                                imageVector = tab.icon(),
-                                contentDescription = strings.bottomTabLabel(tab),
-                                tint = contentColor,
-                                modifier = Modifier.size(22.dp)
+                ) { page ->
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        when (tabs[page]) {
+                            BottomTabId.REPOS -> ReposScreen()
+                            BottomTabId.EXPLORE -> ExploreScreen()
+                            BottomTabId.PUSH -> PushScreen(
+                                incomingFileUri = pendingSharedFileUri,
+                                onIncomingFileConsumed = rootViewModel::consumeSharedFileUri
                             )
-                            Text(
-                                text = strings.bottomTabLabel(tab),
-                                color = contentColor,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
                         }
                     }
                 }
+
+                LiquidGlassBottomBar(
+                    tabs = tabs,
+                    currentPage = pagerState.currentPage,
+                    pageOffsetFraction = pagerState.currentPageOffsetFraction,
+                    backdropState = backdropState,
+                    mode = liquidGlassMode,
+                    strings = strings,
+                    onSelectTab = { idx ->
+                        scope.launch { pagerState.animateScrollToPage(idx) }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                        .navigationBarsPadding()
+                        .fillMaxWidth()
+                )
             }
         }
     }
@@ -673,5 +651,210 @@ fun GitDeskRoot(
             onCancelDownload = rootViewModel::cancelStartupUpdateDownload,
             onDismiss = rootViewModel::dismissStartupUpdate
         )
+    }
+}
+
+@Composable
+private fun LiquidGlassBottomBar(
+    tabs: List<BottomTabId>,
+    currentPage: Int,
+    pageOffsetFraction: Float,
+    backdropState: LiquidGlassBackdropState,
+    mode: LiquidGlassMode,
+    strings: AppStrings,
+    onSelectTab: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (tabs.isEmpty()) return
+    val density = LocalDensity.current
+    val isDark = LocalIsDarkTheme.current
+    val haptic = LocalHapticFeedback.current
+    val innerPadDp = 6.dp
+    val innerPadPx = with(density) { innerPadDp.toPx() }
+
+    var rowSize by remember { mutableStateOf(IntSize.Zero) }
+    var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var lastHapticIndex by remember { mutableStateOf(currentPage) }
+
+    val pagerFraction = (currentPage + pageOffsetFraction).coerceIn(0f, (tabs.size - 1).toFloat())
+    val targetFraction = dragFraction ?: pagerFraction
+    val animatedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = spring(
+            dampingRatio = if (dragFraction != null) Spring.DampingRatioNoBouncy else 0.72f,
+            stiffness = if (dragFraction != null) Spring.StiffnessHigh else Spring.StiffnessMediumLow
+        ),
+        label = "liquidPillFraction"
+    )
+
+    val isInteracting = dragFraction != null || abs(pageOffsetFraction) > 0.02f
+    val pillScaleX by animateFloatAsState(
+        targetValue = if (dragFraction != null) 1.07f else if (isInteracting) 1.03f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "liquidPillScaleX"
+    )
+    val pillScaleY by animateFloatAsState(
+        targetValue = if (dragFraction != null) 1.05f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        label = "liquidPillScaleY"
+    )
+    val lensBoost by animateFloatAsState(
+        targetValue = if (dragFraction != null) 1.0f else if (isInteracting) 0.65f else 0.30f,
+        animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
+        label = "liquidLensBoost"
+    )
+
+    val tabWidthPx = if (rowSize.width > 0) rowSize.width.toFloat() / tabs.size else 0f
+    val pillHeightPx = rowSize.height.toFloat()
+    val lensCenterPx = if (tabWidthPx > 1f && pillHeightPx > 1f) {
+        Offset(
+            x = innerPadPx + (animatedFraction + 0.5f) * tabWidthPx,
+            y = innerPadPx + pillHeightPx * 0.5f
+        )
+    } else {
+        Offset.Unspecified
+    }
+    val lensSizePx = if (tabWidthPx > 1f && pillHeightPx > 1f) {
+        Size(width = tabWidthPx * pillScaleX, height = pillHeightPx * pillScaleY)
+    } else {
+        Size.Zero
+    }
+
+    val activePillFill = if (isDark) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    }
+    val activePillRim = remember(isDark) {
+        if (isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.30f),
+                    Color.White.copy(alpha = 0.06f)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.80f),
+                    Color.White.copy(alpha = 0.18f)
+                )
+            )
+        }
+    }
+
+    LiquidGlassSurface(
+        backdropState = backdropState,
+        mode = mode,
+        cornerRadius = 30.dp,
+        lensCenterPx = lensCenterPx,
+        lensSizePx = lensSizePx,
+        lensBoost = lensBoost,
+        modifier = modifier
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(innerPadDp)
+                .onSizeChanged { rowSize = it }
+                .pointerInput(tabs.size, rowSize.width) {
+                    if (rowSize.width <= 0 || tabs.size <= 1) return@pointerInput
+                    detectHorizontalDragGestures(
+                        onDragStart = { startOffset ->
+                            val w = rowSize.width.toFloat() / tabs.size
+                            val frac = ((startOffset.x / w) - 0.5f).coerceIn(0f, (tabs.size - 1).toFloat())
+                            dragFraction = frac
+                            lastHapticIndex = frac.roundToInt()
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val w = rowSize.width.toFloat() / tabs.size
+                            val frac = ((change.position.x / w) - 0.5f).coerceIn(0f, (tabs.size - 1).toFloat())
+                            dragFraction = frac
+                            val idx = frac.roundToInt()
+                            if (idx != lastHapticIndex) {
+                                lastHapticIndex = idx
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        onDragEnd = {
+                            val target = (dragFraction ?: pagerFraction).roundToInt().coerceIn(0, tabs.size - 1)
+                            dragFraction = null
+                            onSelectTab(target)
+                        },
+                        onDragCancel = {
+                            dragFraction = null
+                        }
+                    )
+                }
+        ) {
+            if (tabWidthPx > 0f && pillHeightPx > 0f) {
+                val pillWidthDp = with(density) { tabWidthPx.toDp() }
+                val pillHeightDp = with(density) { pillHeightPx.toDp() }
+                val pillShape = RoundedCornerShape(24.dp)
+                Box(
+                    modifier = Modifier
+                        .size(width = pillWidthDp, height = pillHeightDp)
+                        .graphicsLayer {
+                            translationX = animatedFraction * tabWidthPx
+                            scaleX = pillScaleX
+                            scaleY = pillScaleY
+                        }
+                        .clip(pillShape)
+                        .background(activePillFill)
+                        .border(BorderStroke(0.75.dp, activePillRim), pillShape)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val highlightedIdx = animatedFraction.roundToInt().coerceIn(0, tabs.size - 1)
+                tabs.forEachIndexed { idx, tab ->
+                    val selected = highlightedIdx == idx
+                    val contentColor by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else if (isDark) {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f)
+                        },
+                        label = "liquidTabColor"
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                onSelectTab(idx)
+                            }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = tab.icon(),
+                            contentDescription = strings.bottomTabLabel(tab),
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = strings.bottomTabLabel(tab),
+                            color = contentColor,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
     }
 }
