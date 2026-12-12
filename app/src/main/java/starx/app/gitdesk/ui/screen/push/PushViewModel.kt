@@ -379,10 +379,9 @@ class PushViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isGeneratingCommitMsg = true, errorMessage = null) }
-            aiAssistantClient.generateCommitMessage(
-                filePath = repoName,
-                oldContent = "",
-                newContent = summaryText
+            aiAssistantClient.generatePushCommitMessage(
+                repoName = repoName,
+                changesSummary = summaryText
             ).fold(
                 onSuccess = { generated ->
                     _uiState.update { it.copy(commitMessage = generated, isGeneratingCommitMsg = false) }

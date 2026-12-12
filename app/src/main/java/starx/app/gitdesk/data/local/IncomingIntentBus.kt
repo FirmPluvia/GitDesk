@@ -14,10 +14,15 @@ sealed interface GitHubDeepLinkTarget {
     data object Overview : GitHubDeepLinkTarget
     data class Issues(val number: Int? = null) : GitHubDeepLinkTarget
     data class PullRequests(val number: Int? = null) : GitHubDeepLinkTarget
-    data object Actions : GitHubDeepLinkTarget
+    data class Actions(val runId: Long? = null) : GitHubDeepLinkTarget
     data class Releases(val tag: String? = null) : GitHubDeepLinkTarget
     data class Commits(val ref: String? = null) : GitHubDeepLinkTarget
-    data class Code(val ref: String? = null, val path: String = "", val isFile: Boolean = false) : GitHubDeepLinkTarget
+    data class Code(
+        val ref: String? = null,
+        val path: String = "",
+        val isFile: Boolean = false,
+        val lineNumber: Int? = null
+    ) : GitHubDeepLinkTarget
 }
 
 sealed interface IncomingIntentAction {
@@ -28,6 +33,65 @@ sealed interface IncomingIntentAction {
     ) : IncomingIntentAction
     data class ImportSharedFile(val uri: Uri) : IncomingIntentAction
     data class SwitchBottomTab(val tab: BottomTabId) : IncomingIntentAction
+}
+
+internal fun parseGitHubLineFragment(fragment: String?): Int? {
+    if (fragment.isNullOrBlank()) return null
+    val match = Regex("""^L(\d+)(?:-L\d+)?$""", RegexOption.IGNORE_CASE).find(fragment.trim())
+    return match?.groupValues?.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 }
+}
+
+internal fun parseGitHubUrlParts(
+    host: String?,
+    pathSegments: List<String>,
+    fragment: String? = null
+): IncomingIntentAction.OpenGitHubRepo? {
+    val cleanHost = host?.lowercase() ?: return null
+    if (cleanHost != "github.com" && cleanHost != "www.github.com") return null
+    val segments = pathSegments.filter { it.isNotBlank() }
+    if (segments.size < 2) return null
+    val owner = segments[0]
+    val repo = segments[1].removeSuffix(".git")
+    val reserved = setOf(
+        "settings", "notifications", "explore", "login", "signup", "join",
+        "search", "marketplace", "sponsors", "issues", "pulls", "topics", "trending", "orgs"
+    )
+    if (owner.lowercase() in reserved) return null
+
+    val target = when (segments.getOrNull(2)?.lowercase()) {
+        "issues" -> GitHubDeepLinkTarget.Issues(segments.getOrNull(3)?.toIntOrNull())
+        "pull", "pulls" -> GitHubDeepLinkTarget.PullRequests(segments.getOrNull(3)?.toIntOrNull())
+        "actions" -> {
+            val runId = if (segments.getOrNull(3).equals("runs", ignoreCase = true)) {
+                segments.getOrNull(4)?.toLongOrNull()
+            } else null
+            GitHubDeepLinkTarget.Actions(runId)
+        }
+        "releases" -> {
+            val tag = if (segments.getOrNull(3).equals("tag", ignoreCase = true)) {
+                segments.getOrNull(4)
+            } else null
+            GitHubDeepLinkTarget.Releases(tag)
+        }
+        "commits", "commit" -> GitHubDeepLinkTarget.Commits(segments.getOrNull(3))
+        "blob" -> {
+            val ref = segments.getOrNull(3)
+            val path = if (segments.size > 4) segments.drop(4).joinToString("/") else ""
+            GitHubDeepLinkTarget.Code(
+                ref = ref,
+                path = path,
+                isFile = path.isNotEmpty(),
+                lineNumber = parseGitHubLineFragment(fragment)
+            )
+        }
+        "tree" -> {
+            val ref = segments.getOrNull(3)
+            val path = if (segments.size > 4) segments.drop(4).joinToString("/") else ""
+            GitHubDeepLinkTarget.Code(ref = ref, path = path, isFile = false)
+        }
+        else -> GitHubDeepLinkTarget.Overview
+    }
+    return IncomingIntentAction.OpenGitHubRepo(owner, repo, target)
 }
 
 @Singleton
@@ -84,41 +148,10 @@ class IncomingIntentBus @Inject constructor() {
     }
 
     private fun parseGitHubRepoUrl(uri: Uri): IncomingIntentAction.OpenGitHubRepo? {
-        val host = uri.host?.lowercase() ?: return null
-        if (host != "github.com" && host != "www.github.com") return null
-        val segments = uri.pathSegments.filter { it.isNotBlank() }
-        if (segments.size < 2) return null
-        val owner = segments[0]
-        val repo = segments[1].removeSuffix(".git")
-        val reserved = setOf(
-            "settings", "notifications", "explore", "login", "signup", "join",
-            "search", "marketplace", "sponsors", "issues", "pulls", "topics", "trending", "orgs"
+        return parseGitHubUrlParts(
+            host = uri.host,
+            pathSegments = uri.pathSegments.orEmpty(),
+            fragment = uri.fragment
         )
-        if (owner.lowercase() in reserved) return null
-
-        val target = when (segments.getOrNull(2)?.lowercase()) {
-            "issues" -> GitHubDeepLinkTarget.Issues(segments.getOrNull(3)?.toIntOrNull())
-            "pull", "pulls" -> GitHubDeepLinkTarget.PullRequests(segments.getOrNull(3)?.toIntOrNull())
-            "actions" -> GitHubDeepLinkTarget.Actions
-            "releases" -> {
-                val tag = if (segments.getOrNull(3).equals("tag", ignoreCase = true)) {
-                    segments.getOrNull(4)
-                } else null
-                GitHubDeepLinkTarget.Releases(tag)
-            }
-            "commits", "commit" -> GitHubDeepLinkTarget.Commits(segments.getOrNull(3))
-            "blob" -> {
-                val ref = segments.getOrNull(3)
-                val path = if (segments.size > 4) segments.drop(4).joinToString("/") else ""
-                GitHubDeepLinkTarget.Code(ref = ref, path = path, isFile = path.isNotEmpty())
-            }
-            "tree" -> {
-                val ref = segments.getOrNull(3)
-                val path = if (segments.size > 4) segments.drop(4).joinToString("/") else ""
-                GitHubDeepLinkTarget.Code(ref = ref, path = path, isFile = false)
-            }
-            else -> GitHubDeepLinkTarget.Overview
-        }
-        return IncomingIntentAction.OpenGitHubRepo(owner, repo, target)
     }
 }

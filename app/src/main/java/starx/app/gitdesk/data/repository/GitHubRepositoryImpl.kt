@@ -393,6 +393,21 @@ class GitHubRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun listCommitCheckRuns(owner: String, repo: String, ref: String): Result<List<PrCheckRun>> =
+        runCatching {
+            val resp = apiService.listCommitCheckRuns(owner, repo, ref)
+            if (!resp.isSuccessful) error("HTTP ${resp.code()}")
+            resp.body()?.checkRuns.orEmpty().map { dto ->
+                PrCheckRun(
+                    id = dto.id,
+                    name = dto.name,
+                    status = dto.status,
+                    conclusion = dto.conclusion,
+                    htmlUrl = dto.htmlUrl
+                )
+            }
+        }
+
     override suspend fun listPullRequestReviewComments(
         owner: String,
         repo: String,

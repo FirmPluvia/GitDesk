@@ -159,8 +159,15 @@ fun CodeBrowserSheet(
     var fileMoreMenuExpanded by remember { mutableStateOf(false) }
     var isMarkdownPreview by remember(state.openFile?.path) { mutableStateOf(state.preferMarkdownPreview) }
     var showGoToLineDialog by remember { mutableStateOf(false) }
-    var highlightedLine by remember(state.openFile?.path) { mutableStateOf<Int?>(null) }
+    var highlightedLine by remember(state.openFile?.path, state.initialLine) { mutableStateOf(state.initialLine) }
     val codeListState = rememberLazyListState()
+    LaunchedEffect(state.openFile?.path, state.initialLine) {
+        val targetLine = state.initialLine
+        if (targetLine != null && targetLine > 0 && state.openFile != null) {
+            highlightedLine = targetLine
+            codeListState.animateScrollToItem((targetLine - 1).coerceAtLeast(0))
+        }
+    }
     val codeScope = rememberCoroutineScope()
     var showCommitDialog by remember { mutableStateOf(false) }
     var showNewFileDialog by remember { mutableStateOf(false) }

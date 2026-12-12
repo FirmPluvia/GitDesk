@@ -69,6 +69,7 @@ interface GitHubRepository {
     suspend fun listPullRequests(owner: String, repo: String, state: String, page: Int = 1): Result<List<RepoPullRequest>>
     suspend fun getPullRequestDetail(owner: String, repo: String, pullNumber: Int): Result<RepoPullRequest>
     suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>>
+    suspend fun listCommitCheckRuns(owner: String, repo: String, ref: String): Result<List<PrCheckRun>>
     suspend fun listPullRequestReviewComments(owner: String, repo: String, pullNumber: Int): Result<List<PrReviewInlineComment>>
     suspend fun createPullRequestReviewComment(owner: String, repo: String, pullNumber: Int, path: String, line: Int, body: String): Result<PrReviewInlineComment>
     suspend fun getRepoLanguages(owner: String, repo: String): Result<List<RepoLanguageStat>>

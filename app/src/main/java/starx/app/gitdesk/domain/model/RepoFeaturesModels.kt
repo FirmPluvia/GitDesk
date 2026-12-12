@@ -28,6 +28,7 @@ data class RepoPullRequest(
     val state: String,
     val authorLogin: String,
     val headBranch: String,
+    val headSha: String = "",
     val baseBranch: String,
     val isMerged: Boolean,
     val isDraft: Boolean = false,
@@ -145,4 +146,12 @@ data class RepoLanguageStat(
 data class RepoWeeklyCommitStat(
     val weekEpochSec: Long,
     val total: Int
+)
+
+data class PrCheckRun(
+    val id: Long,
+    val name: String,
+    val status: String,
+    val conclusion: String?,
+    val htmlUrl: String = ""
 )

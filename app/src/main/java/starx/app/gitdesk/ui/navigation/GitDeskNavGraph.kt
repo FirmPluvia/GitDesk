@@ -461,11 +461,11 @@ fun GitDeskRoot(
         deepLinkDetailVm.openRepo(repo)
         when (val target = deepLinkTarget) {
             GitHubDeepLinkTarget.Overview -> Unit
-            is GitHubDeepLinkTarget.Issues -> deepLinkDetailVm.selectTab(RepoTabId.ISSUES)
-            is GitHubDeepLinkTarget.PullRequests -> deepLinkDetailVm.selectTab(RepoTabId.PULL_REQUESTS)
-            GitHubDeepLinkTarget.Actions -> deepLinkDetailVm.selectTab(RepoTabId.ACTIONS)
-            is GitHubDeepLinkTarget.Releases -> deepLinkDetailVm.selectTab(RepoTabId.RELEASES)
-            is GitHubDeepLinkTarget.Commits -> deepLinkDetailVm.selectTab(RepoTabId.COMMITS)
+            is GitHubDeepLinkTarget.Issues,
+            is GitHubDeepLinkTarget.PullRequests,
+            is GitHubDeepLinkTarget.Actions,
+            is GitHubDeepLinkTarget.Releases,
+            is GitHubDeepLinkTarget.Commits -> deepLinkDetailVm.openDeepLinkTarget(target)
             is GitHubDeepLinkTarget.Code -> {
                 val targetBranch = target.ref?.takeIf { it.isNotBlank() } ?: repo.defaultBranch
                 deepLinkCodeVm.openRepository(
@@ -474,7 +474,8 @@ fun GitDeskRoot(
                     branch = targetBranch,
                     branches = emptyList(),
                     initialPath = target.path,
-                    openAsFile = target.isFile
+                    openAsFile = target.isFile,
+                    initialLine = target.lineNumber
                 )
                 deepLinkOverlays.push(DeepLinkOverlay.CODE)
             }

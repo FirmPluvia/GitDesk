@@ -53,7 +53,8 @@ data class CodeBrowserUiState(
     val isDownloadingFile: Boolean = false,
     val downloadProgress: Float? = null,
     val completedDownload: SavedDownloadFile? = null,
-    val recentFiles: List<String> = emptyList()
+    val recentFiles: List<String> = emptyList(),
+    val initialLine: Int? = null
 ) {
     val hasUnsavedChanges: Boolean
         get() = openFile != null && isEditMode && editedContent != (openFile.textContent ?: "")
@@ -98,7 +99,8 @@ class CodeBrowserViewModel @Inject constructor(
         branch: String,
         branches: List<RepoBranch>,
         initialPath: String = "",
-        openAsFile: Boolean = false
+        openAsFile: Boolean = false,
+        initialLine: Int? = null
     ) {
         val dirPath = if (openAsFile) initialPath.substringBeforeLast('/', "") else initialPath
         val isMdTarget = openAsFile && (
@@ -111,7 +113,8 @@ class CodeBrowserViewModel @Inject constructor(
             branch = branch,
             branches = branches,
             currentPath = dirPath,
-            preferMarkdownPreview = isMdTarget
+            preferMarkdownPreview = isMdTarget,
+            initialLine = initialLine
         )
         loadDirectory(dirPath)
         if (openAsFile && initialPath.isNotBlank()) {

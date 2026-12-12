@@ -47,6 +47,7 @@ import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Commit
@@ -537,6 +538,7 @@ internal fun WorkflowRunDetailSheet(
     errorMessage: String?,
     onDownloadArtifact: (starx.app.gitdesk.domain.model.RepoWorkflowArtifact) -> Unit,
     onOpenFullLog: (starx.app.gitdesk.domain.model.RepoWorkflowJob) -> Unit,
+    onAiDiagnoseJob: ((starx.app.gitdesk.domain.model.RepoWorkflowJob) -> Unit)? = null,
     onRerun: () -> Unit,
     onCancel: () -> Unit,
     onDismiss: () -> Unit
@@ -626,8 +628,27 @@ internal fun WorkflowRunDetailSheet(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(job.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                TextButton(onClick = { onOpenFullLog(job) }) {
-                                    Text(LocalStrings.current["actions.full_log"], style = MaterialTheme.typography.labelMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val jobFailed = job.status == "completed" && job.conclusion != "success" && job.conclusion != "skipped"
+                                    if (jobFailed && onAiDiagnoseJob != null) {
+                                        TextButton(onClick = { onAiDiagnoseJob(job) }) {
+                                            Icon(
+                                                Icons.Default.AutoAwesome,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(14.dp),
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                _i18n.t("AI 诊断", "AI Fix"),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                    TextButton(onClick = { onOpenFullLog(job) }) {
+                                        Text(LocalStrings.current["actions.full_log"], style = MaterialTheme.typography.labelMedium)
+                                    }
                                 }
                             }
                             job.steps.forEach { step ->

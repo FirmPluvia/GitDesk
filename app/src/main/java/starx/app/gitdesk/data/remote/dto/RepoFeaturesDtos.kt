@@ -264,3 +264,18 @@ data class WorkflowArtifactDto(
     val expired: Boolean = false,
     @SerialName("created_at") val createdAt: String = ""
 )
+
+@Serializable
+data class CheckRunsResponseDto(
+    @SerialName("total_count") val totalCount: Int = 0,
+    @SerialName("check_runs") val checkRuns: List<CheckRunItemDto> = emptyList()
+)
+
+@Serializable
+data class CheckRunItemDto(
+    val id: Long,
+    val name: String = "",
+    val status: String = "queued",
+    val conclusion: String? = null,
+    @SerialName("html_url") val htmlUrl: String = ""
+)

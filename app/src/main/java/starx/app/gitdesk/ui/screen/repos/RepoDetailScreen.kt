@@ -133,6 +133,7 @@ import starx.app.gitdesk.data.local.DraftStorage
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.ReleaseApkBehavior
 import starx.app.gitdesk.domain.model.OverviewItemId
+import starx.app.gitdesk.domain.model.PrCheckRun
 import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
@@ -186,6 +187,13 @@ fun RepoDetailScreen(
     var showReleaseWizard by remember { mutableStateOf(false) }
     var showAskRepoSheet by remember { mutableStateOf(false) }
     var showInsightsSheet by remember { mutableStateOf(false) }
+    var pendingAiPrReviewBody by remember { mutableStateOf<String?>(null) }
+    var isAiPrReviewTask by remember { mutableStateOf(false) }
+    val markdownReferenceItems = remember(state.issues, state.pullRequests) {
+        (state.issues.map { it.number to it.title } + state.pullRequests.map { it.number to it.title })
+            .distinctBy { it.first }
+            .sortedByDescending { it.first }
+    }
     var editingRelease by remember { mutableStateOf<RepoRelease?>(null) }
     var showBranchTagManager by remember { mutableStateOf(false) }
     var showCompareSheet by remember { mutableStateOf(false) }
@@ -1060,6 +1068,13 @@ fun RepoDetailScreen(
             isLoading = state.isLoadingCommitDetail,
             onCreateBranchFromCommit = viewModel::createBranch,
             onCreateTagFromCommit = viewModel::createTag,
+            onAiReviewCommit = { commit ->
+                isAiPrReviewTask = false
+                val summary = commit.files.joinToString("\n\n") { f ->
+                    "File: ${f.filename} (+${f.additions}/-${f.deletions})\n${f.patch.orEmpty().take(1500)}"
+                }
+                aiTaskViewModel.reviewCommitDiff(commit.sha.take(7) + " " + commit.message.lines().firstOrNull().orEmpty(), summary)
+            },
             onDismiss = viewModel::dismissCommitDetail
         )
     }
@@ -1093,8 +1108,12 @@ fun RepoDetailScreen(
             onLinkClick = handleGitHubLink,
             currentUserLogin = state.currentUserLogin,
             files = state.prFiles,
+            checkRuns = state.prCheckRuns,
             comments = state.prComments,
             inlineComments = state.prInlineComments,
+            referenceItems = markdownReferenceItems,
+            pendingReviewBody = pendingAiPrReviewBody,
+            onConsumePendingReviewBody = { pendingAiPrReviewBody = null },
             onAddInlineComment = viewModel::addPrInlineReviewComment,
             availableLabels = state.repoLabels,
             onLoadLabels = viewModel::loadRepoLabels,
@@ -1109,6 +1128,7 @@ fun RepoDetailScreen(
             onTogglePrState = { viewModel.togglePrState(pr) },
             onMerge = { method -> viewModel.mergePr(pr, method) },
             onAiSummarizePr = { targetPr, files ->
+                isAiPrReviewTask = true
                 val summary = files.joinToString("\n\n") { f ->
                     "File: ${f.filename} (+${f.additions}/-${f.deletions})\n${f.patch.orEmpty().take(1500)}"
                 }
@@ -1129,6 +1149,12 @@ fun RepoDetailScreen(
             errorMessage = state.errorMessage,
             onDownloadArtifact = viewModel::downloadArtifact,
             onOpenFullLog = viewModel::openJobFullLog,
+            onAiDiagnoseJob = { job ->
+                viewModel.diagnoseJobLogWithAi(job) { title, fullLog ->
+                    isAiPrReviewTask = false
+                    aiTaskViewModel.diagnoseActionsLog(title, fullLog)
+                }
+            },
             onRerun = { viewModel.rerunWorkflow(run.id) },
             onCancel = { viewModel.cancelWorkflow(run.id) },
             onDismiss = viewModel::dismissRunDetail
@@ -1303,9 +1329,18 @@ fun RepoDetailScreen(
 
     AiResultSheet(
         state = aiState,
-        onDismiss = aiTaskViewModel::dismiss,
+        onDismiss = {
+            isAiPrReviewTask = false
+            aiTaskViewModel.dismiss()
+        },
         onStop = aiTaskViewModel::stopStreaming,
-        onRegenerate = aiTaskViewModel::regenerate
+        onRegenerate = aiTaskViewModel::regenerate,
+        primaryActionLabel = if (isAiPrReviewTask && state.selectedPr != null) _i18n.t("填入审核意见", "Use in Review") else null,
+        onPrimaryAction = if (isAiPrReviewTask && state.selectedPr != null) { md ->
+            pendingAiPrReviewBody = md
+            isAiPrReviewTask = false
+            aiTaskViewModel.dismiss()
+        } else null
     )
 
     if (showReleaseWizard) {
@@ -1408,6 +1443,7 @@ private fun CommitDetailSheet(
     isLoading: Boolean,
     onCreateBranchFromCommit: (branchName: String, sha: String) -> Unit,
     onCreateTagFromCommit: (tagName: String, sha: String) -> Unit,
+    onAiReviewCommit: ((RepoCommitDetail) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val _i18n = LocalStrings.current
@@ -1452,6 +1488,13 @@ private fun CommitDetailSheet(
                         onClick = { showTagDialog = true },
                         label = { Text(_i18n.t("从此提交打 Tag"), style = MaterialTheme.typography.labelSmall) }
                     )
+                    if (onAiReviewCommit != null && detail.files.isNotEmpty()) {
+                        AssistChip(
+                            onClick = { onAiReviewCommit(detail) },
+                            leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                            label = { Text(_i18n.t("AI 审查", "AI Review"), style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
                 }
                 Text(
                     text = _i18n.t("变更 ${detail.files.size} 个文件：+${detail.additions} / -${detail.deletions}", "${detail.files.size} changed files: +${detail.additions} / -${detail.deletions}"),
@@ -1528,10 +1571,15 @@ private val hunkHeaderRegex = Regex("""^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@""")
 private fun ChangedFileDiffCard(
     file: RepoChangedFile,
     inlineComments: List<PrReviewInlineComment> = emptyList(),
+    isViewed: Boolean = false,
+    onToggleViewed: (() -> Unit)? = null,
     onClickDiffLine: ((path: String, line: Int, codeLine: String) -> Unit)? = null
 ) {
     val _i18n = LocalStrings.current
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(file.filename) { mutableStateOf(false) }
+    LaunchedEffect(isViewed) {
+        if (isViewed) expanded = false
+    }
     val cardShape = RoundedCornerShape(14.dp)
     val bgColor = if (file.patch != null) {
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
@@ -1562,15 +1610,29 @@ private fun ChangedFileDiffCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = buildString {
-                        append("${file.status} +${file.additions}/-${file.deletions}")
-                        if (inlineComments.isNotEmpty()) append(_i18n.t(" • ${inlineComments.size}评", " • ${inlineComments.size}c"))
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = buildString {
+                            append("${file.status} +${file.additions}/-${file.deletions}")
+                            if (inlineComments.isNotEmpty()) append(_i18n.t(" • ${inlineComments.size}评", " • ${inlineComments.size}c"))
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (onToggleViewed != null) {
+                        FilterChip(
+                            selected = isViewed,
+                            onClick = onToggleViewed,
+                            label = {
+                                Text(
+                                    if (isViewed) _i18n.t("已阅", "Viewed") else _i18n.t("标记已阅", "View"),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                    }
+                }
             }
             if (expanded && !file.patch.isNullOrBlank()) {
                 var changesOnly by remember(file.filename) { mutableStateOf(false) }
@@ -2098,8 +2160,12 @@ private fun PullRequestDetailSheet(
     onLinkClick: ((String) -> Boolean)? = null,
     currentUserLogin: String,
     files: List<RepoChangedFile>,
+    checkRuns: List<PrCheckRun> = emptyList(),
     comments: List<starx.app.gitdesk.domain.model.RepoComment>,
     inlineComments: List<PrReviewInlineComment> = emptyList(),
+    referenceItems: List<Pair<Int, String>> = emptyList(),
+    pendingReviewBody: String? = null,
+    onConsumePendingReviewBody: () -> Unit = {},
     onAddInlineComment: (path: String, line: Int, body: String) -> Unit = { _, _, _ -> },
     availableLabels: List<String>,
     onLoadLabels: () -> Unit,
@@ -2118,8 +2184,21 @@ private fun PullRequestDetailSheet(
     var replyText by remember { mutableStateOf("") }
     var mergeMethod by remember { mutableStateOf("merge") }
     var showReviewDialog by remember { mutableStateOf(false) }
+    var reviewEvent by remember(pr.id) { mutableStateOf("APPROVE") }
+    var reviewBody by remember(pr.id) { mutableStateOf("") }
     var showMetaDialog by remember { mutableStateOf(false) }
     var inlineCommentTarget by remember { mutableStateOf<Triple<String, Int, String>?>(null) }
+    var viewedFiles by remember(pr.id) { mutableStateOf(emptySet<String>()) }
+    var checksExpanded by remember(pr.id) { mutableStateOf(false) }
+
+    LaunchedEffect(pendingReviewBody) {
+        if (!pendingReviewBody.isNullOrBlank()) {
+            reviewBody = pendingReviewBody
+            reviewEvent = "COMMENT"
+            showReviewDialog = true
+            onConsumePendingReviewBody()
+        }
+    }
 
     AppModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -2139,6 +2218,70 @@ private fun PullRequestDetailSheet(
             Text("#${pr.number} ${pr.title}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(_i18n.t("${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} 文件)", "${pr.headBranch} → ${pr.baseBranch} • +${pr.additions} / -${pr.deletions} (${pr.changedFiles} files)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             if (pr.body.isNotBlank()) MarkdownText(markdown = pr.body, repoWebBaseUrl = repoWebBaseUrl, onLinkClick = onLinkClick, modifier = Modifier.fillMaxWidth())
+
+            if (checkRuns.isNotEmpty()) {
+                val passed = checkRuns.count { it.status == "completed" && (it.conclusion == "success" || it.conclusion == "neutral" || it.conclusion == "skipped") }
+                val failed = checkRuns.count { it.status == "completed" && it.conclusion != "success" && it.conclusion != "neutral" && it.conclusion != "skipped" }
+                val pending = checkRuns.size - passed - failed
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { checksExpanded = !checksExpanded },
+                    colors = CardDefaults.cardColors(
+                        containerColor = when {
+                            failed > 0 -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                            pending > 0 -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                            else -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        }
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = _i18n.t(
+                                    "CI 检查汇总：通过 $passed • 失败 $failed • 进行中 $pending",
+                                    "CI Checks: $passed passed • $failed failed • $pending pending"
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (checksExpanded) _i18n.t("收起", "Hide") else _i18n.t("详情", "Details"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (checksExpanded) {
+                            checkRuns.forEach { chk ->
+                                val chkFail = chk.status == "completed" && chk.conclusion != "success" && chk.conclusion != "neutral" && chk.conclusion != "skipped"
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = chk.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = chk.conclusion ?: chk.status,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (chkFail) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             if (pr.state == "open" && !pr.isMerged) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2183,7 +2326,16 @@ private fun PullRequestDetailSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(_i18n.t("变更文件 (${files.size})", "Changed Files (${files.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Column {
+                        Text(_i18n.t("变更文件 (${files.size})", "Changed Files (${files.size})"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        if (viewedFiles.isNotEmpty()) {
+                            Text(
+                                text = _i18n.t("已阅 ${viewedFiles.size}/${files.size}", "Viewed ${viewedFiles.size}/${files.size}"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
                     TextButton(
                         onClick = { onAiSummarizePr(pr, files) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -2195,9 +2347,14 @@ private fun PullRequestDetailSheet(
                 }
                 files.forEach { file ->
                     val fileInlineComments = inlineComments.filter { it.path == file.filename }
+                    val isFileViewed = file.filename in viewedFiles
                     ChangedFileDiffCard(
                         file = file,
                         inlineComments = fileInlineComments,
+                        isViewed = isFileViewed,
+                        onToggleViewed = {
+                            viewedFiles = if (isFileViewed) viewedFiles - file.filename else viewedFiles + file.filename
+                        },
                         onClickDiffLine = { path, line, codeLine ->
                             inlineCommentTarget = Triple(path, line, codeLine)
                         }
@@ -2305,13 +2462,14 @@ private fun PullRequestDetailSheet(
     }
 
     if (showReviewDialog) {
-        var reviewEvent by remember { mutableStateOf("APPROVE") }
-        var reviewBody by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showReviewDialog = false },
             title = { Text(_i18n.t("PR #${pr.number} 代码审查 (Review)", "PR #${pr.number} Review")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("APPROVE" to _i18n.t("批准"), "REQUEST_CHANGES" to _i18n.t("请求修改"), "COMMENT" to _i18n.t("仅评论")).forEach { (ev, label) ->
                             FilterChip(
@@ -2321,12 +2479,13 @@ private fun PullRequestDetailSheet(
                             )
                         }
                     }
-                    OutlinedTextField(
+                    MarkdownEditorField(
                         value = reviewBody,
                         onValueChange = { reviewBody = it },
-                        label = { Text(_i18n.t("审查意见（请求修改/仅评论时必填）")) },
+                        label = _i18n.t("审查意见（请求修改/仅评论时必填）", "Review comment (required for changes/comment)"),
                         minLines = 3,
-                        modifier = Modifier.fillMaxWidth()
+                        maxLines = 7,
+                        referenceItems = referenceItems
                     )
                 }
             },
@@ -2335,6 +2494,7 @@ private fun PullRequestDetailSheet(
                     onClick = {
                         showReviewDialog = false
                         onSubmitReview(reviewEvent, reviewBody)
+                        reviewBody = ""
                     },
                     enabled = reviewEvent == "APPROVE" || reviewBody.isNotBlank()
                 ) { Text(_i18n.t("提交审查")) }

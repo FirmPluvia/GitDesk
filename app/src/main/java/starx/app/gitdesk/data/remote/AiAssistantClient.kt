@@ -98,6 +98,15 @@ class AiAssistantClient @Inject constructor(
         }
     }
 
+    suspend fun generatePushCommitMessage(repoName: String, changesSummary: String): Result<String> {
+        val clipped = changesSummary.take(6_000)
+        val systemPrompt = "你是 Git 提交规范专家。请根据本次推送的文件变更清单，生成 1 条简洁精准的 Conventional Commit 提交信息（如 feat(ui): ... / fix(api): ... / refactor: ... / docs: ... / chore: ...），不超过 72 个字符，只输出这一行提交标题，不要任何解释、Markdown 或引号。"
+        val userPrompt = "仓库：$repoName\n\n本次变更文件清单：\n$clipped"
+        return chatCompletion(storage.config.value, systemPrompt, userPrompt, maxTokens = 90).map { raw ->
+            raw.lines().firstOrNull { it.isNotBlank() }?.trim()?.trim('"', '\'', '`') ?: raw.trim()
+        }
+    }
+
     suspend fun summarizePrDiff(
         prTitle: String,
         filesSummary: String,

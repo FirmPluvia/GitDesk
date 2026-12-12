@@ -6,12 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.DownloadProxyHelper
 import starx.app.gitdesk.data.local.SavedDownloadFile
+import starx.app.gitdesk.data.local.GitHubDeepLinkTarget
 import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.model.ExploreUserItem
 import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.RepoContributor
 import starx.app.gitdesk.domain.model.ReleaseApkBehavior
+import starx.app.gitdesk.domain.model.PrCheckRun
 import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoChangedFile
@@ -210,6 +212,8 @@ data class RepoDetailUiState(
     val prComments: List<RepoComment> = emptyList(),
     val prFiles: List<RepoChangedFile> = emptyList(),
     val prInlineComments: List<PrReviewInlineComment> = emptyList(),
+    val prCheckRuns: List<PrCheckRun> = emptyList(),
+    val deepLinkReleaseTag: String? = null,
     // Actions
     val workflows: List<RepoWorkflow> = emptyList(),
     val workflowRuns: List<RepoWorkflowRun> = emptyList(),
@@ -536,13 +540,25 @@ class RepoDetailViewModel @Inject constructor(
 
     fun openPrDetail(pr: RepoPullRequest) {
         val repo = _uiState.value.repo ?: return
-        _uiState.update { it.copy(selectedPr = pr, prComments = emptyList(), prFiles = emptyList(), prInlineComments = emptyList()) }
+        _uiState.update { it.copy(selectedPr = pr, prComments = emptyList(), prFiles = emptyList(), prInlineComments = emptyList(), prCheckRuns = emptyList()) }
         viewModelScope.launch {
             val detail = gitHubRepository.getPullRequestDetail(repo.ownerLogin, repo.name, pr.number).getOrDefault(pr)
             val comments = gitHubRepository.listIssueComments(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
             val files = gitHubRepository.listPullRequestFiles(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
             val inlineComments = gitHubRepository.listPullRequestReviewComments(repo.ownerLogin, repo.name, pr.number).getOrDefault(emptyList())
-            _uiState.update { it.copy(selectedPr = detail, prComments = comments, prFiles = files, prInlineComments = inlineComments) }
+            val checkRef = detail.headSha.ifBlank { detail.headBranch }
+            val checkRuns = if (checkRef.isNotBlank()) {
+                gitHubRepository.listCommitCheckRuns(repo.ownerLogin, repo.name, checkRef).getOrDefault(emptyList())
+            } else emptyList()
+            _uiState.update {
+                it.copy(
+                    selectedPr = detail,
+                    prComments = comments,
+                    prFiles = files,
+                    prInlineComments = inlineComments,
+                    prCheckRuns = checkRuns
+                )
+            }
         }
     }
 
@@ -575,7 +591,7 @@ class RepoDetailViewModel @Inject constructor(
     }
 
     fun dismissPrDetail() {
-        _uiState.update { it.copy(selectedPr = null, prComments = emptyList(), prFiles = emptyList(), prInlineComments = emptyList()) }
+        _uiState.update { it.copy(selectedPr = null, prComments = emptyList(), prFiles = emptyList(), prInlineComments = emptyList(), prCheckRuns = emptyList()) }
     }
 
     fun addPrComment(body: String) {
@@ -1513,6 +1529,90 @@ class RepoDetailViewModel @Inject constructor(
 
     fun closeJobFullLog() {
         _uiState.update { it.copy(viewingJobLogTitle = null, viewingJobFullLog = null, isLoadingJobFullLog = false) }
+    }
+
+    fun diagnoseJobLogWithAi(job: RepoWorkflowJob, onLogReady: (title: String, fullLog: String) -> Unit) {
+        val repo = _uiState.value.repo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(actionMessage = I18nCatalog.t("正在获取日志供 AI 诊断…", "Fetching log for AI diagnosis…")) }
+            gitHubRepository.getWorkflowJobFullLog(repo.ownerLogin, repo.name, job.id).fold(
+                onSuccess = { text ->
+                    _uiState.update { it.copy(actionMessage = null) }
+                    onLogReady(job.name, text)
+                },
+                onFailure = { e ->
+                    _uiState.update {
+                        it.copy(
+                            actionMessage = null,
+                            errorMessage = I18nCatalog.t("读取日志失败: ${e.message ?: "未知错误"}", "Failed to read log: ${e.message ?: "Unknown error"}")
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun openDeepLinkTarget(target: GitHubDeepLinkTarget) {
+        val repo = _uiState.value.repo ?: return
+        when (target) {
+            GitHubDeepLinkTarget.Overview -> selectTab(RepoTabId.OVERVIEW)
+            is GitHubDeepLinkTarget.Issues -> {
+                selectTab(RepoTabId.ISSUES)
+                val issueNum = target.number ?: return
+                viewModelScope.launch {
+                    val found = _uiState.value.issues.firstOrNull { it.number == issueNum }
+                        ?: gitHubRepository.listIssues(repo.ownerLogin, repo.name, "all", page = 1)
+                            .getOrDefault(emptyList())
+                            .firstOrNull { it.number == issueNum }
+                    if (found != null) {
+                        openIssueDetail(found)
+                    } else {
+                        openIssueDetail(
+                            RepoIssue(
+                                id = issueNum.toLong(),
+                                number = issueNum,
+                                title = "#$issueNum",
+                                body = "",
+                                state = "open",
+                                authorLogin = "",
+                                commentsCount = 0,
+                                labels = emptyList(),
+                                createdAt = ""
+                            )
+                        )
+                    }
+                }
+            }
+            is GitHubDeepLinkTarget.PullRequests -> {
+                selectTab(RepoTabId.PULL_REQUESTS)
+                val prNum = target.number ?: return
+                viewModelScope.launch {
+                    val detail = gitHubRepository.getPullRequestDetail(repo.ownerLogin, repo.name, prNum).getOrNull()
+                    if (detail != null) {
+                        openPrDetail(detail)
+                    }
+                }
+            }
+            is GitHubDeepLinkTarget.Actions -> {
+                selectTab(RepoTabId.ACTIONS)
+                val runId = target.runId ?: return
+                viewModelScope.launch {
+                    val runs = _uiState.value.workflowRuns.ifEmpty {
+                        gitHubRepository.listWorkflowRuns(repo.ownerLogin, repo.name, page = 1).getOrDefault(emptyList())
+                    }
+                    val found = runs.firstOrNull { it.id == runId }
+                    if (found != null) {
+                        openRunDetail(found)
+                    }
+                }
+            }
+            is GitHubDeepLinkTarget.Releases -> {
+                _uiState.update { it.copy(deepLinkReleaseTag = target.tag) }
+                selectTab(RepoTabId.RELEASES)
+            }
+            is GitHubDeepLinkTarget.Commits -> selectTab(RepoTabId.COMMITS)
+            is GitHubDeepLinkTarget.Code -> Unit
+        }
     }
 
     fun downloadSourceZip() {

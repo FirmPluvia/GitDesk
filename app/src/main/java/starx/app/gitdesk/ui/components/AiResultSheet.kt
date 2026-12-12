@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -109,6 +110,18 @@ class AiTaskViewModel @Inject constructor(
         }
         runAiStreamTask(title = title, cacheKey = null, bypassCache = true) { onDelta ->
             aiClient.summarizePrDiff(prTitle, filesSummary, onDelta = onDelta)
+        }
+    }
+
+    fun reviewCommitDiff(commitTitle: String, filesSummary: String) {
+        val title = I18nCatalog.t("AI 提交审查 · $commitTitle", "AI Commit Review · $commitTitle")
+        lastReplayAction = {
+            runAiStreamTask(title = title, cacheKey = null, bypassCache = true) { onDelta ->
+                aiClient.summarizePrDiff("Commit: $commitTitle", filesSummary, onDelta = onDelta)
+            }
+        }
+        runAiStreamTask(title = title, cacheKey = null, bypassCache = true) { onDelta ->
+            aiClient.summarizePrDiff("Commit: $commitTitle", filesSummary, onDelta = onDelta)
         }
     }
 
@@ -249,7 +262,9 @@ fun AiResultSheet(
     state: AiTaskUiState,
     onDismiss: () -> Unit,
     onStop: (() -> Unit)? = null,
-    onRegenerate: (() -> Unit)? = null
+    onRegenerate: (() -> Unit)? = null,
+    primaryActionLabel: String? = null,
+    onPrimaryAction: ((String) -> Unit)? = null
 ) {
     val _i18n = LocalStrings.current
     if (!state.visible) return
@@ -297,6 +312,19 @@ fun AiResultSheet(
                     }
                 }
             )
+
+            if (!state.isLoading && !state.isStreaming && state.resultMarkdown.isNotBlank() && primaryActionLabel != null && onPrimaryAction != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    FilledTonalButton(onClick = { onPrimaryAction(state.resultMarkdown) }) {
+                        Text(primaryActionLabel)
+                    }
+                }
+            }
 
             if (state.isStreaming && !state.isLoading) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

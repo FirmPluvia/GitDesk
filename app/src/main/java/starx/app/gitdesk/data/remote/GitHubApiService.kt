@@ -290,6 +290,14 @@ interface GitHubApiService {
         @Path("job_id") jobId: Long
     ): Response<ResponseBody>
 
+    @GET("repos/{owner}/{repo}/commits/{ref}/check-runs")
+    suspend fun listCommitCheckRuns(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Path("ref") ref: String,
+        @Query("per_page") perPage: Int = 50
+    ): Response<CheckRunsResponseDto>
+
     @GET("repos/{owner}/{repo}/check-runs/{check_run_id}/annotations")
     suspend fun getCheckRunAnnotations(
         @Path("owner") owner: String,
