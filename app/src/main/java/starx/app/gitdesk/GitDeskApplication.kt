@@ -2,6 +2,7 @@ package starx.app.gitdesk
 
 import android.app.Application
 import dagger.hilt.android.HiltAndroidApp
+import starx.app.gitdesk.data.local.DownloadHistoryStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.service.BackgroundMonitorScheduler
 import javax.inject.Inject

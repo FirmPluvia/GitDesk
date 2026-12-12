@@ -154,6 +154,11 @@ object DownloadFileWriter {
             mimeType
         }
         val customTreeUriStr = config.downloadDirUri.trim()
+        var writtenBytes = 0L
+        val trackedProgress: (Long, Long) -> Unit = { read, total ->
+            writtenBytes = read
+            onProgress(read, total)
+        }
 
         // 1. Try user-selected SAF directory first if configured
         if (customTreeUriStr.isNotBlank()) {
@@ -166,15 +171,17 @@ object DownloadFileWriter {
             if (customDoc != null) {
                 try {
                     context.contentResolver.openOutputStream(customDoc.uri)?.use { out ->
-                        inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, onProgress) }
+                        inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, trackedProgress) }
                     } ?: throw IllegalStateException("无法写入自定义目录文件")
                     val dirLabel = config.downloadDirDisplayName.ifBlank { "自定义目录" }
-                    return SavedDownloadFile(
+                    val saved = SavedDownloadFile(
                         displayPath = "$dirLabel/$safeName",
                         fileName = safeName,
                         mimeType = resolvedMime,
                         uriString = customDoc.uri.toString()
                     )
+                    DownloadHistoryBridge.notifySaved(saved, writtenBytes)
+                    return saved
                 } catch (e: Exception) {
                     runCatching { customDoc.delete() }
                     throw e
@@ -195,7 +202,7 @@ object DownloadFileWriter {
                 ?: throw IllegalStateException("无法创建系统下载文件")
             try {
                 resolver.openOutputStream(uri)?.use { out ->
-                    inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, onProgress) }
+                    inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, trackedProgress) }
                 } ?: throw IllegalStateException("无法写入下载文件")
                 values.clear()
                 values.put(MediaStore.Downloads.IS_PENDING, 0)
@@ -209,7 +216,7 @@ object DownloadFileWriter {
                 fileName = safeName,
                 mimeType = resolvedMime,
                 uriString = uri.toString()
-            )
+            ).also { DownloadHistoryBridge.notifySaved(it, writtenBytes) }
         } else {
             @Suppress("DEPRECATION")
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "GitDesk")
@@ -217,7 +224,7 @@ object DownloadFileWriter {
             val outFile = File(dir, safeName)
             try {
                 outFile.outputStream().use { out ->
-                    inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, onProgress) }
+                    inputStream.use { inp -> copyStreamWithProgress(inp, out, totalBytes, trackedProgress) }
                 }
             } catch (e: Exception) {
                 runCatching { outFile.delete() }
@@ -231,7 +238,7 @@ object DownloadFileWriter {
                 fileName = safeName,
                 mimeType = resolvedMime,
                 uriString = contentUri.toString()
-            )
+            ).also { DownloadHistoryBridge.notifySaved(it, writtenBytes) }
         }
     }
 }

@@ -1,5 +1,9 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Bookmark
+import starx.app.gitdesk.ui.components.RepoListSkeleton
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -134,7 +138,8 @@ fun ReposScreen(
     var showDashboardSheet by remember { mutableStateOf(false) }
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 720
 
-    if (!isLoggedIn) {
+    if (!isLoggedIn && activeRepoDetail == null) {
+        val floatingBottomPadding = LocalFloatingBottomBarPadding.current
         Column(modifier = Modifier.fillMaxSize()) {
             TopAppBar(
                 title = {
@@ -145,32 +150,98 @@ fun ReposScreen(
                     )
                 }
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 32.dp),
-                contentAlignment = Alignment.Center
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = _i18n.t("暂未登录 GitHub 账号", "Not signed in to GitHub"),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = _i18n.t(
-                            "登录后即可查看个人仓库、星标项目、通知中心与组织列表",
-                            "Sign in to view your repositories, stars, notifications, and organizations"
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Button(onClick = onLoginClick) {
-                        Text(_i18n.t("登录 GitHub 账号", "Sign In to GitHub"))
+                item(key = "guest_signin_card") {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = _i18n.t("当前为访客模式", "Browsing as Guest"),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = _i18n.t(
+                                    "可在「探索」页收藏感兴趣的公开仓库到本地，登录后可一键同步为 GitHub Star",
+                                    "Bookmark public repos locally from Explore, and sync them to GitHub Stars anytime after signing in"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = onLoginClick) {
+                                Text(_i18n.t("登录 GitHub 账号", "Sign In to GitHub"))
+                            }
+                        }
+                    }
+                }
+                if (state.localBookmarks.isNotEmpty()) {
+                    item(key = "guest_bookmarks_header") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Bookmark,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = _i18n.t("本地收藏夹 (${state.localBookmarks.size})", "Local Bookmarks (${state.localBookmarks.size})"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    items(state.localBookmarks, key = { "bm_${it.fullName}" }) { repo ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    detailViewModel.openRepo(repo)
+                                    activeRepoDetail = repo
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = repo.fullName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (!repo.description.isNullOrBlank()) {
+                                        Text(
+                                            text = repo.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = { viewModel.removeLocalBookmark(repo.fullName) }) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = _i18n.t("移除收藏", "Remove bookmark"),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -355,6 +426,11 @@ fun ReposScreen(
                     )
             ) {
                 when {
+                    state.isLoading && state.filteredRepos.isEmpty() -> {
+                        RepoListSkeleton(
+                            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding)
+                        )
+                    }
                     state.errorMessage != null && state.repos.isEmpty() -> {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
@@ -376,6 +452,41 @@ fun ReposScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
+                            if (state.localBookmarks.isNotEmpty()) {
+                                item(key = "sync_local_bookmarks_banner") {
+                                    Card(
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = _i18n.t(
+                                                    "本地收藏夹有 ${state.localBookmarks.size} 个仓库",
+                                                    "${state.localBookmarks.size} local bookmarks waiting"
+                                                ),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(
+                                                onClick = viewModel::syncLocalBookmarksToStars,
+                                                enabled = !state.isSyncingBookmarks
+                                            ) {
+                                                Text(
+                                                    if (state.isSyncingBookmarks) _i18n.t("同步中…", "Syncing…")
+                                                    else _i18n.t("一键转为 Star", "Sync to Stars")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             items(state.filteredRepos, key = { it.id }) { repo ->
                                 RepoCard(
                                     repo = repo,

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.FilterChip
 import starx.app.gitdesk.service.BackgroundMonitorScheduler
@@ -67,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.domain.model.SyncStrategy
+import starx.app.gitdesk.ui.components.DownloadManagerSheet
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
 import starx.app.gitdesk.ui.screen.push.formatBytes
@@ -111,6 +113,7 @@ fun SettingsScreen(
     var showGistsSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
+    var showDownloadManagerSheet by remember { mutableStateOf(false) }
     var showAiSettingsSheet by remember { mutableStateOf(false) }
     var showSecurityBackupSheet by remember { mutableStateOf(false) }
 
@@ -428,6 +431,29 @@ fun SettingsScreen(
                 }
             }
 
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showDownloadManagerSheet = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(_i18n.t("下载管理中心", "Download Manager"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = _i18n.t("查看已下载的 APK、构建产物与源码包，支持快捷打开、分享与清理", "View, open, share, or clear downloaded APKs, artifacts, and archives"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
@@ -639,6 +665,10 @@ fun SettingsScreen(
             onUpdateConfig = viewModel::updateUiConfig,
             onDismiss = { showDownloadSheet = false }
         )
+    }
+
+    if (showDownloadManagerSheet) {
+        DownloadManagerSheet(onDismiss = { showDownloadManagerSheet = false })
     }
 
     if (showGistsSheet) {

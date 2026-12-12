@@ -61,17 +61,21 @@ class GitDeskWidgetProvider : AppWidgetProvider() {
             }.getOrNull()
             val account = entry?.tokenStorage()?.getActiveAccountSync()
             val cachedReposCount = account?.let { entry?.offlineCacheStorage()?.loadRepos("my_${it.id}")?.size } ?: 0
-            val unreadCount = context
-                .getSharedPreferences(BackgroundMonitorWorker.PREFS_NAME, Context.MODE_PRIVATE)
-                .getInt(BackgroundMonitorWorker.KEY_UNREAD_COUNT, 0)
+            val prefs = context.getSharedPreferences(BackgroundMonitorWorker.PREFS_NAME, Context.MODE_PRIVATE)
+            val unreadCount = prefs.getInt(BackgroundMonitorWorker.KEY_UNREAD_COUNT, 0)
+            val latestActionStatus = prefs.getString(BackgroundMonitorWorker.KEY_LATEST_ACTION_STATUS, null)
 
             views.setTextViewText(
                 R.id.widget_title,
-                account?.let { "GitDesk • @${it.login}" } ?: "GitDesk • 未登录"
+                account?.let { "GitDesk • @${it.login}" } ?: "GitDesk • 访客模式"
             )
             views.setTextViewText(
                 R.id.widget_stats,
                 "缓存仓库 $cachedReposCount 个 • 未读通知 $unreadCount 条"
+            )
+            views.setTextViewText(
+                R.id.widget_actions_status,
+                latestActionStatus?.let { "Actions: $it" } ?: "Actions: 点击刷新同步最近构建状态"
             )
 
             val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -84,6 +88,18 @@ class GitDeskWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, openPending)
+
+            val exploreIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(IncomingIntentBus.EXTRA_OPEN_TAB, BottomTabId.EXPLORE.name)
+            }
+            val explorePending = PendingIntent.getActivity(
+                context,
+                1004,
+                exploreIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_explore_btn, explorePending)
 
             val pushIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

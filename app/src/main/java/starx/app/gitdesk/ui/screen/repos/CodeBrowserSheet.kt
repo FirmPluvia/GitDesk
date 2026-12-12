@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import androidx.compose.material.icons.filled.Link
+import android.widget.Toast
 import starx.app.gitdesk.ui.components.CompactSearchBar
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
@@ -931,6 +933,74 @@ fun CodeBrowserSheet(
                         val hScrollState = rememberScrollState()
 
                         Column(modifier = Modifier.fillMaxSize()) {
+                            if (state.recentFiles.size > 1) {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    items(state.recentFiles) { recentPath ->
+                                        val isCurrent = recentPath == openFile.path
+                                        FilterChip(
+                                            selected = isCurrent,
+                                            onClick = { if (!isCurrent) viewModel.openFilePath(recentPath) },
+                                            label = {
+                                                Text(
+                                                    text = recentPath.substringAfterLast('/'),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            if (highlightedLine != null) {
+                                val selLine = highlightedLine!!
+                                val permalink = "https://github.com/${state.owner}/${state.repoName}/blob/${state.branch}/${openFile.path}#L$selLine"
+                                Surface(
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = _i18n.t("已选中第 $selLine 行", "Selected line L$selLine"),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            TextButton(
+                                                onClick = {
+                                                    clipboard.setText(AnnotatedString(permalink))
+                                                    Toast.makeText(
+                                                        context,
+                                                        _i18n.t("已复制永久链接 #L$selLine", "Copied permalink #L$selLine"),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            ) {
+                                                Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(_i18n.t("复制 #L$selLine 链接", "Copy #L$selLine"), style = MaterialTheme.typography.labelMedium)
+                                            }
+                                            IconButton(
+                                                onClick = { highlightedLine = null },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(Icons.Default.Close, contentDescription = _i18n.t("取消选中", "Clear"), modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if (state.isInFileSearchOpen) {
                                 var matchCursor by remember(state.inFileSearchQuery, matchingLineIndices.size) {
                                     mutableStateOf(if (matchingLineIndices.isNotEmpty()) 0 else -1)
@@ -1498,7 +1568,9 @@ fun CodeBrowserSheet(
 
     AiResultSheet(
         state = aiTaskState,
-        onDismiss = aiTaskViewModel::dismiss
+        onDismiss = aiTaskViewModel::dismiss,
+        onStop = aiTaskViewModel::stopStreaming,
+        onRegenerate = aiTaskViewModel::regenerate
     )
 }
 

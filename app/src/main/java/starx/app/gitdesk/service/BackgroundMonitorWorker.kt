@@ -87,7 +87,16 @@ class BackgroundMonitorWorker(
                             body = "#${latestCompleted.runNumber} ${latestCompleted.title}"
                         )
                     }
-                    prefs.edit().putString(KEY_LAST_RUN_KEY, lastRunKey).apply()
+                    val badge = when (latestCompleted.conclusion) {
+                        "success" -> "✅"
+                        "failure" -> "❌"
+                        else -> "⚠️"
+                    }
+                    val runSummary = "$badge ${topRepo.name} #${latestCompleted.runNumber} · ${latestCompleted.title}"
+                    prefs.edit()
+                        .putString(KEY_LAST_RUN_KEY, lastRunKey)
+                        .putString(KEY_LATEST_ACTION_STATUS, runSummary)
+                        .apply()
                 }
             }
         }
@@ -134,6 +143,7 @@ class BackgroundMonitorWorker(
     companion object {
         const val PREFS_NAME = "gitdesk_bg_monitor"
         const val KEY_UNREAD_COUNT = "unread_count"
+        const val KEY_LATEST_ACTION_STATUS = "latest_action_status"
         private const val KEY_LAST_NOTIF_ID = "last_notif_id"
         private const val KEY_LAST_RUN_KEY = "last_run_key"
         private const val CHANNEL_ID = "gitdesk_bg_monitor"

@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.ui.components.RepoListSkeleton
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
 import android.net.Uri
@@ -230,8 +231,8 @@ internal fun ReleasesTabContent(
                 }
             }
         }
-        if (state.isLoadingReleases) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        if (state.isLoadingReleases && state.releases.isEmpty()) {
+            RepoListSkeleton(count = 5)
         } else if (state.releases.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(LocalStrings.current["releases.empty"]) }
         } else {

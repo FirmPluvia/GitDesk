@@ -1,5 +1,7 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import starx.app.gitdesk.ui.components.RepoListSkeleton
 import starx.app.gitdesk.ui.components.CompactSearchBar
 import starx.app.gitdesk.ui.components.AppModalBottomSheet
 import android.content.Intent
@@ -196,11 +198,18 @@ internal fun ActionsTabContent(
                 it.actorLogin.contains(q, ignoreCase = true)
         }
     }
-    if (state.isLoadingActions) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    val floatingBottomPadding = LocalFloatingBottomBarPadding.current
+    if (state.isLoadingActions && state.workflowRuns.isEmpty() && state.workflows.isEmpty()) {
+        RepoListSkeleton(
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding)
+        )
         return
     }
-    val floatingBottomPadding = LocalFloatingBottomBarPadding.current
+    PullToRefreshBox(
+        isRefreshing = state.isLoadingActions,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -410,6 +419,7 @@ internal fun ActionsTabContent(
         }
     }
 
+    }
     if (showAllWorkflowsSheet) {
         AllWorkflowsSheet(
             workflows = state.workflows,

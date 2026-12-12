@@ -83,6 +83,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import starx.app.gitdesk.data.local.AiTranslationCache
 import starx.app.gitdesk.data.remote.AiAssistantClient
 import starx.app.gitdesk.data.remote.AiChatMessage
 import starx.app.gitdesk.domain.repository.GitHubRepository
@@ -106,7 +107,8 @@ data class AskRepoUiState(
 @HiltViewModel
 class AskRepoViewModel @Inject constructor(
     private val aiClient: AiAssistantClient,
-    private val gitHubRepository: GitHubRepository
+    private val gitHubRepository: GitHubRepository,
+    private val aiCache: AiTranslationCache
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AskRepoUiState())
@@ -116,7 +118,8 @@ class AskRepoViewModel @Inject constructor(
     fun bindRepo(repoKey: String) {
         if (_uiState.value.repoKey != repoKey) {
             streamJob?.cancel()
-            _uiState.value = AskRepoUiState(repoKey = repoKey)
+            val savedMessages = aiCache.loadAskHistory(repoKey)
+            _uiState.value = AskRepoUiState(repoKey = repoKey, messages = savedMessages)
         }
     }
 
@@ -222,6 +225,7 @@ class AskRepoViewModel @Inject constructor(
                         if (placeholderIndex in mutable.indices && mutable[placeholderIndex].content.isBlank()) {
                             mutable[placeholderIndex] = AiChatMessage("assistant", full)
                         }
+                        aiCache.saveAskHistory(s.repoKey, mutable)
                         s.copy(messages = mutable, isStreaming = false)
                     }
                 },
@@ -251,6 +255,7 @@ class AskRepoViewModel @Inject constructor(
             if (mutable.isNotEmpty() && mutable.last().role == "assistant" && mutable.last().content.isBlank()) {
                 mutable.removeAt(mutable.lastIndex)
             }
+            aiCache.saveAskHistory(s.repoKey, mutable)
             s.copy(messages = mutable, isStreaming = false)
         }
     }
@@ -258,6 +263,7 @@ class AskRepoViewModel @Inject constructor(
     fun clearChat() {
         streamJob?.cancel()
         streamJob = null
+        aiCache.clearAskHistory(_uiState.value.repoKey)
         _uiState.update { it.copy(messages = emptyList(), isStreaming = false, errorMessage = null) }
     }
 }

@@ -1303,7 +1303,9 @@ fun RepoDetailScreen(
 
     AiResultSheet(
         state = aiState,
-        onDismiss = aiTaskViewModel::dismiss
+        onDismiss = aiTaskViewModel::dismiss,
+        onStop = aiTaskViewModel::stopStreaming,
+        onRegenerate = aiTaskViewModel::regenerate
     )
 
     if (showReleaseWizard) {
@@ -1571,11 +1573,31 @@ private fun ChangedFileDiffCard(
                 )
             }
             if (expanded && !file.patch.isNullOrBlank()) {
-                if (onClickDiffLine != null) {
-                    Text(
-                        text = _i18n.t("提示：点击任意新增/上下文代码行可发表行内评审评论"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                var changesOnly by remember(file.filename) { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (onClickDiffLine != null) {
+                        Text(
+                            text = _i18n.t("点击代码行可发表行内评审", "Tap a line to add inline review"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                    FilterChip(
+                        selected = changesOnly,
+                        onClick = { changesOnly = !changesOnly },
+                        label = {
+                            Text(
+                                text = if (changesOnly) _i18n.t("已折叠上下文", "Changes only") else _i18n.t("仅看变更行", "Collapse context"),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     )
                 }
                 val parsedPatchLines = remember(file.patch) {
@@ -1612,7 +1634,15 @@ private fun ChangedFileDiffCard(
                 ) {
                     val isDarkTheme = LocalIsDarkTheme.current
                     Column {
-                        parsedPatchLines.forEach { (line, newLineNo) ->
+                        val visiblePatchLines = remember(parsedPatchLines, changesOnly) {
+                            if (!changesOnly) parsedPatchLines
+                            else parsedPatchLines.filter { (l, _) ->
+                                (l.startsWith("+") && !l.startsWith("+++")) ||
+                                    (l.startsWith("-") && !l.startsWith("---")) ||
+                                    l.startsWith("@@")
+                            }
+                        }
+                        visiblePatchLines.forEach { (line, newLineNo) ->
                             val isAdded = line.startsWith("+") && !line.startsWith("+++")
                             val isRemoved = line.startsWith("-") && !line.startsWith("---")
                             val isHunk = line.startsWith("@@")

@@ -52,7 +52,8 @@ data class CodeBrowserUiState(
     val fileHistory: List<RepoCommitSummary> = emptyList(),
     val isDownloadingFile: Boolean = false,
     val downloadProgress: Float? = null,
-    val completedDownload: SavedDownloadFile? = null
+    val completedDownload: SavedDownloadFile? = null,
+    val recentFiles: List<String> = emptyList()
 ) {
     val hasUnsavedChanges: Boolean
         get() = openFile != null && isEditMode && editedContent != (openFile.textContent ?: "")
@@ -305,10 +306,12 @@ class CodeBrowserViewModel @Inject constructor(
 
     fun openFilePath(path: String) {
         val state = _uiState.value
+        val updatedRecent = (listOf(path) + state.recentFiles.filterNot { it == path }).take(8)
         viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isLoading = true,
+                    recentFiles = updatedRecent,
                     isGlobalSearchOpen = false,
                     isInFileSearchOpen = false,
                     inFileSearchQuery = "",

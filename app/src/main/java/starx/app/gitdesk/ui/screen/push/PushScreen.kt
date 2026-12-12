@@ -1,5 +1,9 @@
 package starx.app.gitdesk.ui.screen.push
 
+import java.io.File
+import starx.app.gitdesk.domain.model.DiffFileItem
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.heightIn
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -596,6 +600,7 @@ private fun TargetAndDiffSection(
 
     state.diffSummary?.let { diff ->
         var showChangedDetails by remember(diff) { mutableStateOf(true) }
+        var previewItem by remember(diff) { mutableStateOf<DiffFileItem?>(null) }
         val changedItems = remember(diff) {
             diff.items.filter { it.changeType != DiffChangeType.UNCHANGED }
         }
@@ -632,11 +637,16 @@ private fun TargetAndDiffSection(
                             DiffChangeType.DELETE -> "-" to MaterialTheme.colorScheme.error
                             DiffChangeType.UNCHANGED -> "=" to MaterialTheme.colorScheme.onSurfaceVariant
                         }
+                        val canPreview = item.localAbsolutePath != null && item.changeType != DiffChangeType.DELETE
                         Text(
-                            text = "$prefix ${item.remotePath}",
+                            text = "$prefix ${item.remotePath}${if (canPreview) _i18n.t("  [预览]", "  [Preview]") else ""}",
                             style = MaterialTheme.typography.labelSmall,
                             color = color,
-                            maxLines = 1
+                            maxLines = 1,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (canPreview) Modifier.clickable { previewItem = item } else Modifier)
+                                .padding(vertical = 2.dp)
                         )
                     }
                     if (changedItems.size > 80) {
@@ -648,6 +658,62 @@ private fun TargetAndDiffSection(
                     }
                 }
             }
+        }
+
+        previewItem?.let { item ->
+            val previewText = remember(item.localAbsolutePath) {
+                runCatching {
+                    val file = File(item.localAbsolutePath ?: return@runCatching "")
+                    if (!file.exists()) return@runCatching _i18n.t("文件不存在", "File not found")
+                    if (file.length() > 512 * 1024L) {
+                        return@runCatching _i18n.t("文件超过 512KB，跳过全文预览", "File exceeds 512KB; preview skipped")
+                    }
+                    val bytes = file.inputStream().use { inp ->
+                        val buf = ByteArray(12_000)
+                        val n = inp.read(buf)
+                        if (n <= 0) ByteArray(0) else buf.copyOf(n)
+                    }
+                    if (bytes.any { it == 0.toByte() }) {
+                        _i18n.t("检测到二进制文件，暂不支持文本预览", "Binary file detected; text preview unavailable")
+                    } else {
+                        String(bytes, Charsets.UTF_8)
+                    }
+                }.getOrElse { _i18n.t("读取预览失败", "Failed to load preview") }
+            }
+            AlertDialog(
+                onDismissRequest = { previewItem = null },
+                title = {
+                    Text(
+                        text = item.remotePath.substringAfterLast('/'),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "${item.changeType.name} • ${item.remotePath}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = previewText.ifBlank { _i18n.t("（空文件）", "(Empty file)") },
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { previewItem = null }) {
+                        Text(_i18n.t("关闭", "Close"))
+                    }
+                }
+            )
         }
     }
 

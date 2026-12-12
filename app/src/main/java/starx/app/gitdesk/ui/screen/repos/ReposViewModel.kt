@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.repos
 
+import starx.app.gitdesk.data.local.LocalBookmarkStorage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.OfflineCacheStorage
@@ -59,7 +60,10 @@ data class ReposUiState(
     val showSettingsSheet: Boolean = false,
     val repoDetail: GitHubRepoDetail? = null,
     val isSavingSettings: Boolean = false,
-    val settingsMessage: String? = null
+    val settingsMessage: String? = null,
+    val localBookmarks: List<GitHubRepo> = emptyList(),
+    val isSyncingBookmarks: Boolean = false,
+    val bookmarkSyncMessage: String? = null
 )
 
 @HiltViewModel
@@ -67,7 +71,8 @@ class ReposViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
     private val authRepository: AuthRepository,
     private val offlineCacheStorage: OfflineCacheStorage,
-    private val searchHistoryStorage: SearchHistoryStorage
+    private val searchHistoryStorage: SearchHistoryStorage,
+    private val localBookmarkStorage: LocalBookmarkStorage
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -76,6 +81,11 @@ class ReposViewModel @Inject constructor(
     val uiState: StateFlow<ReposUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            localBookmarkStorage.bookmarks.collect { bookmarks ->
+                _uiState.update { it.copy(localBookmarks = bookmarks) }
+            }
+        }
         viewModelScope.launch {
             searchHistoryStorage.repoHistory.collect { history ->
                 _uiState.update { it.copy(searchHistory = history) }
@@ -530,5 +540,33 @@ class ReposViewModel @Inject constructor(
                 (repo.language?.contains(query, ignoreCase = true) == true)
             matchesFilter && matchesLanguage && matchesQuery
         }.sortedByDescending { it.id in pinnedIds }
+    }
+
+    fun removeLocalBookmark(fullName: String) {
+        localBookmarkStorage.removeBookmark(fullName)
+    }
+
+    fun syncLocalBookmarksToStars() {
+        val list = _uiState.value.localBookmarks
+        if (list.isEmpty() || _uiState.value.isSyncingBookmarks) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingBookmarks = true, bookmarkSyncMessage = null) }
+            var synced = 0
+            list.forEach { repo ->
+                if (gitHubRepository.setStarred(repo.ownerLogin, repo.name, true).isSuccess) {
+                    localBookmarkStorage.removeBookmark(repo.fullName)
+                    synced++
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    isSyncingBookmarks = false,
+                    bookmarkSyncMessage = I18nCatalog.t(
+                        "已将 $synced 个本地收藏同步为 GitHub Star",
+                        "Synced $synced local bookmarks to GitHub Stars"
+                    )
+                )
+            }
+        }
     }
 }

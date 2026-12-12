@@ -1,5 +1,6 @@
 package starx.app.gitdesk.ui.screen.explore
 
+import starx.app.gitdesk.data.local.LocalBookmarkStorage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,6 +41,7 @@ data class ExploreUiState(
     val forkingRepoFullName: String? = null,
     val forkedRepo: GitHubRepo? = null,
     val starredRepoNames: Set<String> = emptySet(),
+    val localBookmarkedNames: Set<String> = emptySet(),
     val statusMessage: String? = null,
     val errorMessage: String? = null
 )
@@ -47,7 +49,8 @@ data class ExploreUiState(
 @HiltViewModel
 class ExploreViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
-    private val searchHistoryStorage: SearchHistoryStorage
+    private val searchHistoryStorage: SearchHistoryStorage,
+    private val localBookmarkStorage: LocalBookmarkStorage
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExploreUiState())
@@ -56,6 +59,11 @@ class ExploreViewModel @Inject constructor(
     val languages = listOf("全部", "Kotlin", "Java", "Python", "TypeScript", "Go", "Rust", "C++")
 
     init {
+        viewModelScope.launch {
+            localBookmarkStorage.bookmarks.collect { list ->
+                _uiState.update { it.copy(localBookmarkedNames = list.map { r -> r.fullName }.toSet()) }
+            }
+        }
         viewModelScope.launch {
             searchHistoryStorage.exploreHistory.collect { history ->
                 _uiState.update { it.copy(searchHistory = history) }
@@ -365,5 +373,18 @@ class ExploreViewModel @Inject constructor(
 
     fun dismissBanner() {
         _uiState.update { it.copy(statusMessage = null, errorMessage = null, forkedRepo = null) }
+    }
+
+    fun toggleLocalBookmark(repo: GitHubRepo) {
+        val added = localBookmarkStorage.toggleBookmark(repo)
+        _uiState.update {
+            it.copy(
+                statusMessage = if (added) {
+                    I18nCatalog.t("已加入本地收藏夹：${repo.name}", "Bookmarked locally: ${repo.name}")
+                } else {
+                    I18nCatalog.t("已移出本地收藏夹：${repo.name}", "Removed local bookmark: ${repo.name}")
+                }
+            )
+        }
     }
 }

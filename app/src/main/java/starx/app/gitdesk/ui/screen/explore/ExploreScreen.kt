@@ -1,5 +1,8 @@
 package starx.app.gitdesk.ui.screen.explore
 
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmark
+import starx.app.gitdesk.ui.components.RepoListSkeleton
 import starx.app.gitdesk.ui.components.CompactSearchBar
 import android.content.Intent
 import android.net.Uri
@@ -408,7 +411,11 @@ fun ExploreScreen(
             ) {
                 when (state.searchType) {
                     ExploreSearchType.REPOS, ExploreSearchType.TRENDING -> {
-                        if (state.repos.isEmpty() && !state.isLoading) {
+                        if (state.repos.isEmpty() && state.isLoading) {
+                            RepoListSkeleton(
+                                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + floatingBottomPadding)
+                            )
+                        } else if (state.repos.isEmpty() && !state.isLoading) {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text(_i18n.t("暂无匹配的公开仓库"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -423,7 +430,9 @@ fun ExploreScreen(
                                     ExploreRepoCard(
                                         repo = repo,
                                         isStarred = repo.fullName in state.starredRepoNames,
+                                        isBookmarked = repo.fullName in state.localBookmarkedNames,
                                         isForking = state.forkingRepoFullName == repo.fullName,
+                                        onToggleBookmark = { viewModel.toggleLocalBookmark(repo) },
                                         onClick = {
                                             detailViewModel.openRepo(repo)
                                             activeRepoDetail = repo
@@ -606,7 +615,9 @@ fun ExploreScreen(
 private fun ExploreRepoCard(
     repo: GitHubRepo,
     isStarred: Boolean,
+    isBookmarked: Boolean,
     isForking: Boolean,
+    onToggleBookmark: () -> Unit,
     onClick: () -> Unit,
     onStar: () -> Unit,
     onFork: () -> Unit,
@@ -641,6 +652,17 @@ private fun ExploreRepoCard(
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
+                }
+                IconButton(
+                    onClick = onToggleBookmark,
+                    modifier = Modifier.size(30.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = _i18n.t("本地收藏", "Bookmark locally"),
+                        tint = if (isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
 
