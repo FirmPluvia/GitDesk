@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Groups
@@ -300,7 +299,7 @@ fun CommandPaletteDialog(
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     QuickTabBadge("PR") {
                                         onDismiss()
-                                        onOpenRepo(repo.ownerLogin, repo.name, RepoTabId.PULLS)
+                                        onOpenRepo(repo.ownerLogin, repo.name, RepoTabId.PULL_REQUESTS)
                                     }
                                     QuickTabBadge("CI") {
                                         onDismiss()

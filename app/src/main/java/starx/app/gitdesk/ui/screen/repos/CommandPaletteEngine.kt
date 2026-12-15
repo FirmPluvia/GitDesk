@@ -69,7 +69,7 @@ object CommandPaletteEngine {
             val section = m.groupValues[3].lowercase()
             val tab = when (section) {
                 "issues" -> RepoTabId.ISSUES
-                "pull", "pulls" -> RepoTabId.PULLS
+                "pull", "pulls" -> RepoTabId.PULL_REQUESTS
                 "actions" -> RepoTabId.ACTIONS
                 "releases", "tags" -> RepoTabId.RELEASES
                 "commits", "commit" -> RepoTabId.COMMITS

@@ -42,7 +42,7 @@ class CommandPaletteEngineTest {
     fun parsesGitHubUrlsToTargetTabs() {
         val prUrl = CommandPaletteEngine.parseDirectTarget("https://github.com/FirmPluvia/GitDesk/pull/18")
         assertNotNull(prUrl)
-        assertEquals(RepoTabId.PULLS, prUrl!!.initialTab)
+        assertEquals(RepoTabId.PULL_REQUESTS, prUrl!!.initialTab)
 
         val actionsUrl = CommandPaletteEngine.parseDirectTarget("https://github.com/FirmPluvia/GitDesk/actions/runs/12345")
         assertNotNull(actionsUrl)
