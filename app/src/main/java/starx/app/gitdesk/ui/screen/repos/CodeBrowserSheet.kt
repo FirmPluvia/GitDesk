@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.Toc
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -164,6 +165,7 @@ fun CodeBrowserSheet(
     var fileMoreMenuExpanded by remember { mutableStateOf(false) }
     var isMarkdownPreview by remember(state.openFile?.path) { mutableStateOf(state.preferMarkdownPreview) }
     var showGoToLineDialog by remember { mutableStateOf(false) }
+    var showOutlineDialog by remember { mutableStateOf(false) }
     var highlightedLine by remember(state.openFile?.path, state.initialLine) { mutableStateOf(state.initialLine) }
     val codeListState = rememberLazyListState()
     LaunchedEffect(state.openFile?.path, state.initialLine) {
@@ -352,6 +354,17 @@ fun CodeBrowserSheet(
                                 }
                                 if (!state.isEditMode && !isMarkdownPreview) {
                                     IconButton(
+                                        onClick = { showOutlineDialog = true },
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.Toc,
+                                            contentDescription = _i18n.t("代码大纲", "Code Outline"),
+                                            tint = if (showOutlineDialog) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                    IconButton(
                                         onClick = { viewModel.toggleInFileSearch(!state.isInFileSearchOpen) },
                                         modifier = Modifier.size(38.dp)
                                     ) {
@@ -419,6 +432,14 @@ fun CodeBrowserSheet(
                                                 if (f != null) {
                                                     aiTaskViewModel.explainCodeFile(f.path, state.editedContent.ifBlank { f.textContent.orEmpty() })
                                                 }
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(_i18n.t("代码大纲 / 函数跳转", "Code Outline")) },
+                                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = null) },
+                                            onClick = {
+                                                fileMoreMenuExpanded = false
+                                                showOutlineDialog = true
                                             }
                                         )
                                         DropdownMenuItem(
@@ -1227,6 +1248,22 @@ fun CodeBrowserSheet(
                                 dismissButton = {
                                     TextButton(onClick = { showGoToLineDialog = false }) { Text(_i18n.t("取消")) }
                                 }
+                            )
+                        }
+
+                        if (showOutlineDialog) {
+                            CodeOutlineDialog(
+                                fileName = openFile.name,
+                                content = rawText,
+                                onJumpToLine = { lineNum ->
+                                    val clamped = lineNum.coerceIn(1, lines.size.coerceAtLeast(1))
+                                    highlightedLine = clamped
+                                    showOutlineDialog = false
+                                    codeScope.launch {
+                                        codeListState.animateScrollToItem(clamped - 1)
+                                    }
+                                },
+                                onDismiss = { showOutlineDialog = false }
                             )
                         }
                     }

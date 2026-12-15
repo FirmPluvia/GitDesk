@@ -8,6 +8,8 @@ import starx.app.gitdesk.data.local.CustomTranslationStorage
 import starx.app.gitdesk.data.local.SecretTemplateStorage
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.data.remote.ApiRateLimitSnapshot
+import starx.app.gitdesk.data.remote.ApiRateLimitTracker
 import starx.app.gitdesk.data.remote.AppUpdateChecker
 import starx.app.gitdesk.data.remote.AppUpdateInfo
 import starx.app.gitdesk.domain.model.GitHubAccount
@@ -39,7 +41,8 @@ class SettingsViewModel @Inject constructor(
     private val gitHubRepository: GitHubRepository,
     private val appUpdateChecker: AppUpdateChecker,
     private val customTranslationStorage: CustomTranslationStorage,
-    private val offlineCacheStorage: OfflineCacheStorage
+    private val offlineCacheStorage: OfflineCacheStorage,
+    private val apiRateLimitTracker: ApiRateLimitTracker
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -64,6 +67,14 @@ class SettingsViewModel @Inject constructor(
 
     private val _offlineCacheFileCount = MutableStateFlow(offlineCacheStorage.getCachedFileCount())
     val offlineCacheFileCount: StateFlow<Int> = _offlineCacheFileCount.asStateFlow()
+
+    val rateLimitSnapshot: StateFlow<ApiRateLimitSnapshot> = apiRateLimitTracker.snapshot
+
+    private val _isCheckingRateLimit = MutableStateFlow(false)
+    val isCheckingRateLimit: StateFlow<Boolean> = _isCheckingRateLimit.asStateFlow()
+
+    private val _rateLimitError = MutableStateFlow<String?>(null)
+    val rateLimitError: StateFlow<String?> = _rateLimitError.asStateFlow()
 
     private val _userProfile = MutableStateFlow<GitHubUserProfile?>(null)
     val userProfile: StateFlow<GitHubUserProfile?> = _userProfile.asStateFlow()
@@ -104,7 +115,23 @@ class SettingsViewModel @Inject constructor(
     private var updateDownloadJob: Job? = null
 
     fun switchAccount(accountId: Long) {
+        apiRateLimitTracker.reset()
         viewModelScope.launch { authRepository.switchAccount(accountId) }
+    }
+
+    fun checkRateLimitNow() {
+        viewModelScope.launch {
+            _isCheckingRateLimit.value = true
+            _rateLimitError.value = null
+            gitHubRepository.getMyProfile()
+                .onSuccess {
+                    _isCheckingRateLimit.value = false
+                }
+                .onFailure { e ->
+                    _isCheckingRateLimit.value = false
+                    _rateLimitError.value = e.message ?: I18nCatalog.t("检测 API 配额失败", "Failed to check API quota")
+                }
+        }
     }
 
     fun removeAccount(accountId: Long) {

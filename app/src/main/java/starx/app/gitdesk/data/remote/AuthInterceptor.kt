@@ -12,7 +12,8 @@ import javax.inject.Singleton
 @Singleton
 class AuthInterceptor @Inject constructor(
     private val tokenStorage: TokenStorage,
-    private val uiPreferencesStorage: UiPreferencesStorage
+    private val uiPreferencesStorage: UiPreferencesStorage,
+    private val apiRateLimitTracker: ApiRateLimitTracker
 ) : Interceptor {
 
     @Volatile
@@ -73,6 +74,10 @@ class AuthInterceptor @Inject constructor(
             }
         }
 
-        return chain.proceed(requestBuilder.build())
+        val response = chain.proceed(requestBuilder.build())
+        if (isGitHubApiHost) {
+            apiRateLimitTracker.recordResponse(response)
+        }
+        return response
     }
 }

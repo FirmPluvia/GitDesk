@@ -66,6 +66,7 @@ import javax.inject.Inject
 enum class DashboardTab(val label: String) {
     ASSIGNED_ISSUES("指派给我"),
     REVIEW_REQUESTED("待我 Review"),
+    MENTIONED("提及我"),
     MY_PRS("我发起的 PR"),
     ACTIVITY_FEED("动态流")
 }
@@ -99,6 +100,7 @@ class MyDashboardViewModel @Inject constructor(
             when (tab) {
                 DashboardTab.ASSIGNED_ISSUES -> loadSearch("is:open is:issue assignee:@me")
                 DashboardTab.REVIEW_REQUESTED -> loadSearch("is:open is:pr review-requested:@me")
+                DashboardTab.MENTIONED -> loadSearch("is:open mentions:@me")
                 DashboardTab.MY_PRS -> loadSearch("is:open is:pr author:@me")
                 DashboardTab.ACTIVITY_FEED -> {
                     val login = authRepository.activeAccount.firstOrNull()?.login

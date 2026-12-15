@@ -88,6 +88,9 @@ fun SettingsScreen(
     val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
     val offlineCacheSizeBytes by viewModel.offlineCacheSizeBytes.collectAsStateWithLifecycle()
     val offlineCacheFileCount by viewModel.offlineCacheFileCount.collectAsStateWithLifecycle()
+    val rateLimitSnapshot by viewModel.rateLimitSnapshot.collectAsStateWithLifecycle()
+    val isCheckingRateLimit by viewModel.isCheckingRateLimit.collectAsStateWithLifecycle()
+    val rateLimitError by viewModel.rateLimitError.collectAsStateWithLifecycle()
     val secretTemplates by viewModel.secretTemplates.collectAsStateWithLifecycle()
 
     var showCustomizationSheet by remember { mutableStateOf(false) }
@@ -253,6 +256,14 @@ fun SettingsScreen(
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+
+                TokenQuotaDashboardCard(
+                    snapshot = rateLimitSnapshot,
+                    accountScopes = activeAccount!!.scopes,
+                    isChecking = isCheckingRateLimit,
+                    errorMessage = rateLimitError,
+                    onCheckNow = { viewModel.checkRateLimitNow() }
+                )
 
                 Card(
                     modifier = Modifier
