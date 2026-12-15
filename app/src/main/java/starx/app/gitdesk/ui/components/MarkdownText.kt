@@ -1323,8 +1323,6 @@ private fun MermaidNodeCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 internal fun buildMermaidInkSvgUrl(code: String, isDark: Boolean): String {
     val clean = code.trim()
     val encoded = java.util.Base64.getUrlEncoder().withoutPadding()
@@ -1333,6 +1331,8 @@ internal fun buildMermaidInkSvgUrl(code: String, isDark: Boolean): String {
     return "https://mermaid.ink/svg/$encoded?theme=$theme"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun MermaidDiagramBlock(
     code: String,
     isDark: Boolean,
