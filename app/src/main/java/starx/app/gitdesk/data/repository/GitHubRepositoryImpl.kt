@@ -67,6 +67,7 @@ import starx.app.gitdesk.domain.model.SyncForkResult
 import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.PrReviewInlineComment
+import starx.app.gitdesk.domain.model.PrCheckRun
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoLanguageStat
 import starx.app.gitdesk.domain.model.RepoWeeklyCommitStat

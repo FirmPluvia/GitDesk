@@ -11,6 +11,7 @@ import starx.app.gitdesk.data.remote.dto.OrganizationDto
 import starx.app.gitdesk.data.remote.dto.UpdatePullRequestStateDto
 import starx.app.gitdesk.data.remote.dto.WebhookDto
 import starx.app.gitdesk.data.remote.dto.CheckAnnotationDto
+import starx.app.gitdesk.data.remote.dto.CheckRunsResponseDto
 import starx.app.gitdesk.data.remote.dto.ContributorDto
 import starx.app.gitdesk.data.remote.dto.GistDto
 import starx.app.gitdesk.data.remote.dto.SearchUserDto
