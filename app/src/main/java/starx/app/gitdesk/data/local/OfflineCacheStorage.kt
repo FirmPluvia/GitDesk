@@ -291,5 +291,29 @@ class OfflineCacheStorage @Inject constructor(
         }
     }
 
+    fun getReposCacheTimestamp(key: String): Long? {
+        val file = File(cacheRoot, "repos_${safeKey(key)}.json")
+        return if (file.exists() && file.length() > 0L) file.lastModified() else null
+    }
+
+    fun getCacheSizeBytes(): Long {
+        return cacheRoot.listFiles()
+            ?.filter { it.isFile && it.name != "pinned_repos.json" }
+            ?.sumOf { it.length() } ?: 0L
+    }
+
+    fun getCachedFileCount(): Int {
+        return cacheRoot.listFiles()
+            ?.count { it.isFile && it.name != "pinned_repos.json" } ?: 0
+    }
+
+    fun clearOfflineCache() {
+        runCatching {
+            cacheRoot.listFiles()
+                ?.filter { it.isFile && it.name != "pinned_repos.json" }
+                ?.forEach { it.delete() }
+        }
+    }
+
     private fun safeKey(raw: String): String = raw.replace(Regex("[^a-zA-Z0-9._-]"), "_")
 }

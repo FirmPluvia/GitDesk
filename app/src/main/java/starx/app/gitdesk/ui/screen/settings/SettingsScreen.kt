@@ -86,6 +86,8 @@ fun SettingsScreen(
     val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
     val pickerMode by viewModel.pickerMode.collectAsStateWithLifecycle()
     val cacheSizeBytes by viewModel.cacheSizeBytes.collectAsStateWithLifecycle()
+    val offlineCacheSizeBytes by viewModel.offlineCacheSizeBytes.collectAsStateWithLifecycle()
+    val offlineCacheFileCount by viewModel.offlineCacheFileCount.collectAsStateWithLifecycle()
     val secretTemplates by viewModel.secretTemplates.collectAsStateWithLifecycle()
 
     var showCustomizationSheet by remember { mutableStateOf(false) }
@@ -478,6 +480,36 @@ fun SettingsScreen(
                 }
             }
 
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(_i18n.t("离线数据缓存", "Offline Cache"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = _i18n.t(
+                                "已缓存 $offlineCacheFileCount 项 · 占用 ${formatBytes(offlineCacheSizeBytes)}",
+                                "$offlineCacheFileCount cached items · ${formatBytes(offlineCacheSizeBytes)}"
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = viewModel::clearOfflineCache,
+                        enabled = offlineCacheFileCount > 0
+                    ) {
+                        Icon(Icons.Default.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(_i18n.t("清理", "Clear"))
+                    }
+                }
+            }
+
             Text(strings["settings.section_notifications"], style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -575,6 +607,18 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = if (customIntervalText.isNotEmpty() && !isCustomValid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = uiConfig.notifyUnreadInbox,
+                                onClick = { viewModel.updateUiConfig { it.copy(notifyUnreadInbox = !it.notifyUnreadInbox) } },
+                                label = { Text(_i18n.t("未读通知提醒", "Inbox Alerts"), style = MaterialTheme.typography.labelSmall) }
+                            )
+                            FilterChip(
+                                selected = uiConfig.notifyActionsOnlyFailures,
+                                onClick = { viewModel.updateUiConfig { it.copy(notifyActionsOnlyFailures = !it.notifyActionsOnlyFailures) } },
+                                label = { Text(_i18n.t("Actions 仅失败提醒", "Failed Actions Only"), style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = { BackgroundMonitorScheduler.runOnceNow(settingsContext) },

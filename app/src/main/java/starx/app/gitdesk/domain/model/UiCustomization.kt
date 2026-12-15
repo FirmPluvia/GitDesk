@@ -101,5 +101,7 @@ data class UiCustomizationConfig(
     val enableApiProxy: Boolean = false,
     val downloadProxyBaseUrl: String = "https://gh.dpik.top/",
     val enableBackgroundNotifications: Boolean = false,
-    val backgroundCheckIntervalMinutes: Int = 30
+    val backgroundCheckIntervalMinutes: Int = 30,
+    val notifyUnreadInbox: Boolean = true,
+    val notifyActionsOnlyFailures: Boolean = false
 )

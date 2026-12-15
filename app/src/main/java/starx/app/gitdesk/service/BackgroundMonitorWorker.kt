@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -24,6 +25,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import starx.app.gitdesk.MainActivity
 import starx.app.gitdesk.data.local.TokenStorage
+import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.repository.GitHubRepository
 import starx.app.gitdesk.widget.GitDeskWidgetProvider
 import java.util.concurrent.TimeUnit
@@ -33,6 +35,7 @@ import java.util.concurrent.TimeUnit
 interface BackgroundMonitorEntryPoint {
     fun gitHubRepository(): GitHubRepository
     fun tokenStorage(): TokenStorage
+    fun uiPreferencesStorage(): UiPreferencesStorage
 }
 
 class BackgroundMonitorWorker(
@@ -51,6 +54,7 @@ class BackgroundMonitorWorker(
         }
 
         val repo = entryPoint.gitHubRepository()
+        val uiCfg = entryPoint.uiPreferencesStorage().getConfigSync()
         val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         // 1. Check unread GitHub notifications
@@ -61,11 +65,14 @@ class BackgroundMonitorWorker(
             val lastNotifiedId = prefs.getString(KEY_LAST_NOTIF_ID, null)
             if (latest != null && latest.id != lastNotifiedId) {
                 prefs.edit().putString(KEY_LAST_NOTIF_ID, latest.id).apply()
-                postNotification(
-                    id = 3101,
-                    title = "GitHub 新通知 (${notifications.size} 条未读)",
-                    body = "${latest.repo.fullName}: ${latest.subjectTitle}"
-                )
+                if (uiCfg.notifyUnreadInbox) {
+                    postNotification(
+                        id = 3101,
+                        title = "GitHub 新通知 (${notifications.size} 条未读)",
+                        body = "${latest.repo.fullName}: ${latest.subjectTitle}",
+                        targetUrl = "https://github.com/${latest.repo.fullName}"
+                    )
+                }
             }
         }
 
@@ -80,12 +87,16 @@ class BackgroundMonitorWorker(
                     val lastRunKey = "${topRepo.fullName}#${latestCompleted.id}"
                     val prevRunKey = prefs.getString(KEY_LAST_RUN_KEY, null)
                     if (prevRunKey != null && prevRunKey != lastRunKey) {
-                        val statusText = if (latestCompleted.conclusion == "success") "构建成功" else "构建状态: ${latestCompleted.conclusion ?: "完成"}"
-                        postNotification(
-                            id = 3102,
-                            title = "${topRepo.name} Actions $statusText",
-                            body = "#${latestCompleted.runNumber} ${latestCompleted.title}"
-                        )
+                        val isFailure = latestCompleted.conclusion != "success"
+                        if (!uiCfg.notifyActionsOnlyFailures || isFailure) {
+                            val statusText = if (latestCompleted.conclusion == "success") "构建成功" else "构建状态: ${latestCompleted.conclusion ?: "完成"}"
+                            postNotification(
+                                id = 3102,
+                                title = "${topRepo.name} Actions $statusText",
+                                body = "#${latestCompleted.runNumber} ${latestCompleted.title}",
+                                targetUrl = "https://github.com/${topRepo.fullName}/actions/runs/${latestCompleted.id}"
+                            )
+                        }
                     }
                     val badge = when (latestCompleted.conclusion) {
                         "success" -> "✅"
@@ -105,7 +116,7 @@ class BackgroundMonitorWorker(
         return Result.success()
     }
 
-    private fun postNotification(id: Int, title: String, body: String) {
+    private fun postNotification(id: Int, title: String, body: String, targetUrl: String? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -120,8 +131,14 @@ class BackgroundMonitorWorker(
             )
             nm.createNotificationChannel(channel)
         }
-        val tapIntent = Intent(appContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val tapIntent = if (!targetUrl.isNullOrBlank()) {
+            Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl), appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        } else {
+            Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
         }
         val pendingIntent = PendingIntent.getActivity(
             appContext,

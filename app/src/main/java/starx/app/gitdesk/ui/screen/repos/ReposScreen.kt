@@ -405,6 +405,46 @@ fun ReposScreen(
                 }
             }
 
+            if (state.isShowingOfflineCache && state.filteredRepos.isNotEmpty()) {
+                val timeLabel = remember(state.offlineCacheTimestampMs) {
+                    state.offlineCacheTimestampMs?.let { ts ->
+                        java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ts))
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (timeLabel != null) {
+                                _i18n.t("当前显示离线缓存 · 更新于 $timeLabel", "Showing offline cache · Updated $timeLabel")
+                            } else {
+                                _i18n.t("当前显示离线缓存数据", "Showing offline cached data")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = viewModel::refreshCurrentScope,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                        ) {
+                            Text(_i18n.t("刷新", "Refresh"), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+
             val floatingBottomPadding = LocalFloatingBottomBarPadding.current
             val liquidGlassMode = LocalLiquidGlassMode.current
             val reposListState = rememberLazyListState()

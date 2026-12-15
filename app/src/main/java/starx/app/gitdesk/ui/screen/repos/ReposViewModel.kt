@@ -63,7 +63,9 @@ data class ReposUiState(
     val settingsMessage: String? = null,
     val localBookmarks: List<GitHubRepo> = emptyList(),
     val isSyncingBookmarks: Boolean = false,
-    val bookmarkSyncMessage: String? = null
+    val bookmarkSyncMessage: String? = null,
+    val isShowingOfflineCache: Boolean = false,
+    val offlineCacheTimestampMs: Long? = null
 )
 
 @HiltViewModel
@@ -97,12 +99,16 @@ class ReposViewModel @Inject constructor(
                     val cachedMy = offlineCacheStorage.loadRepos("my_${account.id}")
                     val cachedStarred = offlineCacheStorage.loadRepos("starred_${account.id}")
                     if (cachedMy.isNotEmpty() || cachedStarred.isNotEmpty()) {
+                        val ts = offlineCacheStorage.getReposCacheTimestamp("my_${account.id}")
+                            ?: offlineCacheStorage.getReposCacheTimestamp("starred_${account.id}")
                         _uiState.update { st ->
                             val activeList = if (st.listScope == RepoListScope.MY_REPOS) cachedMy else cachedStarred
                             st.copy(
                                 repos = cachedMy,
                                 starredRepos = cachedStarred,
-                                filteredRepos = applyFilters(activeList, st.searchQuery, st.selectedFilter)
+                                filteredRepos = applyFilters(activeList, st.searchQuery, st.selectedFilter),
+                                isShowingOfflineCache = true,
+                                offlineCacheTimestampMs = ts
                             )
                         }
                     }
@@ -201,13 +207,22 @@ class ReposViewModel @Inject constructor(
                             myReposPage = 1,
                             hasMoreMyRepos = list.size >= 100,
                             filteredRepos = applyFilters(activeList, state.searchQuery, state.selectedFilter),
-                            isLoading = false
+                            isLoading = false,
+                            isShowingOfflineCache = false,
+                            offlineCacheTimestampMs = null
                         )
                     }
                 },
                 onFailure = { err ->
+                    val accId = authRepository.activeAccount.value?.id
+                    val ts = accId?.let { offlineCacheStorage.getReposCacheTimestamp("my_$it") }
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = err.message ?: I18nCatalog.t("加载仓库失败", "Failed to load repositories"))
+                        it.copy(
+                            isLoading = false,
+                            isShowingOfflineCache = it.repos.isNotEmpty(),
+                            offlineCacheTimestampMs = ts ?: it.offlineCacheTimestampMs,
+                            errorMessage = err.message ?: I18nCatalog.t("加载仓库失败", "Failed to load repositories")
+                        )
                     }
                 }
             )

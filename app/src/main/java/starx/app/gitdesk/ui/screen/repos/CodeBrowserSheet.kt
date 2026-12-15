@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -89,6 +90,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -111,6 +113,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -629,6 +632,46 @@ fun CodeBrowserSheet(
                 }
                 }
             } else {
+                val isWideScreen = LocalConfiguration.current.screenWidthDp >= 720
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (isWideScreen && state.entries.isNotEmpty()) {
+                        LazyColumn(
+                            contentPadding = PaddingValues(10.dp),
+                            modifier = Modifier
+                                .width(260.dp)
+                                .fillMaxHeight()
+                        ) {
+                            items(state.entries, key = { "side_${it.path}" }) { item ->
+                                val isCurrent = item.path == openFile.path
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else Color.Transparent)
+                                        .clickable { viewModel.openFile(item) }
+                                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (item.isDirectory) Icons.Default.Folder else Icons.Default.Description,
+                                        contentDescription = null,
+                                        tint = if (item.isDirectory || isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = item.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = if (isCurrent || item.isDirectory) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        VerticalDivider()
+                    }
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 // Code Viewer / Editor
                 if (openFile.isImage && !openFile.downloadUrl.isNullOrBlank()) {
                     Column(
@@ -1185,6 +1228,8 @@ fun CodeBrowserSheet(
                                 }
                             )
                         }
+                    }
+                }
                     }
                 }
             }

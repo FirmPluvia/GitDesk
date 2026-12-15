@@ -23,6 +23,7 @@ android {
         versionName = "2.9.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        resourceConfigurations += listOf("zh", "en")
 
         val oauthClientId = System.getenv("GITHUB_OAUTH_CLIENT_ID") ?: ""
         buildConfigField("String", "GITHUB_OAUTH_CLIENT_ID", "\"$oauthClientId\"")

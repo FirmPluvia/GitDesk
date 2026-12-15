@@ -6,6 +6,19 @@ import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal fun isRetryableHttpCode(code: Int): Boolean {
+    return code == 429 || code == 500 || code == 502 || code == 503 || code == 504
+}
+
+internal fun computeRetryBackoffMs(attempt: Int, retryAfterHeader: String?): Long {
+    val retryAfterSec = retryAfterHeader?.trim()?.toLongOrNull()
+    return if (retryAfterSec != null && retryAfterSec in 1..15) {
+        retryAfterSec * 1000L
+    } else {
+        1000L * (1 shl attempt.coerceIn(0, 4))
+    }
+}
+
 @Singleton
 class RetryAndRateLimitInterceptor @Inject constructor() : Interceptor {
 
@@ -19,18 +32,13 @@ class RetryAndRateLimitInterceptor @Inject constructor() : Interceptor {
             try {
                 val response = chain.proceed(request)
                 val code = response.code
-                val shouldRetry = code == 429 || code == 500 || code == 502 || code == 503 || code == 504
+                val shouldRetry = isRetryableHttpCode(code)
                 if (!shouldRetry || attempt == maxRetries) {
                     return response
                 }
 
-                val retryAfterSec = response.header("Retry-After")?.toLongOrNull()
+                val backoffMs = computeRetryBackoffMs(attempt, response.header("Retry-After"))
                 response.close()
-                val backoffMs = if (retryAfterSec != null && retryAfterSec in 1..15) {
-                    retryAfterSec * 1000L
-                } else {
-                    1000L * (1 shl attempt)
-                }
                 Thread.sleep(backoffMs)
             } catch (ioe: IOException) {
                 lastException = ioe

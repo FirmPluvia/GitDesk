@@ -30,14 +30,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import starx.app.gitdesk.ui.i18n.LocalStrings
 
-private enum class FriendlyErrorKind {
+internal enum class FriendlyErrorKind {
     RATE_LIMIT,
     AUTH_INVALID,
     NETWORK,
     GENERIC
 }
 
-private fun classifyGitHubError(message: String): FriendlyErrorKind {
+internal fun classifyGitHubError(message: String): FriendlyErrorKind {
     val lower = message.lowercase()
     return when {
         "rate limit" in lower || "403" in lower && "limit" in lower || "限流" in lower -> FriendlyErrorKind.RATE_LIMIT

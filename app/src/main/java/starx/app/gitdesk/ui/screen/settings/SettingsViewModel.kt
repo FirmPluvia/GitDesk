@@ -2,6 +2,7 @@ package starx.app.gitdesk.ui.screen.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.StagingWorkspaceManager
 import starx.app.gitdesk.data.local.CustomTranslationStorage
 import starx.app.gitdesk.data.local.SecretTemplateStorage
@@ -37,7 +38,8 @@ class SettingsViewModel @Inject constructor(
     private val secretTemplateStorage: SecretTemplateStorage,
     private val gitHubRepository: GitHubRepository,
     private val appUpdateChecker: AppUpdateChecker,
-    private val customTranslationStorage: CustomTranslationStorage
+    private val customTranslationStorage: CustomTranslationStorage,
+    private val offlineCacheStorage: OfflineCacheStorage
 ) : ViewModel() {
 
     val accounts: StateFlow<List<GitHubAccount>> = authRepository.accounts
@@ -56,6 +58,12 @@ class SettingsViewModel @Inject constructor(
 
     private val _cacheSizeBytes = MutableStateFlow(stagingManager.getCacheSizeBytes())
     val cacheSizeBytes: StateFlow<Long> = _cacheSizeBytes.asStateFlow()
+
+    private val _offlineCacheSizeBytes = MutableStateFlow(offlineCacheStorage.getCacheSizeBytes())
+    val offlineCacheSizeBytes: StateFlow<Long> = _offlineCacheSizeBytes.asStateFlow()
+
+    private val _offlineCacheFileCount = MutableStateFlow(offlineCacheStorage.getCachedFileCount())
+    val offlineCacheFileCount: StateFlow<Int> = _offlineCacheFileCount.asStateFlow()
 
     private val _userProfile = MutableStateFlow<GitHubUserProfile?>(null)
     val userProfile: StateFlow<GitHubUserProfile?> = _userProfile.asStateFlow()
@@ -110,11 +118,19 @@ class SettingsViewModel @Inject constructor(
 
     fun refreshCacheSize() {
         _cacheSizeBytes.value = stagingManager.getCacheSizeBytes()
+        _offlineCacheSizeBytes.value = offlineCacheStorage.getCacheSizeBytes()
+        _offlineCacheFileCount.value = offlineCacheStorage.getCachedFileCount()
     }
 
     fun clearCache() {
         stagingManager.clearStagingCache()
         _cacheSizeBytes.value = stagingManager.getCacheSizeBytes()
+    }
+
+    fun clearOfflineCache() {
+        offlineCacheStorage.clearOfflineCache()
+        _offlineCacheSizeBytes.value = offlineCacheStorage.getCacheSizeBytes()
+        _offlineCacheFileCount.value = offlineCacheStorage.getCachedFileCount()
     }
 
     fun updateUiConfig(transform: (UiCustomizationConfig) -> UiCustomizationConfig) {
