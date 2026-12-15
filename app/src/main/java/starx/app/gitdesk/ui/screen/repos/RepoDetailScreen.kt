@@ -397,15 +397,15 @@ fun RepoDetailScreen(
                                         branchMenuExpanded = false
                                         viewModel.switchBranch(b)
                                     }
+                                )
+                            }
+                        }
+                    }
                     CompactRepoActionChip(
                         label = _i18n.t("安全告警", "Security"),
                         leadingIcon = Icons.Default.Security,
                         onClick = { showSecuritySheet = true }
                     )
-                                )
-                            }
-                        }
-                    }
                     CompactRepoActionChip(
                         label = strings["repo.branch_tag"],
                         onClick = {
