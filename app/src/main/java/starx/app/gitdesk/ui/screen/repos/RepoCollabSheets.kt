@@ -654,17 +654,58 @@ internal fun PullRequestDetailSheet(
                 }
             }
 
+            val mergeReadiness = remember(pr, checkRuns) {
+                PrMergeReadinessEvaluator.evaluate(pr, checkRuns)
+            }
             if (pr.state == "open" && !pr.isMerged) {
+                val readinessBg = when (mergeReadiness.level) {
+                    PrMergeReadinessLevel.READY -> Color(0x1F2EA043)
+                    PrMergeReadinessLevel.WARNING -> Color(0x1FD97706)
+                    PrMergeReadinessLevel.BLOCKED -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
+                    PrMergeReadinessLevel.NEUTRAL -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                }
+                val readinessTitleColor = when (mergeReadiness.level) {
+                    PrMergeReadinessLevel.READY -> Color(0xFF238636)
+                    PrMergeReadinessLevel.WARNING -> Color(0xFFB45309)
+                    PrMergeReadinessLevel.BLOCKED -> MaterialTheme.colorScheme.error
+                    PrMergeReadinessLevel.NEUTRAL -> MaterialTheme.colorScheme.onSurface
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = readinessBg)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            text = _i18n.t(mergeReadiness.titleZh, mergeReadiness.titleEn),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = readinessTitleColor
+                        )
+                        Text(
+                            text = _i18n.t(mergeReadiness.detailZh, mergeReadiness.detailEn),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("merge" to "Merge", "squash" to "Squash", "rebase" to "Rebase").forEach { (key, label) ->
                         FilterChip(
                             selected = mergeMethod == key,
                             onClick = { mergeMethod = key },
+                            enabled = key != "rebase" || pr.rebaseable != false,
                             label = { Text(label) }
                         )
                     }
                 }
-                Button(onClick = { onMerge(mergeMethod) }, modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { onMerge(mergeMethod) },
+                    enabled = mergeReadiness.canAttemptMerge,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Icon(Icons.AutoMirrored.Filled.MergeType, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(_i18n.t("合并 Pull Request ($mergeMethod)", "Merge Pull Request ($mergeMethod)"))

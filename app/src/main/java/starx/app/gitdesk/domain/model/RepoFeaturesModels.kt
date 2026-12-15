@@ -33,6 +33,8 @@ data class RepoPullRequest(
     val isMerged: Boolean,
     val isDraft: Boolean = false,
     val mergeable: Boolean? = null,
+    val mergeableState: String = "",
+    val rebaseable: Boolean? = null,
     val additions: Int,
     val deletions: Int,
     val changedFiles: Int,

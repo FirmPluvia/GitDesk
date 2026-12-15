@@ -105,6 +105,8 @@ data class PullRequestDto(
     val merged: Boolean = false,
     val draft: Boolean = false,
     val mergeable: Boolean? = null,
+    @SerialName("mergeable_state") val mergeableState: String? = null,
+    val rebaseable: Boolean? = null,
     val additions: Int = 0,
     val deletions: Int = 0,
     @SerialName("changed_files") val changedFiles: Int = 0,
