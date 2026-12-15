@@ -27,6 +27,7 @@ import starx.app.gitdesk.MainActivity
 import starx.app.gitdesk.data.local.TokenStorage
 import starx.app.gitdesk.data.local.UiPreferencesStorage
 import starx.app.gitdesk.domain.repository.GitHubRepository
+import starx.app.gitdesk.widget.ContributionWidgetProvider
 import starx.app.gitdesk.widget.GitDeskWidgetProvider
 import java.util.concurrent.TimeUnit
 
@@ -112,7 +113,31 @@ class BackgroundMonitorWorker(
             }
         }
 
+        // 3. Aggregate 16-week contribution heatmap from top active repositories
+        if (!repos.isNullOrEmpty()) {
+            val daily = IntArray(16 * 7)
+            repos.take(3).forEach { r ->
+                val weeks = repo.getRepoCommitActivity(r.ownerLogin, r.name).getOrNull().orEmpty().takeLast(16)
+                val offsetWeeks = (16 - weeks.size).coerceAtLeast(0)
+                weeks.forEachIndexed { wIdx, weekStat ->
+                    val weekTotal = weekStat.total.coerceAtLeast(0)
+                    if (weekTotal > 0) {
+                        val base = (offsetWeeks + wIdx) * 7
+                        val perDay = (weekTotal / 7)
+                        val rem = weekTotal % 7
+                        for (d in 0 until 7) {
+                            daily[base + d] += perDay + if (d < rem) 1 else 0
+                        }
+                    }
+                }
+            }
+            if (daily.any { it > 0 }) {
+                prefs.edit().putString(KEY_CONTRIBUTION_CSV, daily.joinToString(",")).apply()
+            }
+        }
+
         GitDeskWidgetProvider.refreshAllWidgets(appContext)
+        ContributionWidgetProvider.refreshAllWidgets(appContext)
         return Result.success()
     }
 
@@ -161,6 +186,7 @@ class BackgroundMonitorWorker(
         const val PREFS_NAME = "gitdesk_bg_monitor"
         const val KEY_UNREAD_COUNT = "unread_count"
         const val KEY_LATEST_ACTION_STATUS = "latest_action_status"
+        const val KEY_CONTRIBUTION_CSV = "contribution_16w_csv"
         private const val KEY_LAST_NOTIF_ID = "last_notif_id"
         private const val KEY_LAST_RUN_KEY = "last_run_key"
         private const val CHANNEL_ID = "gitdesk_bg_monitor"

@@ -279,3 +279,33 @@ data class CheckRunItemDto(
     val conclusion: String? = null,
     @SerialName("html_url") val htmlUrl: String = ""
 )
+
+@Serializable
+data class DependabotAlertDto(
+    val number: Int,
+    val state: String = "open",
+    val dependency: DependabotDependencyDto? = null,
+    @SerialName("security_advisory") val securityAdvisory: DependabotAdvisoryDto? = null,
+    @SerialName("html_url") val htmlUrl: String = "",
+    @SerialName("created_at") val createdAt: String = ""
+)
+
+@Serializable
+data class DependabotDependencyDto(
+    @SerialName("package") val pkg: DependabotPackageDto? = null,
+    @SerialName("manifest_path") val manifestPath: String = ""
+)
+
+@Serializable
+data class DependabotPackageDto(
+    val ecosystem: String = "",
+    val name: String = ""
+)
+
+@Serializable
+data class DependabotAdvisoryDto(
+    val severity: String = "medium",
+    val summary: String = "",
+    @SerialName("cve_id") val cveId: String? = null,
+    @SerialName("ghsa_id") val ghsaId: String = ""
+)

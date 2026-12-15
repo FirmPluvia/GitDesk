@@ -155,3 +155,17 @@ data class PrCheckRun(
     val conclusion: String?,
     val htmlUrl: String = ""
 )
+
+data class RepoDependabotAlert(
+    val number: Int,
+    val state: String,
+    val severity: String,
+    val packageName: String,
+    val ecosystem: String,
+    val manifestPath: String,
+    val summary: String,
+    val cveId: String?,
+    val ghsaId: String,
+    val htmlUrl: String,
+    val createdAt: String
+)

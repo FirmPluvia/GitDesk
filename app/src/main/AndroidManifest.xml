@@ -89,6 +89,19 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+    
+        <receiver
+            android:name=".widget.ContributionWidgetProvider"
+            android:exported="false"
+            android:label="GitDesk 贡献热力图">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="starx.app.gitdesk.ACTION_REFRESH_CONTRIB_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/contribution_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

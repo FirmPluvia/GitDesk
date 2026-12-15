@@ -68,6 +68,7 @@ import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.PrCheckRun
+import starx.app.gitdesk.domain.model.RepoDependabotAlert
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoLanguageStat
 import starx.app.gitdesk.domain.model.RepoWeeklyCommitStat
@@ -391,6 +392,35 @@ class GitHubRepositoryImpl @Inject constructor(
             apiService.listPullRequestFiles(owner, repo, pullNumber).map { f ->
                 RepoChangedFile(f.filename, f.status, f.additions, f.deletions, f.patch)
             }
+        }
+    }
+
+    override suspend fun listDependabotAlerts(
+        owner: String,
+        repo: String,
+        state: String
+    ): Result<List<RepoDependabotAlert>> = runCatching {
+        val resp = apiService.listDependabotAlerts(owner, repo, state)
+        if (!resp.isSuccessful) {
+            if (resp.code() == 403 || resp.code() == 404) {
+                error("HTTP ${resp.code()}: Dependabot alerts unavailable or disabled")
+            }
+            error("HTTP ${resp.code()}")
+        }
+        resp.body().orEmpty().map { dto ->
+            RepoDependabotAlert(
+                number = dto.number,
+                state = dto.state,
+                severity = dto.securityAdvisory?.severity ?: "medium",
+                packageName = dto.dependency?.pkg?.name.orEmpty().ifBlank { "unknown" },
+                ecosystem = dto.dependency?.pkg?.ecosystem.orEmpty(),
+                manifestPath = dto.dependency?.manifestPath.orEmpty(),
+                summary = dto.securityAdvisory?.summary.orEmpty(),
+                cveId = dto.securityAdvisory?.cveId,
+                ghsaId = dto.securityAdvisory?.ghsaId.orEmpty(),
+                htmlUrl = dto.htmlUrl,
+                createdAt = dto.createdAt
+            )
         }
     }
 

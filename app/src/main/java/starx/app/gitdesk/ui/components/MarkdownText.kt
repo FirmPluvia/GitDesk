@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +57,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -346,6 +348,7 @@ private fun MarkdownSimpleBlock(
                 )
             } else {
                 var copied by remember(block.code) { mutableStateOf(false) }
+                var showFullscreenCode by remember(block.code) { mutableStateOf(false) }
                 val highlighted = remember(block.code, block.language, isDark) {
                     val hintFile = if (block.language.isNotBlank()) "snippet.${block.language}" else ""
                     CodeHighlighter.highlight(block.code, isDark, hintFile)
@@ -371,19 +374,32 @@ private fun MarkdownSimpleBlock(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontFamily = FontFamily.Monospace
                         )
-                        IconButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(block.code))
-                                copied = true
-                            },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
-                                contentDescription = _i18n.t("复制代码块"),
-                                tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(15.dp)
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { showFullscreenCode = true },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.OpenInFull,
+                                    contentDescription = _i18n.t("全屏查看代码", "Fullscreen code"),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(block.code))
+                                    copied = true
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (copied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                    contentDescription = _i18n.t("复制代码块"),
+                                    tint = if (copied) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
                         }
                     }
                     Box(
@@ -401,6 +417,45 @@ private fun MarkdownSimpleBlock(
                             )
                         )
                     }
+                }
+                if (showFullscreenCode) {
+                    AlertDialog(
+                        onDismissRequest = { showFullscreenCode = false },
+                        title = {
+                            Text(
+                                text = block.language.ifBlank { "code" },
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                        },
+                        text = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 460.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .horizontalScroll(rememberScrollState())
+                            ) {
+                                Text(
+                                    text = highlighted,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 12.sp,
+                                        lineHeight = 18.sp
+                                    )
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                clipboard.setText(AnnotatedString(block.code))
+                                copied = true
+                            }) { Text(_i18n.t("复制", "Copy")) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showFullscreenCode = false }) { Text(_i18n.t("关闭", "Close")) }
+                        }
+                    )
                 }
             }
         }
@@ -1270,6 +1325,14 @@ private fun MermaidNodeCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+internal fun buildMermaidInkSvgUrl(code: String, isDark: Boolean): String {
+    val clean = code.trim()
+    val encoded = java.util.Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(clean.toByteArray(Charsets.UTF_8))
+    val theme = if (isDark) "dark" else "default"
+    return "https://mermaid.ink/svg/$encoded?theme=$theme"
+}
+
 private fun MermaidDiagramBlock(
     code: String,
     isDark: Boolean,
@@ -1297,20 +1360,18 @@ private fun MermaidDiagramBlock(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (parsedGraph != null && !showSource) _i18n.t("mermaid · 架构流程图") else "mermaid",
+                text = if (!showSource) _i18n.t("mermaid · 图表预览", "mermaid · diagram") else "mermaid",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontFamily = FontFamily.Monospace
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (parsedGraph != null) {
-                    TextButton(
-                        onClick = { showSource = !showSource },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                        modifier = Modifier.height(28.dp)
-                    ) {
-                        Text(if (showSource) _i18n.t("图表") else _i18n.t("源码"), style = MaterialTheme.typography.labelSmall)
-                    }
+                TextButton(
+                    onClick = { showSource = !showSource },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    modifier = Modifier.height(28.dp)
+                ) {
+                    Text(if (showSource) _i18n.t("图表", "Diagram") else _i18n.t("源码", "Source"), style = MaterialTheme.typography.labelSmall)
                 }
                 IconButton(
                     onClick = {
@@ -1377,6 +1438,44 @@ private fun MermaidDiagramBlock(
                             }
                         }
                     }
+                }
+            }
+        } else if (!showSource && code.length <= 4000) {
+            var svgFailed by remember(code, isDark) { mutableStateOf(false) }
+            if (!svgFailed) {
+                val svgUrl = remember(code, isDark) { buildMermaidInkSvgUrl(code, isDark) }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = svgUrl,
+                        contentDescription = "Mermaid diagram",
+                        onError = { svgFailed = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 120.dp, max = 360.dp)
+                    )
+                }
+            } else {
+                val highlighted = remember(code, isDark) { CodeHighlighter.highlight(code, isDark, "diagram.mmd") }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = highlighted,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                    )
                 }
             }
         } else {

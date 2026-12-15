@@ -12,6 +12,7 @@ import starx.app.gitdesk.data.remote.dto.UpdatePullRequestStateDto
 import starx.app.gitdesk.data.remote.dto.WebhookDto
 import starx.app.gitdesk.data.remote.dto.CheckAnnotationDto
 import starx.app.gitdesk.data.remote.dto.CheckRunsResponseDto
+import starx.app.gitdesk.data.remote.dto.DependabotAlertDto
 import starx.app.gitdesk.data.remote.dto.ContributorDto
 import starx.app.gitdesk.data.remote.dto.GistDto
 import starx.app.gitdesk.data.remote.dto.SearchUserDto
@@ -290,6 +291,14 @@ interface GitHubApiService {
         @Path("repo") repo: String,
         @Path("job_id") jobId: Long
     ): Response<ResponseBody>
+
+    @GET("repos/{owner}/{repo}/dependabot/alerts")
+    suspend fun listDependabotAlerts(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String,
+        @Query("state") state: String = "open",
+        @Query("per_page") perPage: Int = 50
+    ): Response<List<DependabotAlertDto>>
 
     @GET("repos/{owner}/{repo}/commits/{ref}/check-runs")
     suspend fun listCommitCheckRuns(

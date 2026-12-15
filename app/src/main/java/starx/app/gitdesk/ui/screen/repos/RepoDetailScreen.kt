@@ -63,6 +63,7 @@ import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -187,6 +188,7 @@ fun RepoDetailScreen(
     var showReleaseWizard by remember { mutableStateOf(false) }
     var showAskRepoSheet by remember { mutableStateOf(false) }
     var showInsightsSheet by remember { mutableStateOf(false) }
+    var showSecuritySheet by remember { mutableStateOf(false) }
     var pendingAiPrReviewBody by remember { mutableStateOf<String?>(null) }
     var isAiPrReviewTask by remember { mutableStateOf(false) }
     val markdownReferenceItems = remember(state.issues, state.pullRequests) {
@@ -395,6 +397,11 @@ fun RepoDetailScreen(
                                         branchMenuExpanded = false
                                         viewModel.switchBranch(b)
                                     }
+                    CompactRepoActionChip(
+                        label = _i18n.t("安全告警", "Security"),
+                        leadingIcon = Icons.Default.Security,
+                        onClick = { showSecuritySheet = true }
+                    )
                                 )
                             }
                         }
@@ -1368,6 +1375,14 @@ fun RepoDetailScreen(
             owner = repo.ownerLogin,
             repoName = repo.name,
             onDismiss = { showInsightsSheet = false }
+        )
+    }
+
+    if (showSecuritySheet) {
+        RepoSecuritySheet(
+            owner = repo.ownerLogin,
+            repoName = repo.name,
+            onDismiss = { showSecuritySheet = false }
         )
     }
 }

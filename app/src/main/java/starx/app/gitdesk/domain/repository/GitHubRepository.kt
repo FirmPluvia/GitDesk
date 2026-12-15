@@ -16,6 +16,7 @@ import starx.app.gitdesk.domain.model.GitHubRepoDetail
 import starx.app.gitdesk.domain.model.GitHubUserProfile
 import starx.app.gitdesk.domain.model.PrReviewInlineComment
 import starx.app.gitdesk.domain.model.PrCheckRun
+import starx.app.gitdesk.domain.model.RepoDependabotAlert
 import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoLanguageStat
 import starx.app.gitdesk.domain.model.RepoWeeklyCommitStat
@@ -70,6 +71,7 @@ interface GitHubRepository {
     suspend fun listPullRequests(owner: String, repo: String, state: String, page: Int = 1): Result<List<RepoPullRequest>>
     suspend fun getPullRequestDetail(owner: String, repo: String, pullNumber: Int): Result<RepoPullRequest>
     suspend fun listPullRequestFiles(owner: String, repo: String, pullNumber: Int): Result<List<RepoChangedFile>>
+    suspend fun listDependabotAlerts(owner: String, repo: String, state: String = "open"): Result<List<RepoDependabotAlert>>
     suspend fun listCommitCheckRuns(owner: String, repo: String, ref: String): Result<List<PrCheckRun>>
     suspend fun listPullRequestReviewComments(owner: String, repo: String, pullNumber: Int): Result<List<PrReviewInlineComment>>
     suspend fun createPullRequestReviewComment(owner: String, repo: String, pullNumber: Int, path: String, line: Int, body: String): Result<PrReviewInlineComment>
