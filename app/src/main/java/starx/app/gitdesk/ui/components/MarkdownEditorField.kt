@@ -90,41 +90,16 @@ fun MarkdownEditorField(
                     )
                 }
                 val snippets = listOf(
-                    "H2" to "
-## ",
+                    "H2" to "\n## ",
                     "B" to _i18n.t("**粗体**", "**bold**"),
                     "I" to _i18n.t("*斜体*", "*italic*"),
                     "`Code`" to "`code`",
-                    _i18n.t("代码块", "Block") to "
-```
-
-```
-",
-                    _i18n.t("清单", "Task") to "
-- [ ] ",
-                    _i18n.t("引用", "Quote") to "
-> ",
+                    _i18n.t("代码块", "Block") to "\n```\n\n```\n",
+                    _i18n.t("清单", "Task") to "\n- [ ] ",
+                    _i18n.t("引用", "Quote") to "\n> ",
                     _i18n.t("链接", "Link") to _i18n.t("[标题](https://)", "[title](https://)"),
-                    _i18n.t("表格", "Table") to _i18n.t("
-| 列1 | 列2 |
-| --- | --- |
-| 内容 | 内容 |
-", "
-| Col1 | Col2 |
-| --- | --- |
-| Val | Val |
-"),
-                    _i18n.t("折叠块", "Details") to _i18n.t("
-<details>
-<summary>点击展开</summary>
-
-</details>
-", "
-<details>
-<summary>Details</summary>
-
-</details>
-")
+                    _i18n.t("表格", "Table") to _i18n.t("\n| 列1 | 列2 |\n| --- | --- |\n| 内容 | 内容 |\n", "\n| Col1 | Col2 |\n| --- | --- |\n| Val | Val |\n"),
+                    _i18n.t("折叠块", "Details") to _i18n.t("\n<details>\n<summary>点击展开</summary>\n\n</details>\n", "\n<details>\n<summary>Details</summary>\n\n</details>\n")
                 )
                 snippets.forEach { (btnLabel, snippet) ->
                     AssistChip(
@@ -183,8 +158,7 @@ fun MarkdownEditorField(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    val prefix = if (value.isNotEmpty() && !value.endsWith(" ") && !value.endsWith("
-")) " " else ""
+                                    val prefix = if (value.isNotEmpty() && !value.endsWith(" ") && !value.endsWith("\n")) " " else ""
                                     onValueChange("$value$prefix#$num ")
                                     showRefPicker = false
                                 }
