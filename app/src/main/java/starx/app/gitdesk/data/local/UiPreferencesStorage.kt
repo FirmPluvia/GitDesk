@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import starx.app.gitdesk.domain.model.BottomTabId
 import starx.app.gitdesk.domain.model.OverviewItemId
 import starx.app.gitdesk.domain.model.RepoTabId
+import starx.app.gitdesk.domain.model.ReposTopBarActionId
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.domain.model.UiCustomizationConfig
@@ -53,6 +54,13 @@ class UiPreferencesStorage @Inject constructor(
         val bottomOrder = (cfg.bottomTabOrder + BottomTabId.entries).distinct()
         val repoOrder = (cfg.repoTabOrder + RepoTabId.entries).distinct()
         val overviewOrder = (cfg.overviewItemOrder + OverviewItemId.entries).distinct()
+        val topBarOrder = (cfg.reposTopBarActionOrder + ReposTopBarActionId.DEFAULT_ORDER).distinct()
+        val visibleTopBar = topBarOrder.filter { it !in cfg.hiddenReposTopBarActions }
+        val safeHiddenTopBar = if (visibleTopBar.size > ReposTopBarActionId.MAX_VISIBLE_COUNT) {
+            cfg.hiddenReposTopBarActions + visibleTopBar.drop(ReposTopBarActionId.MAX_VISIBLE_COUNT)
+        } else {
+            cfg.hiddenReposTopBarActions
+        }
         val safeHiddenRepo = if (cfg.hiddenRepoTabs.size >= repoOrder.size) {
             cfg.hiddenRepoTabs - RepoTabId.OVERVIEW
         } else {
@@ -63,6 +71,8 @@ class UiPreferencesStorage @Inject constructor(
             repoTabOrder = repoOrder,
             hiddenRepoTabs = safeHiddenRepo,
             overviewItemOrder = overviewOrder,
+            reposTopBarActionOrder = topBarOrder,
+            hiddenReposTopBarActions = safeHiddenTopBar,
             codeFontSizeSp = cfg.codeFontSizeSp.coerceIn(10, 20)
         )
     }

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material3.FilterChip
 import starx.app.gitdesk.service.BackgroundMonitorScheduler
@@ -67,7 +68,10 @@ import starx.app.gitdesk.BuildConfig
 import androidx.compose.ui.platform.LocalContext
 import starx.app.gitdesk.data.local.ApkInstallerHelper
 import starx.app.gitdesk.data.local.TokenStorage
+import starx.app.gitdesk.domain.model.GitHubRepo
 import starx.app.gitdesk.domain.model.SyncStrategy
+import starx.app.gitdesk.ui.screen.repos.OrganizationsSheet
+import starx.app.gitdesk.ui.screen.repos.OrganizationsViewModel
 import starx.app.gitdesk.ui.components.DownloadManagerSheet
 import starx.app.gitdesk.ui.i18n.LocalStrings
 import starx.app.gitdesk.ui.theme.LocalFloatingBottomBarPadding
@@ -77,8 +81,10 @@ import starx.app.gitdesk.ui.screen.push.formatBytes
 @Composable
 fun SettingsScreen(
     onAddAccountClick: () -> Unit,
+    onOpenRepo: (GitHubRepo) -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
-    gistsViewModel: GistsViewModel = hiltViewModel()
+    gistsViewModel: GistsViewModel = hiltViewModel(),
+    organizationsViewModel: OrganizationsViewModel = hiltViewModel()
 ) {
     val _i18n = LocalStrings.current
     val accounts by viewModel.accounts.collectAsStateWithLifecycle()
@@ -116,6 +122,7 @@ fun SettingsScreen(
     val strings = LocalStrings.current
 
     var showGistsSheet by remember { mutableStateOf(false) }
+    var showOrganizationsSheet by remember { mutableStateOf(false) }
     var showLanguageSheet by remember { mutableStateOf(false) }
     var showDownloadSheet by remember { mutableStateOf(false) }
     var showDownloadManagerSheet by remember { mutableStateOf(false) }
@@ -283,6 +290,32 @@ fun SettingsScreen(
                             Text(strings["settings.gists_title"], style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text(
                                 text = _i18n.t("查看、新建、编辑与删除公开或私密 Gist 代码片段"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            organizationsViewModel.loadOrganizations()
+                            showOrganizationsSheet = true
+                        }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(_i18n.t("我的组织", "My Organizations"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = _i18n.t("查看已加入的组织并浏览组织下的公开或私有仓库", "Browse your organizations and their repositories"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -730,6 +763,17 @@ fun SettingsScreen(
         GistsSheet(
             viewModel = gistsViewModel,
             onDismiss = { showGistsSheet = false }
+        )
+    }
+
+    if (showOrganizationsSheet) {
+        OrganizationsSheet(
+            viewModel = organizationsViewModel,
+            onOpenRepo = { repo ->
+                showOrganizationsSheet = false
+                onOpenRepo(repo)
+            },
+            onDismiss = { showOrganizationsSheet = false }
         )
     }
 

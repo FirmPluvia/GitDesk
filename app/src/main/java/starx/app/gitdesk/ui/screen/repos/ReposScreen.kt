@@ -105,6 +105,7 @@ import starx.app.gitdesk.domain.model.RepoBranch
 import starx.app.gitdesk.domain.model.RepoFilter
 import starx.app.gitdesk.domain.model.RepoListScope
 import starx.app.gitdesk.domain.model.RepoTabId
+import starx.app.gitdesk.domain.model.ReposTopBarActionId
 import starx.app.gitdesk.domain.model.UpdateRepoParams
 import kotlinx.coroutines.launch
 import starx.app.gitdesk.data.local.SearchHistoryStorage
@@ -139,6 +140,7 @@ fun ReposScreen(
     var showNotificationsSheet by remember { mutableStateOf(false) }
     var showOrganizationsSheet by remember { mutableStateOf(false) }
     var showAccessWebhooksSheet by remember { mutableStateOf(false) }
+    val uiConfig by viewModel.uiConfig.collectAsStateWithLifecycle()
     var showDashboardSheet by remember { mutableStateOf(false) }
     var showCommandPalette by remember { mutableStateOf(false) }
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 720
@@ -256,6 +258,9 @@ fun ReposScreen(
 
     val repoListContent: @Composable (Modifier) -> Unit = { listModifier ->
         Column(modifier = listModifier) {
+            val visibleTopBarActions = remember(uiConfig.reposTopBarActionOrder, uiConfig.hiddenReposTopBarActions) {
+                uiConfig.visibleReposTopBarActions()
+            }
             TopAppBar(
                 title = {
                     Text(
@@ -263,91 +268,96 @@ fun ReposScreen(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 },
                 actions = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = 4.dp)
+                        modifier = Modifier.padding(end = 2.dp)
                     ) {
-                        IconButton(
-                            onClick = { showCommandPalette = true },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Bolt,
-                                contentDescription = _i18n.t("快捷命令面板", "Command Palette"),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = { showDashboardSheet = true },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Dashboard,
-                                contentDescription = _i18n.t("个人工作台"),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                viewModel.loadNotifications()
-                                showNotificationsSheet = true
-                            },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            BadgedBox(
-                                badge = {
-                                    if (state.unreadNotificationCount > 0) {
-                                        Badge {
-                                            Text(
-                                                text = if (state.unreadNotificationCount > 99) "99+" else "${state.unreadNotificationCount}"
-                                            )
+                        visibleTopBarActions.forEach { action ->
+                            when (action) {
+                                ReposTopBarActionId.COMMAND_PALETTE -> IconButton(
+                                    onClick = { showCommandPalette = true },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Bolt,
+                                        contentDescription = _i18n.t("快捷命令面板", "Command Palette"),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                ReposTopBarActionId.DASHBOARD -> IconButton(
+                                    onClick = { showDashboardSheet = true },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Dashboard,
+                                        contentDescription = _i18n.t("个人工作台"),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                ReposTopBarActionId.NOTIFICATIONS -> IconButton(
+                                    onClick = {
+                                        viewModel.loadNotifications()
+                                        showNotificationsSheet = true
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    BadgedBox(
+                                        badge = {
+                                            if (state.unreadNotificationCount > 0) {
+                                                Badge {
+                                                    Text(
+                                                        text = if (state.unreadNotificationCount > 99) "99+" else "${state.unreadNotificationCount}"
+                                                    )
+                                                }
+                                            }
                                         }
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Notifications,
+                                            contentDescription = _i18n.t("通知中心"),
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Default.Notifications,
-                                    contentDescription = _i18n.t("通知中心"),
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                ReposTopBarActionId.ORGANIZATIONS -> IconButton(
+                                    onClick = {
+                                        organizationsViewModel.loadOrganizations()
+                                        showOrganizationsSheet = true
+                                    },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Groups,
+                                        contentDescription = _i18n.t("我的组织"),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                ReposTopBarActionId.CREATE_REPO -> IconButton(
+                                    onClick = viewModel::openCreateDialog,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Add,
+                                        contentDescription = _i18n.t("新建仓库"),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                ReposTopBarActionId.REFRESH -> IconButton(
+                                    onClick = viewModel::refreshCurrentScope,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = _i18n.t("刷新"),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
-                        }
-                        IconButton(
-                            onClick = {
-                                organizationsViewModel.loadOrganizations()
-                                showOrganizationsSheet = true
-                            },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Groups,
-                                contentDescription = _i18n.t("我的组织"),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = viewModel::openCreateDialog,
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Add,
-                                contentDescription = _i18n.t("新建仓库"),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = viewModel::refreshCurrentScope,
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = _i18n.t("刷新"),
-                                modifier = Modifier.size(22.dp)
-                            )
                         }
                     }
                 }

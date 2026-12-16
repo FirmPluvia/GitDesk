@@ -45,6 +45,7 @@ import starx.app.gitdesk.domain.model.LiquidGlassMode
 import starx.app.gitdesk.domain.model.LiquidGlassStyle
 import starx.app.gitdesk.domain.model.OverviewItemId
 import starx.app.gitdesk.domain.model.RepoTabId
+import starx.app.gitdesk.domain.model.ReposTopBarActionId
 import starx.app.gitdesk.domain.model.SyncStrategy
 import starx.app.gitdesk.domain.model.ThemeMode
 import starx.app.gitdesk.domain.model.ThemeStyle
@@ -126,6 +127,85 @@ fun CustomizationSheet(
                                     onClick = { onUpdateConfig { it.copy(startTab = tab) } },
                                     label = { Text(LocalStrings.current.bottomTabLabel(tab)) }
                                 )
+                            }
+                        }
+                    }
+                }
+
+                // 1.5 首页右上角顶栏图标数量与顺序（最多 5 个）
+                val visibleTopBarCount = config.reposTopBarActionOrder.count { it !in config.hiddenReposTopBarActions }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        _i18n.t("首页顶栏图标数量与顺序", "Home Top Bar Icons"),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "$visibleTopBarCount/${ReposTopBarActionId.MAX_VISIBLE_COUNT}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = _i18n.t(
+                                "最多可启用 5 个顶栏图标，确保标题完整显示；未放在顶栏的「我的组织」可从设置页进入。",
+                                "Up to 5 icons can be shown so the title stays uncovered; Organizations is also available in Settings."
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        config.reposTopBarActionOrder.forEachIndexed { idx, action ->
+                            val isVisible = action !in config.hiddenReposTopBarActions
+                            val canEnable = visibleTopBarCount < ReposTopBarActionId.MAX_VISIBLE_COUNT
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Switch(
+                                    checked = isVisible,
+                                    enabled = isVisible || canEnable,
+                                    onCheckedChange = { checked ->
+                                        if (!checked || canEnable) {
+                                            onUpdateConfig { cfg ->
+                                                val nextHidden = if (checked) {
+                                                    cfg.hiddenReposTopBarActions - action
+                                                } else {
+                                                    cfg.hiddenReposTopBarActions + action
+                                                }
+                                                cfg.copy(hiddenReposTopBarActions = nextHidden)
+                                            }
+                                        }
+                                    }
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = _i18n.t(action.labelZh, action.labelEn),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = {
+                                        onUpdateConfig {
+                                            it.copy(reposTopBarActionOrder = moveItem(it.reposTopBarActionOrder, idx, idx - 1))
+                                        }
+                                    },
+                                    enabled = idx > 0
+                                ) { Icon(Icons.Default.ArrowUpward, contentDescription = _i18n.t("上移"), modifier = Modifier.size(18.dp)) }
+                                IconButton(
+                                    onClick = {
+                                        onUpdateConfig {
+                                            it.copy(reposTopBarActionOrder = moveItem(it.reposTopBarActionOrder, idx, idx + 1))
+                                        }
+                                    },
+                                    enabled = idx < config.reposTopBarActionOrder.lastIndex
+                                ) { Icon(Icons.Default.ArrowDownward, contentDescription = _i18n.t("下移"), modifier = Modifier.size(18.dp)) }
                             }
                         }
                     }

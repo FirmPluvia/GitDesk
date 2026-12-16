@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import starx.app.gitdesk.data.local.OfflineCacheStorage
 import starx.app.gitdesk.data.local.SearchHistoryStorage
+import starx.app.gitdesk.data.local.UiPreferencesStorage
+import starx.app.gitdesk.domain.model.UiCustomizationConfig
 import starx.app.gitdesk.domain.model.CreateRepoParams
 import starx.app.gitdesk.domain.model.GitHubNotification
 import starx.app.gitdesk.domain.model.GitHubRepo
@@ -74,8 +76,11 @@ class ReposViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val offlineCacheStorage: OfflineCacheStorage,
     private val searchHistoryStorage: SearchHistoryStorage,
-    private val localBookmarkStorage: LocalBookmarkStorage
+    private val localBookmarkStorage: LocalBookmarkStorage,
+    private val uiPreferencesStorage: UiPreferencesStorage
 ) : ViewModel() {
+
+    val uiConfig: StateFlow<UiCustomizationConfig> = uiPreferencesStorage.config
 
     private val _uiState = MutableStateFlow(
         ReposUiState(pinnedRepoIds = offlineCacheStorage.loadPinnedRepoIds())

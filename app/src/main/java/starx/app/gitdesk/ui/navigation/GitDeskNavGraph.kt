@@ -165,6 +165,11 @@ class RootViewModel @Inject constructor(
     private val _pendingSharedFileUri = MutableStateFlow<Uri?>(null)
     val pendingSharedFileUri: StateFlow<Uri?> = _pendingSharedFileUri.asStateFlow()
 
+    fun openRepo(repo: GitHubRepo) {
+        _deepLinkTarget.value = GitHubDeepLinkTarget.Overview
+        _deepLinkRepo.value = repo
+    }
+
     fun handleIncomingAction(action: IncomingIntentAction, onSwitchTab: (BottomTabId) -> Unit) {
         incomingIntentBus.consume()
         when (action) {
@@ -542,7 +547,7 @@ fun GitDeskRoot(
                             isLoggedIn = activeAccount != null,
                             onLoginClick = { showAddAccount = true }
                         )
-                        BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+                        BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true }, onOpenRepo = rootViewModel::openRepo)
                     }
                 }
             }
@@ -586,7 +591,7 @@ fun GitDeskRoot(
                                 isLoggedIn = activeAccount != null,
                                 onLoginClick = { showAddAccount = true }
                             )
-                            BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true })
+                            BottomTabId.SETTINGS -> SettingsScreen(onAddAccountClick = { showAddAccount = true }, onOpenRepo = rootViewModel::openRepo)
                         }
                     }
                 }

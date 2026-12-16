@@ -44,6 +44,29 @@ enum class ReleaseApkBehavior(val label: String, val description: String) {
 }
 
 @Serializable
+enum class ReposTopBarActionId(val labelZh: String, val labelEn: String) {
+    COMMAND_PALETTE("快捷命令面板", "Command Palette"),
+    DASHBOARD("个人工作台", "My Dashboard"),
+    NOTIFICATIONS("通知中心", "Notifications"),
+    ORGANIZATIONS("我的组织", "Organizations"),
+    CREATE_REPO("新建仓库", "New Repository"),
+    REFRESH("刷新", "Refresh");
+
+    companion object {
+        const val MAX_VISIBLE_COUNT = 5
+        val DEFAULT_ORDER: List<ReposTopBarActionId> = listOf(
+            COMMAND_PALETTE,
+            DASHBOARD,
+            NOTIFICATIONS,
+            CREATE_REPO,
+            REFRESH,
+            ORGANIZATIONS
+        )
+        val DEFAULT_HIDDEN: Set<ReposTopBarActionId> = setOf(ORGANIZATIONS)
+    }
+}
+
+@Serializable
 enum class BottomTabId(val label: String) {
     REPOS("仓库"),
     EXPLORE("探索"),
@@ -103,5 +126,14 @@ data class UiCustomizationConfig(
     val enableBackgroundNotifications: Boolean = false,
     val backgroundCheckIntervalMinutes: Int = 30,
     val notifyUnreadInbox: Boolean = true,
-    val notifyActionsOnlyFailures: Boolean = false
-)
+    val notifyActionsOnlyFailures: Boolean = false,
+    val reposTopBarActionOrder: List<ReposTopBarActionId> = ReposTopBarActionId.DEFAULT_ORDER,
+    val hiddenReposTopBarActions: Set<ReposTopBarActionId> = ReposTopBarActionId.DEFAULT_HIDDEN
+) {
+    fun visibleReposTopBarActions(): List<ReposTopBarActionId> {
+        return reposTopBarActionOrder
+            .distinct()
+            .filter { it !in hiddenReposTopBarActions }
+            .take(ReposTopBarActionId.MAX_VISIBLE_COUNT)
+    }
+}
